@@ -920,4 +920,94 @@ class ReviewService:
             "recent_events": events[-15:]
         }
 
+    def export_analytics_csv(
+        self,
+        business_id: Optional[str] = None,
+        timezone_str: str = "Asia/Kolkata",
+        start_timestamp: Optional[float] = None,
+        end_timestamp: Optional[float] = None,
+    ) -> str:
+        """
+        Exports authenticated tenant's analytics events to CSV.
+        Safely scopes records to business_id, filters by timestamps, escapes CSV injection.
+        """
+        import csv
+        import io
+        import json
+
+        try:
+            tz = zoneinfo.ZoneInfo(timezone_str or "Asia/Kolkata")
+        except Exception:
+            tz = zoneinfo.ZoneInfo("Asia/Kolkata")
+
+        events = self._store.list_events(business_id=business_id)
+        if start_timestamp is not None:
+            events = [e for e in events if e.get("timestamp", 0) >= start_timestamp]
+        if end_timestamp is not None:
+            events = [e for e in events if e.get("timestamp", 0) < end_timestamp]
+
+        # Sort chronologically
+        events.sort(key=lambda x: x.get("timestamp", 0))
+
+        out = io.StringIO()
+        fieldnames = [
+            "event_id",
+            "timestamp_iso",
+            "event_type",
+            "session_id",
+            "rating",
+            "language",
+            "aspects",
+            "table_number",
+            "dining_type",
+            "channel",
+            "details",
+        ]
+        writer = csv.DictWriter(out, fieldnames=fieldnames, quoting=csv.QUOTE_MINIMAL)
+        writer.writeheader()
+
+        for ev in events:
+            ts = ev.get("timestamp", 0)
+            if ts:
+                try:
+                    dt = datetime.fromtimestamp(ts, tz=tz)
+                    ts_iso = dt.strftime("%Y-%m-%d %H:%M:%S")
+                except Exception:
+                    ts_iso = str(ts)
+            else:
+                ts_iso = ""
+
+            meta = ev.get("metadata") or {}
+            aspects = meta.get("aspects") or meta.get("topics") or []
+            aspects_str = "; ".join(str(a) for a in aspects) if isinstance(aspects, list) else str(aspects)
+
+            details_dict = {
+                k: v for k, v in meta.items()
+                if k not in ("rating", "language", "aspects", "topics", "table_number", "dining_type", "channel", "business_id")
+            }
+            details_str = json.dumps(details_dict, ensure_ascii=False) if details_dict else ""
+
+            row = {
+                "event_id": str(ev.get("event_id") or ""),
+                "timestamp_iso": ts_iso,
+                "event_type": str(ev.get("event_name") or ev.get("event_type") or ""),
+                "session_id": str(ev.get("session_id") or ""),
+                "rating": str(meta.get("rating")) if meta.get("rating") is not None else "",
+                "language": str(meta.get("language") or ""),
+                "aspects": aspects_str,
+                "table_number": str(meta.get("table_number") or ""),
+                "dining_type": str(meta.get("dining_type") or ""),
+                "channel": str(meta.get("channel") or ""),
+                "details": details_str,
+            }
+
+            # CSV injection protection: prefix cells starting with =, +, -, @, \t, \r with single quote
+            for col, val in row.items():
+                if val and val[0] in ("=", "+", "-", "@", "\t", "\r"):
+                    row[col] = f"'{val}"
+
+            writer.writerow(row)
+
+        return out.getvalue()
+
 review_service = ReviewService()

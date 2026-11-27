@@ -1233,6 +1233,88 @@ async def get_analytics(
     )
 
 
+@router.get("/reviews/analytics/export")
+async def export_analytics_csv(
+    business_id: Optional[str] = None,
+    timezone: Optional[str] = "Asia/Kolkata",
+    start_date: Optional[str] = Query(None, description="Start date YYYY-MM-DD"),
+    end_date: Optional[str] = Query(None, description="End date YYYY-MM-DD"),
+    ctx: TenantContext = Depends(require_tenant_access("staff", required_entitlement="review_manager"))
+):
+    target = business_id or ctx.tenant_id
+    valid_id = validate_business_id(target)
+    target_id = "default_business" if valid_id in ("default_business", "nasta_ghar", "nasta-ghar") else valid_id
+    effective_tz = timezone
+    if not timezone or timezone == "Asia/Kolkata":
+        store = get_store()
+        profile = store.get_shared_business_profile(target_id)
+        if profile and profile.get("timezone"):
+            effective_tz = profile["timezone"]
+
+    try:
+        tz = zoneinfo.ZoneInfo(effective_tz or "Asia/Kolkata")
+    except Exception:
+        tz = zoneinfo.ZoneInfo("Asia/Kolkata")
+
+    s_date = None
+    e_date = None
+
+    if start_date is not None:
+        s_str = start_date.strip()
+        if not DATE_PARAM_REGEX.match(s_str):
+            raise HTTPException(status_code=422, detail=f"Invalid start_date format: '{start_date}'. Expected YYYY-MM-DD.")
+        try:
+            s_date = datetime.strptime(s_str, "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(status_code=422, detail=f"Invalid start_date value: '{start_date}'. Must be a valid calendar date.")
+
+    if end_date is not None:
+        e_str = end_date.strip()
+        if not DATE_PARAM_REGEX.match(e_str):
+            raise HTTPException(status_code=422, detail=f"Invalid end_date format: '{end_date}'. Expected YYYY-MM-DD.")
+        try:
+            e_date = datetime.strptime(e_str, "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(status_code=422, detail=f"Invalid end_date value: '{end_date}'. Must be a valid calendar date.")
+
+    if s_date is not None and e_date is not None:
+        if e_date < s_date:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invalid date range: end_date '{end_date}' cannot be earlier than start_date '{start_date}'."
+            )
+
+    start_timestamp: Optional[float] = None
+    end_timestamp: Optional[float] = None
+
+    if s_date is not None:
+        dt_start = datetime.combine(s_date, dtime.min, tzinfo=tz)
+        start_timestamp = dt_start.timestamp()
+
+    if e_date is not None:
+        dt_end = datetime.combine(e_date + timedelta(days=1), dtime.min, tzinfo=tz)
+        end_timestamp = dt_end.timestamp()
+
+    csv_data = review_service.export_analytics_csv(
+        business_id=target_id,
+        timezone_str=effective_tz or "Asia/Kolkata",
+        start_timestamp=start_timestamp,
+        end_timestamp=end_timestamp
+    )
+
+    filename = f"analytics_{target_id}_{int(time.time())}.csv"
+    return Response(
+        content=csv_data,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        }
+    )
+
+
+
 @router.get("/reviews/private-tickets")
 async def get_private_tickets(
     business_id: Optional[str] = None,

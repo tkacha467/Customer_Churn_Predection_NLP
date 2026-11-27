@@ -49,17 +49,41 @@ export default function FallbackTemplate({ templateData, journeyState }) {
       {/* Rating Section */}
       <section className="vt-card" style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '24px', textAlign: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', marginBottom: '20px' }}>
         <h2 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#334155', marginBottom: '14px' }}>{t.howWasVisit}</h2>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', fontSize: '2.4rem', cursor: 'pointer', marginBottom: '10px' }}>
+        <div
+          role="radiogroup"
+          aria-label={t.howWasVisit || "Rating"}
+          style={{ display: 'flex', justifyContent: 'center', gap: '10px', fontSize: '2.4rem', cursor: 'pointer', marginBottom: '10px' }}
+        >
           {[1, 2, 3, 4, 5].map((star) => (
-            <span
+            <button
               key={star}
+              type="button"
+              role="radio"
+              aria-checked={rating === star}
+              aria-label={`${star} star${star > 1 ? 's' : ''}`}
               onMouseEnter={() => setHoverRating(star)}
               onMouseLeave={() => setHoverRating(0)}
               onClick={() => setRating(star)}
-              style={{ color: star <= (hoverRating || rating) ? '#F59E0B' : '#CBD5E1', transition: 'transform 0.15s', transform: star <= (hoverRating || rating) ? 'scale(1.1)' : 'scale(1)' }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setRating(star);
+                }
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: '4px',
+                fontSize: '2.4rem',
+                cursor: 'pointer',
+                color: star <= (hoverRating || rating) ? '#F59E0B' : '#CBD5E1',
+                transition: 'transform 0.15s',
+                transform: star <= (hoverRating || rating) ? 'scale(1.1)' : 'scale(1)',
+                outline: 'none',
+              }}
             >
               ★
-            </span>
+            </button>
           ))}
         </div>
         <div style={{ fontSize: '1rem', fontWeight: 600, color: '#475569' }}>

@@ -317,6 +317,32 @@ export default function OwnerPortal({
     }
   };
 
+  // Export analytics CSV
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
+  const handleExportCsv = async () => {
+    setIsExportingCsv(true);
+    try {
+      const query = businessId ? `?business_id=${encodeURIComponent(businessId)}` : '';
+      const res = await apiFetch(`/api/reviews/analytics/export${query}`);
+      if (res.status === 401) setIsAuthenticated(false);
+      if (!res.ok) throw new Error('Failed to download analytics CSV');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `analytics_${businessId || 'tenant'}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Failed exporting analytics CSV:', err);
+      alert('Could not export analytics CSV. Please try again.');
+    } finally {
+      setIsExportingCsv(false);
+    }
+  };
+
   // Fetch private feedback tickets
   const fetchPrivateTickets = async () => {
     setIsLoadingTickets(true);
@@ -1214,14 +1240,24 @@ export default function OwnerPortal({
               title="Hourly Usage Analysis (24-Hour Local Time)"
               subtitle={`Hourly breakdown in ${analytics.timezone || 'Asia/Kolkata'} • Peak window: ${analytics.peak_usage_time}`}
               actions={
-                <AdminButton
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchAnalytics}
-                  disabled={isLoadingAnalytics}
-                >
-                  {isLoadingAnalytics ? 'Refreshing…' : '🔄 Refresh Data'}
-                </AdminButton>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <AdminButton
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportCsv}
+                    disabled={isExportingCsv}
+                  >
+                    {isExportingCsv ? 'Exporting…' : '📥 Export CSV'}
+                  </AdminButton>
+                  <AdminButton
+                    variant="outline"
+                    size="sm"
+                    onClick={fetchAnalytics}
+                    disabled={isLoadingAnalytics}
+                  >
+                    {isLoadingAnalytics ? 'Refreshing…' : '🔄 Refresh Data'}
+                  </AdminButton>
+                </div>
               }
             >
               <AdminBarChart data={hourlyChartData} height={180} />
