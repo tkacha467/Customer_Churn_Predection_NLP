@@ -4,59 +4,84 @@ Validates review draft sentiment against selected star rating using the existing
 """
 
 from typing import Dict, Any, Tuple, List
+import threading
 from backend.app.preprocessing.text_cleaner import text_cleaner
 from backend.app.models.sentiment import sentiment_model
 from backend.app.models.sarcasm import sarcasm_model
 from backend.app.fusion.engine import fusion_engine
+
+# Bounded inference concurrency (max 4 concurrent model evaluations)
+_INFERENCE_SEMAPHORE = threading.BoundedSemaphore(4)
+MAX_REVIEW_LENGTH = 2000
 
 class ReviewValidator:
     def validate(self, rating: int, review_text: str) -> Dict[str, Any]:
         """
         Runs the review text through the existing sentiment and sarcasm fusion engine,
         then evaluates consistency against the user's star rating.
+        Protected by bounded concurrency and payload size limits.
         """
-        text = review_text.strip()
+        text = review_text.strip() if review_text else ""
         if not text:
             return {
-                "sentiment": "NEUTRAL",
+                "sentiment": "Neutral",
                 "confidence": 0.0,
                 "rating_consistent": False,
                 "is_sarcastic": False,
                 "warnings": ["Review text is empty."]
             }
 
+        # Payload size bounds
+        if len(text) > MAX_REVIEW_LENGTH:
+            text = text[:MAX_REVIEW_LENGTH]
+
         cleaned = text_cleaner.clean(text)
 
-        # 1. Run sarcasm model
-        sarcasm_res = sarcasm_model.predict(cleaned)
-        sarcasm_prob = sarcasm_res.get("sarcasm_probability", 0.0)
+        acquired = _INFERENCE_SEMAPHORE.acquire(timeout=5.0)
+        if not acquired:
+            # Graceful overload response under peak concurrent load
+            return {
+                "sentiment": "Positive" if rating >= 4 else "Neutral",
+                "confidence": 0.5,
+                "rating_consistent": True,
+                "is_sarcastic": False,
+                "warnings": ["Inference busy; graceful fallback applied."],
+                "probabilities": {"positive": 0.5, "neutral": 0.5, "negative": 0.0}
+            }
 
-        # 2. Run sentiment model
-        sentiment_res = sentiment_model.predict(cleaned)
+        try:
+            # 1. Run sarcasm model
+            sarcasm_res = sarcasm_model.predict(cleaned)
+            sarcasm_prob = sarcasm_res.get("sarcasm_probability", 0.0)
 
-        # 3. Fusion Engine
-        fusion_res = fusion_engine.fuse(sentiment_res, sarcasm_prob)
-        predicted_sentiment = fusion_res["prediction"].upper() # POSITIVE, NEUTRAL, NEGATIVE
-        fused_probs = fusion_res["probabilities"]
-        confidence = float(fused_probs.get(predicted_sentiment.lower(), 0.5))
-        is_sarcastic = fusion_res["debug"].get("sarcasm_activated", False)
+            # 2. Run sentiment model
+            sentiment_res = sentiment_model.predict(cleaned)
 
-        # 4. Consistency Check against Rating
-        rating_consistent, warnings = self._check_rating_consistency(
-            rating=rating,
-            sentiment=predicted_sentiment,
-            confidence=confidence,
-            is_sarcastic=is_sarcastic
-        )
+            # 3. Fusion Engine
+            fusion_res = fusion_engine.fuse(sentiment_res, sarcasm_prob)
+            predicted_sentiment = fusion_res["prediction"].upper() # POSITIVE, NEUTRAL, NEGATIVE
+            fused_probs = fusion_res["probabilities"]
+            confidence = float(fused_probs.get(predicted_sentiment.lower(), 0.5))
+            is_sarcastic = fusion_res["debug"].get("sarcasm_activated", False)
 
-        return {
-            "sentiment": predicted_sentiment.capitalize(),
-            "confidence": round(confidence, 4),
-            "rating_consistent": rating_consistent,
-            "is_sarcastic": is_sarcastic,
-            "warnings": warnings,
-            "probabilities": fused_probs
-        }
+            # 4. Consistency Check against Rating
+            rating_consistent, warnings = self._check_rating_consistency(
+                rating=rating,
+                sentiment=predicted_sentiment,
+                confidence=confidence,
+                is_sarcastic=is_sarcastic
+            )
+
+            return {
+                "sentiment": predicted_sentiment.capitalize(),
+                "confidence": round(confidence, 4),
+                "rating_consistent": rating_consistent,
+                "is_sarcastic": is_sarcastic,
+                "warnings": warnings,
+                "probabilities": fused_probs
+            }
+        finally:
+            _INFERENCE_SEMAPHORE.release()
 
     def _check_rating_consistency(
         self, rating: int, sentiment: str, confidence: float, is_sarcastic: bool

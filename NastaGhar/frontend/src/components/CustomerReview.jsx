@@ -21,7 +21,7 @@ const DEFAULT_TOPICS = [
   { label: 'Quick Service', icon: '⚡' },
 ];
 
-export const detectBrowserLanguage = () => {
+const detectBrowserLanguage = () => {
   try {
     const browserLangs = Array.isArray(navigator?.languages) && navigator.languages.length > 0
       ? navigator.languages
@@ -39,13 +39,13 @@ export const detectBrowserLanguage = () => {
   return 'english';
 };
 
-export const getLanguageLabel = (l) => {
+const getLanguageLabel = (l) => {
   if (l === 'hindi') return 'हिन्दी';
   if (l === 'gujarati') return 'ગુજરાતી';
   return 'English';
 };
 
-export const APPROVED_GOOGLE_HOSTS = [
+const APPROVED_GOOGLE_HOSTS = [
   'search.google.com',
   'maps.google.com',
   'www.google.com',
@@ -718,6 +718,14 @@ export default function CustomerReview({
   const [draftReview, setDraftReview] = useState(() => initialDraft?.draftReview || '');
   const [isRegenerating, setIsRegenerating] = useState(false);
 
+  // Customer Session & CSTO (240-second absolute TTL & in-memory token)
+  const [isSessionExpired, setIsSessionExpired] = useState(false);
+  const [sessionExpiresAt, setSessionExpiresAt] = useState(null);
+  const [customerSessionToken, setCustomerSessionToken] = useState('');
+  const sessionTimerRef = useRef(null);
+  const isBootstrappingRef = useRef(false);
+  const hasTriggeredReloadRef = useRef(false);
+
   // Session & analytics
   const [sessionId, setSessionId] = useState('');
   const [previewToken, setPreviewToken] = useState(() => urlParams.get('preview_token') || '');
@@ -766,6 +774,26 @@ export default function CustomerReview({
       // Session storage can be unavailable in restricted contexts.
     }
   }, [businessId]);
+
+  // CSTO Lifecycle checks: visibilitychange, pageshow, focus, and silent timer
+  useEffect(() => {
+    const checkExpiration = () => {
+      if (sessionExpiresAt && (Date.now() / 1000) >= sessionExpiresAt) {
+        setIsSessionExpired(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', checkExpiration);
+    window.addEventListener('pageshow', checkExpiration);
+    window.addEventListener('focus', checkExpiration);
+
+    return () => {
+      document.removeEventListener('visibilitychange', checkExpiration);
+      window.removeEventListener('pageshow', checkExpiration);
+      window.removeEventListener('focus', checkExpiration);
+      if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
+    };
+  }, [sessionExpiresAt]);
 
   // Acknowledgement for clipboard handoff instructions
   const [cookieConsent, setCookieConsent] = useState(() => {
@@ -856,6 +884,15 @@ export default function CustomerReview({
           }
         }
         setIdeas(getFallbackIdeas(rating, personalNote, language, resolvedName, nothingSpecific ? [] : selectedTopics, resolvedIndSlug));
+        if (d?.customer_session?.expires_at) {
+          const exp = d.customer_session.expires_at;
+          setSessionExpiresAt(exp);
+          if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
+          const remainingMs = Math.max(0, (exp * 1000) - Date.now());
+          sessionTimerRef.current = setTimeout(() => {
+            setIsSessionExpired(true);
+          }, remainingMs);
+        }
       })
       .catch(() => {
         if (businessId === 'default_business' || businessId === 'nasta_ghar') {
@@ -883,6 +920,13 @@ export default function CustomerReview({
         .catch(() => {});
     }
 
+    // Deduplicate concurrent bootstraps (React StrictMode, remounting, focus)
+    if (isBootstrappingRef.current) return;
+    if (customerSessionToken && sessionExpiresAt && (Date.now() / 1000) < sessionExpiresAt) {
+      return;
+    }
+    isBootstrappingRef.current = true;
+
     // Initialize session with server-verified preview context
     const sessionHeaders = { 'Content-Type': 'application/json' };
     if (previewToken) {
@@ -906,9 +950,22 @@ export default function CustomerReview({
           setSessionId(d.session_id);
           if (d.traffic_source) setTrafficSource(d.traffic_source);
           if (d.preview_token && !previewToken) setPreviewToken(d.preview_token);
+          if (d.customer_session_token) {
+            setCustomerSessionToken(d.customer_session_token);
+          }
+          if (d.expires_at) {
+            const exp = d.expires_at;
+            setSessionExpiresAt(exp);
+            if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
+            const remainingMs = Math.max(0, (exp * 1000) - Date.now());
+            sessionTimerRef.current = setTimeout(() => {
+              setIsSessionExpired(true);
+            }, remainingMs);
+          }
         }
       })
-      .catch(() => { if (active) setSessionId(`local-${Date.now()}`); });
+      .catch(() => { if (active) setSessionId(`local-${Date.now()}`); })
+      .finally(() => { isBootstrappingRef.current = false; });
 
     return () => { active = false; };
   }, [businessId, tableParam, isPreviewMode, previewToken]);
@@ -962,9 +1019,16 @@ export default function CustomerReview({
   // ─── ANALYTICS (Enforces strict 3-way separation & deduplication) ───────────
   const logEvent = (name, meta = {}) => {
     if (!sessionId) return;
+    if (sessionExpiresAt && (Date.now() / 1000) >= sessionExpiresAt) {
+      setIsSessionExpired(true);
+      return;
+    }
     const eventHeaders = { 'Content-Type': 'application/json' };
     if (previewToken) {
       eventHeaders['X-Preview-Token'] = previewToken;
+    }
+    if (customerSessionToken) {
+      eventHeaders['X-Customer-Session'] = customerSessionToken;
     }
     apiFetch(`/api/reviews/events`, {
       method: 'POST',
@@ -1053,15 +1117,23 @@ export default function CustomerReview({
 
   // Dedicated fetcher for candidate ideas with concurrent lock and explicit retry
   const fetchAiIdeas = async (isManualRetry = false) => {
+    if (sessionExpiresAt && (Date.now() / 1000) >= sessionExpiresAt) {
+      setIsSessionExpired(true);
+      return;
+    }
     if (isFetchingIdeasRef.current) return;
     isFetchingIdeasRef.current = true;
     setLoadingIdeas(true);
     if (isManualRetry) setIdeasError(false);
 
     try {
+      const ideaHeaders = { 'Content-Type': 'application/json' };
+      if (customerSessionToken) {
+        ideaHeaders['X-Customer-Session'] = customerSessionToken;
+      }
       const res = await apiFetch('/api/reviews/ideas', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ideaHeaders,
         body: JSON.stringify({
           business_id: businessId,
           business_name: businessName || undefined,
@@ -1082,6 +1154,14 @@ export default function CustomerReview({
           setIdeasError(true);
         }
       } else {
+        if (res.status === 401) {
+          const errData = await res.json().catch(() => ({}));
+          const code = errData.detail || errData.code || '';
+          if (typeof code === 'string' && (code.includes('CUSTOMER_SESSION_EXPIRED') || code.toLowerCase().includes('session expired'))) {
+            setIsSessionExpired(true);
+            return;
+          }
+        }
         setIdeasError(true);
       }
     } catch {
@@ -1155,11 +1235,19 @@ export default function CustomerReview({
   };
 
   const handleMakeNatural = async () => {
+    if (sessionExpiresAt && (Date.now() / 1000) >= sessionExpiresAt) {
+      setIsSessionExpired(true);
+      return;
+    }
     setIsRegenerating(true);
     try {
+      const genHeaders = { 'Content-Type': 'application/json' };
+      if (customerSessionToken) {
+        genHeaders['X-Customer-Session'] = customerSessionToken;
+      }
       const res = await apiFetch(`/api/reviews/generate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: genHeaders,
         body: JSON.stringify({
           business_id: businessId,
           business_name: businessName || undefined,
@@ -1188,13 +1276,21 @@ export default function CustomerReview({
 
   const handlePrivateFeedback = async (e) => {
     e.preventDefault();
+    if (sessionExpiresAt && (Date.now() / 1000) >= sessionExpiresAt) {
+      setIsSessionExpired(true);
+      return;
+    }
     if (isSubmittingPrivate || !privateNote.trim()) return;
     setIsSubmittingPrivate(true);
     setPrivateError('');
     try {
+      const feedbackHeaders = { 'Content-Type': 'application/json' };
+      if (customerSessionToken) {
+        feedbackHeaders['X-Customer-Session'] = customerSessionToken;
+      }
       const response = await apiFetch(`/api/reviews/private-feedback`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: feedbackHeaders,
         body: JSON.stringify({
           business_id: businessId,
           table_number: tableParam,
@@ -1204,7 +1300,17 @@ export default function CustomerReview({
           guest_contact: privateContact,
         }),
       });
-      if (!response.ok) throw new Error('Feedback request failed');
+      if (!response.ok) {
+        if (response.status === 401) {
+          const errData = await response.json().catch(() => ({}));
+          const code = errData.detail || errData.code || '';
+          if (typeof code === 'string' && (code.includes('CUSTOMER_SESSION_EXPIRED') || code.toLowerCase().includes('session expired'))) {
+            setIsSessionExpired(true);
+            return;
+          }
+        }
+        throw new Error('Feedback request failed');
+      }
       setPrivateSent(true);
       // Clear draft upon completed private submission
       clearSessionDraft(businessId);
@@ -1281,12 +1387,94 @@ export default function CustomerReview({
     );
   }
 
+  // CSTO Minimal Refresh Screen (2 visible elements ONLY: centered icon + "Tap to refresh")
+  if (isSessionExpired) {
+    return (
+      <div
+        className="vt-csto-expired-screen"
+        style={{
+          minHeight: '100vh',
+          width: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: templateData?.theme?.backgroundColor || '#0f172a',
+          color: templateData?.theme?.textColor || '#f8fafc',
+          padding: '24px',
+          boxSizing: 'border-box',
+          cursor: 'pointer',
+          userSelect: 'none',
+        }}
+        onClick={() => {
+          if (!hasTriggeredReloadRef.current) {
+            hasTriggeredReloadRef.current = true;
+            window.location.reload();
+          }
+        }}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && !hasTriggeredReloadRef.current) {
+            hasTriggeredReloadRef.current = true;
+            window.location.reload();
+          }
+        }}
+        aria-label="Tap to refresh"
+      >
+        <div style={{ textAlign: 'center' }}>
+          <div
+            style={{
+              width: '64px',
+              height: '64px',
+              borderRadius: '50%',
+              background: 'rgba(255, 255, 255, 0.08)',
+              border: `1px solid ${primaryAccent}40`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 16px',
+              color: primaryAccent,
+              fontSize: '28px',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+            }}
+          >
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
+            </svg>
+          </div>
+          <span
+            style={{
+              fontSize: '1.25rem',
+              fontWeight: 600,
+              letterSpacing: '-0.01em',
+              color: 'inherit',
+            }}
+          >
+            Tap to refresh
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   if (loadingConfig && !templateData) {
     return (
-      <div className="vt-page-container" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0f172a', color: '#f8fafc' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div className="admin-spinner" style={{ width: '40px', height: '40px', margin: '0 auto 16px', border: '3px solid rgba(255,255,255,0.1)', borderTopColor: '#3b82f6', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-          <p style={{ color: '#94a3b8', fontSize: '0.95rem' }}>Loading review experience…</p>
+      <div className="vt-page-container" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0f172a', color: '#f8fafc', padding: '24px' }}>
+        <style>{`@keyframes spinReviewLoader { to { transform: rotate(360deg); } }`}</style>
+        <div style={{ textAlign: 'center', maxWidth: '360px' }}>
+          <div style={{ width: '44px', height: '44px', margin: '0 auto 16px', border: '3px solid rgba(255,255,255,0.15)', borderTopColor: '#38bdf8', borderRadius: '50%', animation: 'spinReviewLoader 0.8s linear infinite' }} />
+          <p style={{ color: '#cbd5e1', fontSize: '1rem', fontWeight: 500, margin: '0 0 8px' }}>Loading review experience…</p>
+          <p style={{ color: '#64748b', fontSize: '0.85rem', margin: 0 }}>Connecting to verified business profile</p>
         </div>
       </div>
     );
@@ -1318,10 +1506,17 @@ export default function CustomerReview({
     return language === 'gujarati' ? 'જેમ કે: સ્વાદ અને સર્વિસ ખૂબ સરસ રહી! 🍽️' : language === 'hindi' ? 'जैसे: स्वाद और सर्विस बहुत बढ़िया थी! 🍽️' : 'e.g. Great taste and wonderful service! 🍽️';
   };
 
+  const hasDynamicTemplate = Boolean(
+    templateData?.template?.slug &&
+    templateData.template.slug !== 'legacy_canvas' &&
+    templateData.template.slug !== 'legacy_nasta_ghar'
+  );
+
   const isLegacyCanvas =
-    templateData?.compatibility_flags?.legacy_experience === 'nasta_ghar_canvas_world' ||
-    templateData?.theme?.heroBannerType === 'animated_world' ||
-    (!templateData?.theme?.heroBannerType && (businessId === 'default_business' || businessId === 'nasta_ghar'));
+    !hasDynamicTemplate && (
+      templateData?.compatibility_flags?.legacy_experience === 'nasta_ghar_canvas_world' ||
+      templateData?.theme?.heroBannerType === 'animated_world'
+    );
 
   if (!isLegacyCanvas && templateData) {
     const journeyState = {
