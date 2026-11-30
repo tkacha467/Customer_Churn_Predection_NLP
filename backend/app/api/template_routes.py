@@ -5,7 +5,7 @@ and sanitized public configuration resolution.
 """
 import logging
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 logger = logging.getLogger("backend.app.template_routes")
 
@@ -39,6 +39,8 @@ async def get_public_business_config(business_id: str):
     Includes exact pinned template version, theme colors, layout presets, and review topics.
     Zero-fabrication and Google anti-gating compliant (equal Google Review access across all ratings).
     Never exposes internal draft versions, audit logs, or other tenants' data.
+    Read-only configuration endpoint: Does NOT issue or silently renew customer sessions.
+    Customer sessions are authoritatively issued via POST /api/reviews/session.
     """
     store = get_store()
     try:

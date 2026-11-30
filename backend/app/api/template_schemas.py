@@ -483,3 +483,4 @@ class PublicBusinessConfigResponse(BaseModel):
     experienceLabels: Dict[str, Any]
     localizedContent: Dict[str, Any]
     compatibility_flags: Optional[Dict[str, Any]] = None
+    customer_session: Optional[Dict[str, Any]] = None

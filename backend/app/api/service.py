@@ -88,10 +88,12 @@ class ReviewService:
             ttl_seconds=ttl_seconds,
         )
         self._active_sessions[session_id] = sess_record
-        if len(self._active_sessions) > 5000:
-            cutoff = time.time() - (24 * 3600)
+        # CSTO Bounded memory protection: prune expired sessions (> 240s TTL)
+        now = time.time()
+        if len(self._active_sessions) > 500:
             self._active_sessions = {
-                k: v for k, v in self._active_sessions.items() if v.get("created_at", 0) > cutoff
+                k: v for k, v in self._active_sessions.items()
+                if v.get("expires_at", 0) > now
             }
 
     def get_session_info(self, session_id: str, check_expiry: bool = True) -> Optional[Dict[str, Any]]:

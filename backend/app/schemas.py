@@ -163,6 +163,9 @@ class ReviewSessionResponse(BaseModel):
     traffic_source: str = "customer"
     is_preview: bool = False
     preview_token: Optional[str] = None
+    expires_at: Optional[float] = None
+    expires_in: Optional[int] = None
+    customer_session_token: Optional[str] = None
 
 ALLOWED_ANALYTICS_EVENTS = {
     # Server-side events (recorded internally by ReviewService)

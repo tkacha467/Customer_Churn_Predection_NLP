@@ -178,6 +178,17 @@ def validate_environment_config(env: str | None = None) -> None:
             except ValueError:
                 raise RuntimeError(f"Invalid IP address or CIDR network in TRUSTED_PROXIES: '{entry}'")
 
+    # 7. Dedicated Customer Session Secret for Product A (CSTO)
+    if _env == "production":
+        customer_secret = (
+            os.getenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "").strip()
+            or os.getenv("CUSTOMER_SESSION_SECRET", "").strip()
+        )
+        if len(customer_secret) < 32 or "dev_" in customer_secret.lower() or "vraja_product_a_customer_session_dev" in customer_secret:
+            raise RuntimeError(
+                f"PRODUCT_A_CUSTOMER_SESSION_SECRET must contain at least 32 characters in '{_env}'"
+            )
+
     # 7. Additional production-only requirements
     if _env == "production":
         if "127.0.0.1" in redis_url.lower() or "localhost" in redis_url.lower():
