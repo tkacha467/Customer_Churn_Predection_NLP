@@ -35,6 +35,7 @@ def test_valid_production_configuration_passes(monkeypatch):
     """A fully configured production environment passes startup validation."""
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("OWNER_SESSION_SECRET", "production-session-key-at-least-32-characters-long")
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "production-customer-session-secret-32-chars!!")
     monkeypatch.setenv("REDIS_URL", "rediss://prod-valkey-cluster.internal:6379/0")
     monkeypatch.setenv("SECURITY_HMAC_SECRET", "production-hmac-secret-at-least-32-characters-long")
     monkeypatch.setenv("REDIS_FAILURE_POLICY", "fail_closed")
@@ -154,6 +155,7 @@ def test_staging_insecure_turnstile_verify_url(monkeypatch):
 def test_production_localhost_redis_rejected(monkeypatch):
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("OWNER_SESSION_SECRET", "production-session-key-at-least-32-characters-long")
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "production-customer-session-secret-32-chars!!")
     monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:6379/0")
     monkeypatch.setenv("SECURITY_HMAC_SECRET", "production-hmac-secret-at-least-32-characters-long")
     monkeypatch.setenv("REDIS_FAILURE_POLICY", "fail_closed")

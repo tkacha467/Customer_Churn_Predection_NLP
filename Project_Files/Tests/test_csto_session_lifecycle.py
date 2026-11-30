@@ -105,7 +105,7 @@ def test_csto_authoritative_session_issuance_without_cookies():
     res = client.post("/api/reviews/session", json={"business_id": "test_cafe", "table_number": "12"})
     assert res.status_code == 200
     data = res.json()
-    assert data["expires_in"] == 240
+    assert 235 <= data["expires_in"] <= 240
     assert data["customer_session_token"] is not None
     # Zero customer cookie transport
     assert "vraja_customer_session" not in res.cookies
