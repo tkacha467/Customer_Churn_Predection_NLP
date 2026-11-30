@@ -241,6 +241,7 @@ class TenantInfo(BaseModel):
     id: str
     business_name: str
     role: str
+    slug: Optional[str] = None
 
 class AuthSessionResponse(BaseModel):
     authenticated: bool
@@ -263,11 +264,23 @@ class TenantOnboardingRequest(BaseModel):
     description: Optional[str] = Field(default="", max_length=1000)
     primary_accent: Optional[str] = Field(default="#0ea5e9", max_length=20)
     domain: Optional[str] = Field(default="", max_length=256)
+    slug: Optional[str] = Field(default=None, max_length=63)
     topics: Optional[List[str]] = Field(default_factory=lambda: [
         "Taste & Flavour", "Quick Service", "Cleanliness", "Friendly Staff", "Value for Money"
     ])
     entitlements: Optional[List[str]] = Field(default_factory=lambda: ["review_manager", "digital_card"])
     status: Optional[str] = Field(default="active", pattern=r"^(active|suspended|inactive)$")
+
+    @field_validator("slug")
+    @classmethod
+    def validate_onboarding_slug(cls, v: Optional[str]) -> Optional[str]:
+        if not v or not str(v).strip():
+            return None
+        from backend.app.core.tenants.subdomain import validate_tenant_slug
+        cleaned = str(v).strip().lower()
+        if not validate_tenant_slug(cleaned):
+            raise ValueError(f"Tenant slug '{cleaned}' must conform to RFC 1123 (1-63 alphanumeric/hyphens, non-reserved).")
+        return cleaned
 
     @field_validator("review_url")
     @classmethod
@@ -300,6 +313,7 @@ class TenantOnboardingResponse(BaseModel):
     status: str
     entitlements: List[str]
     created: bool
+    slug: Optional[str] = None
 
 class TenantStatusUpdateRequest(BaseModel):
     status: str = Field(..., pattern=r"^(active|suspended|inactive)$")

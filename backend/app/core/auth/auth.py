@@ -631,7 +631,7 @@ def require_tenant_access(required_role: str = "manager", required_entitlement: 
         store = get_store()
 
         # Check for requested tenant from path or query params
-        target_id = request.path_params.get("business_id") or request.query_params.get("business_id")
+        target_id = request.path_params.get("business_id") or request.query_params.get("business_id") or request.path_params.get("tenant_id")
 
         if target_id in ("default_business", "nasta_ghar", "nasta-ghar"):
             target_id = "default_business"

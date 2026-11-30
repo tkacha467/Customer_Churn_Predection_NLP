@@ -7,6 +7,7 @@ import {
   AdminKpi,
   AdminButton,
   AdminBarChart,
+  AdminNotification,
 } from '../../admin/common';
 
 /**
@@ -54,6 +55,47 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [exportSuccess, setExportSuccess] = useState('');
+
+  const handleExportCsv = async () => {
+    setIsExportingCsv(true);
+    setExportError('');
+    setExportSuccess('');
+    try {
+      const params = new URLSearchParams();
+      if (businessId) params.append('business_id', businessId);
+      if (activeStart) params.append('start_date', activeStart);
+      if (activeEnd) params.append('end_date', activeEnd);
+      const query = params.toString() ? `?${params.toString()}` : '';
+      const res = await apiFetch(`/api/reviews/analytics/export${query}`);
+      if (res.status === 401) {
+        handleSessionExpired?.();
+        return;
+      }
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.detail || 'Failed to download analytics CSV.');
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `analytics_${businessId || 'tenant'}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      setExportSuccess('✓ Analytics CSV exported successfully.');
+      setTimeout(() => setExportSuccess(''), 4000);
+    } catch (err) {
+      console.error('[ProductAReviewAnalytics] Failed exporting CSV:', err);
+      setExportError(err.message || 'Could not export analytics CSV. Please try again.');
+    } finally {
+      setIsExportingCsv(false);
+    }
+  };
 
   // Date Range Filter State (Phase A5.0.5)
   const [startDateInput, setStartDateInput] = useState(startDate || '');
@@ -150,16 +192,37 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
               Timezone-accurate interaction metrics, engagement patterns, and rating breakdowns.
             </p>
           </div>
-          <AdminButton
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={fetchAnalytics}
-            disabled={isLoading}
-          >
-            {isLoading ? 'Refreshing…' : '🔄 Refresh Data'}
-          </AdminButton>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <AdminButton
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={isExportingCsv}
+            >
+              {isExportingCsv ? 'Exporting…' : '📥 Export CSV'}
+            </AdminButton>
+            <AdminButton
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={fetchAnalytics}
+              disabled={isLoading}
+            >
+              {isLoading ? 'Refreshing…' : '🔄 Refresh Data'}
+            </AdminButton>
+          </div>
         </div>
+        {exportSuccess && (
+          <div style={{ marginTop: '12px' }}>
+            <AdminNotification type="success" message={exportSuccess} />
+          </div>
+        )}
+        {exportError && (
+          <div style={{ marginTop: '12px' }}>
+            <AdminNotification type="error" message={exportError} />
+          </div>
+        )}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>

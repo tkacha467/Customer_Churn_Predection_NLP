@@ -3,6 +3,7 @@ import { usePortalSession } from './PortalSessionContext';
 import PortalSidebar from './PortalSidebar';
 import PortalHeader from './PortalHeader';
 import SharedBusinessProfileView from './SharedBusinessProfileView';
+import { ProductADashboardOverview } from './product_a/ProductADashboardOverview';
 import { ProductAReviewSetup } from './product_a/ProductAReviewSetup';
 import { ProductAReviewAnalytics } from './product_a/ProductAReviewAnalytics';
 import { ProductAPrivateInbox } from './product_a/ProductAPrivateInbox';
@@ -18,6 +19,7 @@ import './UnifiedPortal.css';
 export function UnifiedClientPortal({
   onPreviewReview,
   onPreviewCard,
+  onLaunchCardStudio,
 }) {
   const {
     user,
@@ -26,6 +28,12 @@ export function UnifiedClientPortal({
     entitlements,
     hasEntitlement,
   } = usePortalSession();
+
+  const handleLaunchCardStudio = onLaunchCardStudio || (() => {
+    const tid = activeTenant?.id || 'default_business';
+    const base = (import.meta.env.VITE_PRODUCT_B_BASE_URL || window.location.origin).replace(/\/+$/, '');
+    window.location.assign(`${base}/owner/${encodeURIComponent(tid)}/card`);
+  });
 
   // Read initial active tab from URL query params
   const getInitialTab = () => {
@@ -38,6 +46,37 @@ export function UnifiedClientPortal({
   const [activeTab, setActiveTab] = useState(getInitialTab);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [guardNotice, setGuardNotice] = useState('');
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('vraja_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleSidebar = useCallback(() => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('vraja_sidebar_collapsed', String(next));
+      } catch {
+        // Safe localStorage failure fallback
+      }
+      return next;
+    });
+  }, []);
+
+  // Lock background scrolling when mobile navigation drawer is active
+  useEffect(() => {
+    if (mobileNavOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileNavOpen]);
 
   // Password management state for Settings section
   const [currentPassword, setCurrentPassword] = useState('');
@@ -113,99 +152,16 @@ export function UnifiedClientPortal({
       );
     }
 
-    // 1. Overview Tab
+    // 1. Overview Tab (Phase 2B Task 1: Clean Executive Dashboard)
+    // Product A: Proactive customer feedback capture, AI-assisted review drafting, and authentic Google review analytics.
     if (activeTab === 'overview') {
       return (
-        <div className="vraja-portal-view-container">
-          <div className="vraja-view-header">
-            <h1 className="vraja-view-title">Welcome to {businessName}</h1>
-            <p className="vraja-view-subtitle">
-              Unified command center for your digital customer touchpoints.
-              {branchName && <span className="branch-tag">Branch: {branchName}</span>}
-            </p>
-          </div>
-
-          {/* Module Availability Cards */}
-          <div className="vraja-overview-grid">
-            {hasEntitlement('review_manager') && (
-              <div className="vraja-overview-card product-a">
-                <div className="card-top">
-                  <span className="card-badge">Product A</span>
-                  <span className="card-status active">Active License</span>
-                </div>
-                <h3 className="card-title">Google Review Manager</h3>
-                <p className="card-desc">
-                  Proactive customer feedback capture, AI-assisted review drafting, and authentic Google review analytics.
-                </p>
-                <div className="card-actions">
-                  <button
-                    type="button"
-                    className="card-action-btn"
-                    onClick={() => handleSelectTab('reviews-analytics')}
-                  >
-                    View Analytics →
-                  </button>
-                  <button
-                    type="button"
-                    className="card-action-btn secondary"
-                    onClick={() => handleSelectTab('reviews-inbox')}
-                  >
-                    Feedback Inbox →
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {hasEntitlement('digital_card') && (
-              <div className="vraja-overview-card product-b">
-                <div className="card-top">
-                  <span className="card-badge">Product B</span>
-                  <span className="card-status active">Active License</span>
-                </div>
-                <h3 className="card-title">Digital Business Card</h3>
-                <p className="card-desc">
-                  Customizable digital business card, contactless NFC/QR sharing, menu and brochure PDF publishing.
-                </p>
-                <div className="card-actions">
-                  <button
-                    type="button"
-                    className="card-action-btn"
-                    onClick={() => handleSelectTab('card-editor')}
-                  >
-                    Launch Card Studio →
-                  </button>
-                  <button
-                    type="button"
-                    className="card-action-btn secondary"
-                    onClick={() => handleSelectTab('card-links')}
-                  >
-                    Manage Links & Menus →
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="vraja-overview-card shared-identity">
-              <div className="card-top">
-                <span className="card-badge shared">Shared Core</span>
-                <span className="card-status verified">Canonical</span>
-              </div>
-              <h3 className="card-title">Shared Business Profile</h3>
-              <p className="card-desc">
-                Single authoritative record for business name, logo, contact information, hours, and branch location.
-              </p>
-              <div className="card-actions">
-                <button
-                  type="button"
-                  className="card-action-btn"
-                  onClick={() => handleSelectTab('profile')}
-                >
-                  Edit Shared Profile →
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <ProductADashboardOverview
+          businessId={activeTenant?.id}
+          businessName={businessName}
+          branchName={branchName}
+          onNavigateTab={handleSelectTab}
+        />
       );
     }
 
@@ -216,7 +172,53 @@ export function UnifiedClientPortal({
 
     // 3. Product A Views (Mounted in Phase 4)
     if (activeTab === 'reviews-setup') {
-      return <ProductAReviewSetup businessId={activeTenant?.id} />;
+      const liveReviewUrl = `/review?business_id=${encodeURIComponent(activeTenant?.id || 'default_business')}`;
+      return (
+        <div className="vraja-portal-view-container" data-testid="review-setup-readonly-notice">
+          <div className="vraja-view-header">
+            <h1 className="vraja-view-title">Customer Review Experience Configuration</h1>
+            <p className="vraja-view-subtitle">
+              Centralized platform administration manages template and theme assignments.
+            </p>
+          </div>
+          <AdminCard>
+            <div style={{ padding: '24px 28px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+                <span style={{ fontSize: 28 }} aria-hidden="true">🛡️</span>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 18, color: 'var(--vraja-deep-emerald)', fontWeight: 700 }}>
+                    Centrally Managed Template Architecture
+                  </h3>
+                  <span style={{ fontSize: 13, color: 'var(--vraja-forest-charcoal)', opacity: 0.8 }}>
+                    Dynamic Industry Template Library (Master Portal Controlled)
+                  </span>
+                </div>
+              </div>
+              <p style={{ color: 'var(--vraja-forest-charcoal)', lineHeight: 1.6, fontSize: 14 }}>
+                Review templates, styling themes, aspect keywords, and accent colors are assigned and managed centrally by VRAJA AI Platform Administrators in the Master Portal. Business owners cannot modify or override the assigned template.
+              </p>
+              <div style={{ marginTop: 20, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="vraja-btn-primary"
+                  onClick={() => onPreviewReview ? onPreviewReview(activeTenant?.id) : window.open(liveReviewUrl, '_blank')}
+                  data-testid="preview-review-experience-btn"
+                >
+                  Preview Current Review Experience
+                </button>
+                <button
+                  type="button"
+                  className="vraja-btn-secondary"
+                  onClick={() => handleSelectTab('overview')}
+                  data-testid="return-to-overview-btn"
+                >
+                  Return to Dashboard Overview
+                </button>
+              </div>
+            </div>
+          </AdminCard>
+        </div>
+      );
     }
     if (activeTab === 'reviews-analytics') {
       return <ProductAReviewAnalytics businessId={activeTenant?.id} />;
@@ -437,12 +439,14 @@ export function UnifiedClientPortal({
   };
 
   return (
-    <div className="vraja-portal-shell">
+    <div className={`vraja-portal-shell ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <PortalSidebar
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         isOpen={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={handleToggleSidebar}
       />
 
       <div className="vraja-portal-main-wrapper">
@@ -451,6 +455,7 @@ export function UnifiedClientPortal({
           onOpenMobileNav={() => setMobileNavOpen(true)}
           onPreviewReview={onPreviewReview}
           onPreviewCard={onPreviewCard}
+          onLaunchCardStudio={handleLaunchCardStudio}
         />
 
         {guardNotice && (
@@ -466,10 +471,10 @@ export function UnifiedClientPortal({
 
         <footer className="vraja-portal-footer">
           <div className="footer-left">
-            <span>✨ <strong>VRAJA AI</strong> • Unified Multi-Product Client Portal</span>
+            <span><strong>VRAJA AI</strong> • Client Portal</span>
           </div>
           <div className="footer-right">
-            <span>Factual Analytics • Zero Synthesis • Tenant Guarded</span>
+            <span>Factual Analytics • Tenant Guarded</span>
           </div>
         </footer>
       </div>

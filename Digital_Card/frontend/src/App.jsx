@@ -34,8 +34,34 @@ function App() {
     }
     // Matching /card/:tenant
     if (pathParts.length >= 2 && pathParts[0].toLowerCase() === 'card') {
-      return pathParts[1];
+      return pathParts[1].trim();
     }
+
+    // Subdomain resolution (e.g. nastaghar.lvh.me/card, nastaghar.vrajaai.com/card)
+    const hostname = window.location.hostname.toLowerCase();
+    const isIp = /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname === '[::1]';
+    if (!isIp && hostname !== 'localhost') {
+      const parts = hostname.split('.');
+      if (parts.length >= 2) {
+        const isLvh = hostname.endsWith('.lvh.me') && parts.length >= 3;
+        const isVraja = hostname.endsWith('.vrajaai.com') && parts.length >= 3;
+        const isSubdomain = isLvh || isVraja || parts.length > 2;
+
+        if (isSubdomain) {
+          const candidate = parts[0].trim().toLowerCase();
+          const RESERVED_SUBDOMAINS = new Set([
+            'app', 'admin', 'api', 'auth', 'ops', 'ops-qr', 'qr', 'www',
+            'mail', 'status', 'cdn', 'static', 'staging', 'dev', 'test',
+            'localhost', 'internal', 'dashboard', 'portal'
+          ]);
+          if (!RESERVED_SUBDOMAINS.has(candidate)) {
+            // NEVER fall back to 'default_business' when on a custom subdomain!
+            return candidate;
+          }
+        }
+      }
+    }
+
     return 'default_business';
   };
 

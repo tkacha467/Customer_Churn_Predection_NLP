@@ -1,4 +1,5 @@
 import { usePortalSession } from './PortalSessionContext';
+import { EyeIcon, CardStudioIcon } from './PortalIcons';
 
 const TAB_TITLES = {
   overview: 'Dashboard Overview',
@@ -17,6 +18,7 @@ export function PortalHeader({
   onOpenMobileNav,
   onPreviewReview,
   onPreviewCard,
+  onLaunchCardStudio,
 }) {
   const {
     activeTenant,
@@ -38,6 +40,7 @@ export function PortalHeader({
           className="vraja-mobile-nav-toggle"
           onClick={onOpenMobileNav}
           aria-label="Open portal navigation"
+          data-testid="header-mobile-menu-btn"
         >
           <span className="hamburger-bar" />
           <span className="hamburger-bar" />
@@ -73,21 +76,40 @@ export function PortalHeader({
               onClick={onPreviewReview}
               title="Launch Public Review Experience"
             >
-              <span className="btn-icon">👁️</span>
+              <span className="btn-icon">
+                <EyeIcon size={14} />
+              </span>
               <span className="btn-label">Preview Review Flow</span>
             </button>
           )}
 
           {hasEntitlement('digital_card') && (
-            <button
-              type="button"
-              className="vraja-header-preview-btn btn-card"
-              onClick={onPreviewCard}
-              title="Launch Public Digital Business Card"
-            >
-              <span className="btn-icon">🪪</span>
-              <span className="btn-label">Preview Digital Card</span>
-            </button>
+            <>
+              {onLaunchCardStudio && (
+                <button
+                  type="button"
+                  className="vraja-header-preview-btn btn-card-studio"
+                  onClick={onLaunchCardStudio}
+                  title="Launch Digital Business Card Studio"
+                >
+                  <span className="btn-icon">
+                    <CardStudioIcon size={14} />
+                  </span>
+                  <span className="btn-label">Card Studio ↗</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="vraja-header-preview-btn btn-card"
+                onClick={onPreviewCard}
+                title="Launch Public Digital Business Card"
+              >
+                <span className="btn-icon">
+                  <EyeIcon size={14} />
+                </span>
+                <span className="btn-label">Preview Digital Card</span>
+              </button>
+            </>
           )}
         </div>
       </div>

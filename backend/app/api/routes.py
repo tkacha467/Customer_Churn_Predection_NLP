@@ -33,6 +33,11 @@ from backend.app.core.entitlements.entitlements import (
     ENTITLEMENT_REVIEW_MANAGER,
     ENTITLEMENT_DIGITAL_CARD,
 )
+from backend.app.core.tenants.subdomain import (
+    validate_tenant_slug,
+    RESERVED_SUBDOMAINS,
+    validate_product_readiness,
+)
 
 BUSINESS_ID_REGEX = re.compile(r"^[a-zA-Z0-9_-]{1,100}$")
 DATE_PARAM_REGEX = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -1512,6 +1517,25 @@ async def onboard_tenant(
             detail=f"Tenant '{valid_id}' already exists. Platform onboarding cannot overwrite existing tenants."
         )
 
+    # Validate and check slug collision if provided
+    clean_slug = req.slug.strip().lower() if req.slug else None
+    if clean_slug:
+        if clean_slug in RESERVED_SUBDOMAINS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Subdomain '{clean_slug}' is reserved for platform infrastructure."
+            )
+        if not validate_tenant_slug(clean_slug):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Subdomain '{clean_slug}' does not conform to RFC 1123 standards."
+            )
+        if store.slug_exists(clean_slug):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Tenant slug '{clean_slug}' is already registered."
+            )
+
     # Validate or create owner user
     norm_email = req.owner_email.strip().lower()
     existing_user = store.get_user_by_email(norm_email)
@@ -1528,7 +1552,7 @@ async def onboard_tenant(
         owner_id = new_user["id"]
 
     # Provision tenant in database
-    tenant_record = store.upsert_tenant({
+    tenant_payload = {
         "id": valid_id,
         "business_name": req.business_name,
         "status": req.status or "active",
@@ -1541,7 +1565,11 @@ async def onboard_tenant(
         "primary_accent": req.primary_accent or "#0ea5e9",
         "domain": req.domain or "",
         "entitlements": req.entitlements or ["review_manager", "digital_card"]
-    })
+    }
+    if clean_slug:
+        tenant_payload["slug"] = clean_slug
+
+    tenant_record = store.upsert_tenant(tenant_payload)
 
     # Provision canonical business_profiles record
     store.upsert_business_profile(valid_id, {
@@ -1575,8 +1603,68 @@ async def onboard_tenant(
         owner_user_id=owner_id,
         status=tenant_record.get("status", "active"),
         entitlements=tenant_record.get("entitlements", []),
-        created=True
+        created=True,
+        slug=tenant_record.get("slug")
     )
+
+
+@router.get("/tenants/by-slug/{slug}")
+async def get_tenant_by_slug_route(
+    slug: str,
+    product: Optional[str] = Query(None, description="Product type to validate ('review' or 'card')"),
+    store: ReviewStore = Depends(get_store),
+):
+    """
+    Resolves a tenant by their DNS-safe slug and optionally validates product readiness.
+    Enforces RFC 1123 format and blocks reserved subdomains.
+    Returns 404 if tenant does not exist (never defaults to default_business!).
+    Returns 403 if tenant is suspended or inactive.
+    If product is specified, verifies module entitlement and setup readiness.
+    """
+    clean_slug = slug.strip().lower()
+    if clean_slug in RESERVED_SUBDOMAINS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Reserved subdomain '{clean_slug}' cannot be used as a tenant slug."
+        )
+
+    if not validate_tenant_slug(clean_slug):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Subdomain '{clean_slug}' does not conform to RFC 1123 hostname standards."
+        )
+
+    tenant = store.get_tenant_by_slug(clean_slug, active_only=False)
+    if not tenant:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Business with subdomain '{clean_slug}' not found."
+        )
+
+    if tenant.get("status") != "active":
+        raise HTTPException(
+            status_code=403,
+            detail=f"Business account '{tenant.get('business_name', clean_slug)}' is currently inactive or suspended."
+        )
+
+    response_data = {
+        "tenant_id": tenant["id"],
+        "slug": tenant.get("slug"),
+        "business_name": tenant.get("business_name", ""),
+        "category": tenant.get("category", ""),
+        "branch": tenant.get("branch", ""),
+        "description": tenant.get("description", ""),
+        "logo_path": tenant.get("logo_path", ""),
+        "brand_accent": tenant.get("brand_accent") or tenant.get("primary_accent", "#078BFF"),
+        "status": tenant.get("status", "active"),
+        "entitlements": tenant.get("entitlements", ["review_manager"]),
+    }
+
+    if product:
+        readiness = validate_product_readiness(tenant, product, store)
+        response_data["product_readiness"] = readiness
+
+    return response_data
 
 
 @router.get("/platform/tenants")
@@ -1606,6 +1694,17 @@ async def update_tenant_status(
         google_review_url=tenant.get("review_url", ""),
         status=req.status
     )
+    if req.status in ("inactive", "suspended"):
+        try:
+            from backend.app.core.qr.qr_client import get_qr_client
+            slug = tenant.get("slug")
+            if slug:
+                get_qr_client().deactivate_qrs(
+                    tenant_slug=slug,
+                    reason=f"Platform admin updated tenant status to '{req.status}'"
+                )
+        except Exception as e:
+            logger.warning(f"Failed to deactivate QRs for tenant '{valid_id}' on status change: {e}")
     return {"tenant_id": valid_id, "status": req.status}
 
 
@@ -1636,6 +1735,10 @@ async def update_tenant_entitlements(
     if not tenant:
         raise HTTPException(status_code=404, detail=f"Tenant '{valid_id}' not found.")
 
+    old_entitlements = set(tenant.get("entitlements") or [])
+    new_entitlements = set(req.entitlements)
+    removed_products = old_entitlements - new_entitlements
+
     tenant["entitlements"] = req.entitlements
     store.upsert_tenant(tenant)
     google_review_manager.update_business_config(
@@ -1643,6 +1746,20 @@ async def update_tenant_entitlements(
         google_review_url=tenant.get("review_url", ""),
         entitlements=req.entitlements
     )
+
+    for prod in removed_products:
+        if prod in ("review_manager", "digital_card"):
+            try:
+                from backend.app.core.qr.qr_client import get_qr_client
+                slug = tenant.get("slug")
+                if slug:
+                    get_qr_client().deactivate_qrs(
+                        tenant_slug=slug,
+                        product_type=prod,
+                        reason=f"Tenant entitlement '{prod}' was revoked"
+                    )
+            except Exception as e:
+                logger.warning(f"Failed to deactivate QRs for revoked entitlement '{prod}': {e}")
     return {
         "tenant_id": valid_id,
         "entitlements": req.entitlements,

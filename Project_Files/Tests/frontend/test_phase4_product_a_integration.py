@@ -180,8 +180,8 @@ def test_04_sidebar_preserves_five_section_standard():
 
     # Section 1: Home / Overview
     assert "Dashboard Overview" in sidebar_code
-    # Section 2, 3, 4: Product A Review Manager
-    assert "reviews-setup" in sidebar_code
+    # Product A Review Manager (Review Setup removed, centralized in Platform Admin)
+    assert "reviews-setup" not in sidebar_code
     assert "reviews-analytics" in sidebar_code
     assert "reviews-inbox" in sidebar_code
     # Section 5: Settings

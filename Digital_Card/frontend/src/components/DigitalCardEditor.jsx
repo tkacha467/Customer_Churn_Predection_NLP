@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import QRCode from 'qrcode';
 import { apiFetch } from '../lib/api';
 import DigitalCard from './DigitalCard';
 import { BACKGROUND_PRESETS, ACCENT_PRESETS } from '../lib/appearancePresets';
@@ -108,6 +107,10 @@ export default function DigitalCardEditor({
   const [qrForegroundColor, setQrForegroundColor] = useState('#061329');
   const [cardQrDataUrl, setCardQrDataUrl] = useState('');
   const [cardCopiedToast, setCardCopiedToast] = useState(false);
+  const [isDynamicQr, setIsDynamicQr] = useState(false);
+  const [qrGatewayUrl, setQrGatewayUrl] = useState('');
+  const [qrServiceError, setQrServiceError] = useState(false);
+  const [isLoadingQr, setIsLoadingQr] = useState(true);
 
   // ─── 1. CHECK SESSION ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -200,22 +203,57 @@ export default function DigitalCardEditor({
     return () => { active = false; };
   }, [isAuthenticated, businessId, loadDocuments]);
 
-  // ─── 3. GENERATE CARD QR CODE ──────────────────────────────────────────────
+  // ─── 3. FETCH DYNAMIC CARD QR CODE (PRODUCT C GATEWAY) ─────────────────────
   const canonicalCardUrl = `${window.location.origin}/b/${encodeURIComponent(businessId)}/card`;
 
   useEffect(() => {
-    if (!canonicalCardUrl) return;
-    QRCode.toDataURL(canonicalCardUrl, {
-      width: 320,
-      margin: 2,
-      color: {
-        dark: qrForegroundColor || '#061329',
-        light: '#ffffff',
-      },
-    })
-      .then((url) => setCardQrDataUrl(url))
-      .catch((err) => console.error('Failed generating Card QR:', err));
-  }, [canonicalCardUrl, qrForegroundColor]);
+    let active = true;
+    if (!businessId) return;
+
+    setIsLoadingQr(true);
+    setQrServiceError(false);
+
+    // Fetch dynamic managed QR asset from Product C via VRAJA AI backend
+    apiFetch(`/api/tenants/${encodeURIComponent(businessId)}/qr/card-asset?size=400`)
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          const blob = await res.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          setCardQrDataUrl(objectUrl);
+          setIsDynamicQr(true);
+          setQrServiceError(false);
+
+          // Also fetch gateway info in background
+          apiFetch(`/api/tenants/${encodeURIComponent(businessId)}/qr/card-info`)
+            .then(async (infoRes) => {
+              if (infoRes.ok) {
+                const info = await infoRes.json();
+                if (active && info.redirect_url) {
+                  setQrGatewayUrl(info.redirect_url);
+                }
+              }
+            })
+            .catch(() => {});
+        } else {
+          throw new Error('Product C Dynamic QR unavailable');
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        // SEC-FALLBACK-01: Disallow silent fallback that generates downloadable
+        // direct unmanaged QR codes. Explicitly fail closed and notify user.
+        setCardQrDataUrl('');
+        setIsDynamicQr(false);
+        setQrGatewayUrl('');
+        setQrServiceError(true);
+      })
+      .finally(() => {
+        if (active) setIsLoadingQr(false);
+      });
+
+    return () => { active = false; };
+  }, [businessId]);
 
   // ─── 4. UNSAVED CHANGES WARNING ─────────────────────────────────────────────
   useEffect(() => {
@@ -524,10 +562,10 @@ export default function DigitalCardEditor({
   };
 
   const handleDownloadCardQr = () => {
-    if (!cardQrDataUrl) return;
+    if (!cardQrDataUrl || !isDynamicQr) return;
     const a = document.createElement('a');
     a.href = cardQrDataUrl;
-    a.download = `${businessId}-card-qr.png`;
+    a.download = `${businessId}-managed-card-qr.png`;
     a.click();
   };
 
@@ -1570,8 +1608,26 @@ export default function DigitalCardEditor({
                 </div>
 
                 <div className="qr-render-preview">
-                  {cardQrDataUrl ? (
+                  {isLoadingQr ? (
+                    <div className="qr-loading-placeholder">Connecting to Dynamic QR Gateway...</div>
+                  ) : isDynamicQr && cardQrDataUrl ? (
                     <div className="qr-display-frame">
+                      <div style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        backgroundColor: '#EBF5FF',
+                        border: '1px solid #BCE0FD',
+                        color: '#005FB8',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        marginBottom: '8px',
+                      }}>
+                        <span>🛡️ Dynamic QR Gateway Active</span>
+                        {qrGatewayUrl && <span style={{ opacity: 0.8, fontSize: '10px' }}>({qrGatewayUrl})</span>}
+                      </div>
                       <img
                         src={cardQrDataUrl}
                         alt={`QR code for ${businessId}`}
@@ -1586,7 +1642,34 @@ export default function DigitalCardEditor({
                       </button>
                     </div>
                   ) : (
-                    <div className="qr-loading-placeholder">Generating QR code...</div>
+                    <div style={{
+                      padding: '16px',
+                      borderRadius: '8px',
+                      backgroundColor: '#FFFBEB',
+                      border: '1px solid #FDE68A',
+                      color: '#92400E',
+                      fontSize: '12.5px',
+                      lineHeight: '1.5',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                      maxWidth: '340px',
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#B45309' }}>
+                        <span>⚠️ Dynamic QR Gateway Unavailable</span>
+                      </div>
+                      <p style={{ margin: 0 }}>
+                        Dynamic redirection and telemetry are currently unreachable. High-resolution production QR downloading and printing are disabled until the gateway reconnects.
+                      </p>
+                      <button
+                        type="button"
+                        className="qr-download-btn"
+                        disabled={true}
+                        style={{ opacity: 0.6, cursor: 'not-allowed', backgroundColor: '#9CA3AF' }}
+                      >
+                        🚫 Production QR Download Disabled
+                      </button>
+                    </div>
                   )}
                 </div>
               </section>

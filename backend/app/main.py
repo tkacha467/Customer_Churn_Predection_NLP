@@ -72,7 +72,7 @@ def get_allowed_hosts() -> list[str]:
 
     # Development and test environments
     if not hosts:
-        return ["localhost", "127.0.0.1", "testserver", "::1"]
+        return ["localhost", "127.0.0.1", "testserver", "::1", "*.lvh.me", "lvh.me", "*.localhost"]
 
     return hosts
 
@@ -266,6 +266,10 @@ app.include_router(template_router, prefix="/api", tags=["industry_templates"])
 # Register Platform Security Shield endpoints
 from backend.app.api.security_routes import security_router
 app.include_router(security_router, prefix="/api", tags=["security_shield"])
+
+# Register Product C QR Management System endpoints
+from backend.app.api.qr_routes import qr_router
+app.include_router(qr_router, prefix="/api", tags=["qr_integration"])
 
 @app.get("/healthz")
 def health_check():

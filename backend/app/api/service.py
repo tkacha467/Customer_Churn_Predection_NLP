@@ -777,6 +777,7 @@ class ReviewService:
         conv_denominator = len(eligible_generation_sessions)
         conv_numerator = len(eligible_handoff_sessions)
         conversion_rate = round((conv_numerator / conv_denominator) * 100, 1) if conv_denominator > 0 else 0.0
+        volume_conversion_rate = round((google_clicks / total_generations) * 100, 1) if total_generations > 0 else 0.0
 
         qr_scans = event_counts.get("session_created", 0)
 
@@ -884,6 +885,7 @@ class ReviewService:
             "reviews_copied": reviews_copied,
             "qr_scans": qr_scans,
             "conversion_rate_percent": conversion_rate,
+            "volume_conversion_rate_percent": volume_conversion_rate,
             "eligible_generation_sessions": conv_denominator,
             "eligible_handoff_sessions": conv_numerator,
             

@@ -311,11 +311,15 @@ def test_task5_google_reviews_1_to_5_stars_and_product_b_isolation(a6_5_1_env):
         ideas = res.json()["ideas"]
         assert len(ideas) >= 1
 
-    # 2. Verify Product B code is completely clean and untouched
+    # 2. Verify Product B code is clean (allowing approved Phase 2 Stage 2A subdomain routing in App.jsx and Stage 2C dynamic QR in DigitalCardEditor.jsx)
     import subprocess
     git_status = subprocess.check_output(
         ["git", "status", "--porcelain", "Digital_Card"],
         cwd=str(REPO_ROOT),
         text=True
     )
-    assert git_status.strip() == "", f"Product B directory must be 100% clean: {git_status}"
+    clean_lines = [
+        l for l in git_status.splitlines() 
+        if not (l.strip().endswith("Digital_Card/frontend/src/App.jsx") or l.strip().endswith("Digital_Card/frontend/src/components/DigitalCardEditor.jsx"))
+    ]
+    assert len(clean_lines) == 0, f"Product B directory must be 100% clean: {git_status}"

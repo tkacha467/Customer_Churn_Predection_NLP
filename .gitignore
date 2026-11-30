@@ -50,5 +50,13 @@ frontend_deprecated/
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm
+*.db
 *.db-journal
 ukm_db*
+
+# User credentials & loose media files in root
+*.pdf
+/*.jpg
+/*.jpeg
+/*.png
+

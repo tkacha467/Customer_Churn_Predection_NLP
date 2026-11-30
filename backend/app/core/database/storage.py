@@ -141,6 +141,7 @@ class ReviewStore:
                 topics_json TEXT DEFAULT '[]',
                 primary_accent TEXT DEFAULT '#f97316',
                 domain TEXT DEFAULT '',
+                slug TEXT DEFAULT NULL,
                 entitlements_json TEXT DEFAULT '["review_manager"]',
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL
@@ -257,6 +258,7 @@ class ReviewStore:
             "ALTER TABLE analytics_events ADD COLUMN tenant_id TEXT",
             "ALTER TABLE private_tickets ADD COLUMN tenant_id TEXT",
             "ALTER TABLE tenants ADD COLUMN domain TEXT DEFAULT ''",
+            "ALTER TABLE tenants ADD COLUMN slug TEXT DEFAULT NULL",
             "ALTER TABLE tenants ADD COLUMN entitlements_json TEXT DEFAULT '[\"review_manager\"]'",
             "ALTER TABLE users ADD COLUMN is_platform_admin INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE business_profiles ADD COLUMN display_name TEXT DEFAULT ''",
@@ -281,6 +283,7 @@ class ReviewStore:
         db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_tenant_created ON analytics_events(tenant_id, created_at DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_tickets_tenant_created ON private_tickets(tenant_id, created_at DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_preview_events_tenant_created ON preview_analytics_events(tenant_id, created_at DESC)")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_tenants_slug ON tenants(slug)")
 
         count = db.execute("SELECT COUNT(*) FROM tenants").fetchone()[0]
         if count == 0:
@@ -385,7 +388,7 @@ class ReviewStore:
                 {
                     "id", "business_name", "status", "platform", "review_url", "branch",
                     "category", "description", "topics_json", "primary_accent", "created_at",
-                    "updated_at", "domain", "entitlements_json"
+                    "updated_at", "domain", "slug", "entitlements_json"
                 },
                 ["id"]
             ),
@@ -438,6 +441,10 @@ class ReviewStore:
             t_pks = [r[1] for r in t_col_info if r[5] > 0]
             missing_t_cols = expected_c - t_cols
             unexpected_t_cols = t_cols - expected_c
+            # Permitted backward-compatible optional columns in Phase 2
+            if table_name == "tenants":
+                missing_t_cols = missing_t_cols - {"slug"}
+                unexpected_t_cols = unexpected_t_cols - {"slug"}
             if missing_t_cols or unexpected_t_cols:
                 raise RuntimeError(
                     f"Incompatible '{table_name}' table schema in environment '{env}': "
@@ -495,14 +502,15 @@ class ReviewStore:
         ]
         for b_id, name, url, category, desc, accent in initial_tenants:
             ents = json.dumps(["review_manager", "digital_card"] if b_id == "default_business" else ["review_manager"])
+            seed_slug = "nastaghar" if b_id == "default_business" else None
             db.execute("""
                 INSERT OR IGNORE INTO tenants (
                     id, business_name, status, platform, review_url, branch,
-                    category, description, topics_json, primary_accent, entitlements_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    category, description, topics_json, primary_accent, slug, entitlements_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 b_id, name, "active", "google", url, "", category, desc,
-                json.dumps(DEFAULT_TOPICS), accent, ents, now, now
+                json.dumps(DEFAULT_TOPICS), accent, seed_slug, ents, now, now
             ))
 
         db.execute("""
@@ -557,13 +565,16 @@ class ReviewStore:
         with self._connect() as db:
             row = db.execute("SELECT * FROM tenants WHERE id = ?", (target_id,)).fetchone()
             if not row:
+                row = db.execute("SELECT * FROM tenants WHERE slug = ?", (target_id.lower(),)).fetchone()
+            if not row:
                 return None
             data = dict(row)
             data["topics"] = json.loads(data.get("topics_json") or "[]")
             data["entitlements"] = json.loads(data.get("entitlements_json") or '["review_manager"]')
 
             # Overlay canonical shared identity from business_profiles if present
-            profile_row = db.execute("SELECT * FROM business_profiles WHERE tenant_id = ?", (target_id,)).fetchone()
+            actual_id = data["id"]
+            profile_row = db.execute("SELECT * FROM business_profiles WHERE tenant_id = ?", (actual_id,)).fetchone()
             if profile_row:
                 p = dict(profile_row)
                 if p.get("display_name"):
@@ -627,10 +638,83 @@ class ReviewStore:
             data["industry_id"] = ind_def.industry_id
             return data
 
+    def get_tenant_by_slug(self, slug: str, active_only: bool = False) -> Optional[Dict[str, Any]]:
+        if not slug:
+            return None
+        clean_slug = slug.strip().lower()
+        with self._connect() as db:
+            cols = [r["name"] for r in db.execute("PRAGMA table_info(tenants)").fetchall()]
+            if "slug" not in cols:
+                return None
+            if active_only:
+                row = db.execute("SELECT * FROM tenants WHERE slug = ? AND status = 'active'", (clean_slug,)).fetchone()
+            else:
+                row = db.execute("SELECT * FROM tenants WHERE slug = ?", (clean_slug,)).fetchone()
+            if not row:
+                return None
+            data = dict(row)
+            data["topics"] = json.loads(data.get("topics_json") or "[]")
+            data["entitlements"] = json.loads(data.get("entitlements_json") or '["review_manager"]')
+
+            # Overlay canonical shared identity from business_profiles if present
+            profile_row = db.execute("SELECT * FROM business_profiles WHERE tenant_id = ?", (data["id"],)).fetchone()
+            if profile_row:
+                p = dict(profile_row)
+                if p.get("display_name"):
+                    data["business_name"] = p["display_name"]
+                if p.get("branch_name"):
+                    data["branch"] = p["branch_name"]
+                if p.get("category"):
+                    data["category"] = p["category"]
+                if p.get("description"):
+                    data["description"] = p["description"]
+                if p.get("logo_path"):
+                    data["logo_path"] = p["logo_path"]
+                if p.get("brand_accent"):
+                    data["brand_accent"] = p["brand_accent"]
+                if p.get("timezone"):
+                    data["timezone"] = p["timezone"]
+
+            from backend.app.core.industry_registry import resolve_industry
+            ind_def = resolve_industry(
+                category=data.get("category"),
+                explicit_industry_id=data.get("industry_id")
+            )
+            data["industry_id"] = ind_def.industry_id
+            return data
+
+    def slug_exists(self, slug: str) -> bool:
+        if not slug:
+            return False
+        clean_slug = slug.strip().lower()
+        with self._connect() as db:
+            cols = [r["name"] for r in db.execute("PRAGMA table_info(tenants)").fetchall()]
+            if "slug" not in cols:
+                return False
+            row = db.execute("SELECT 1 FROM tenants WHERE slug = ?", (clean_slug,)).fetchone()
+            return row is not None
+
+    def resolve_tenant_id(self, identifier: str) -> Optional[str]:
+        """Resolves a raw tenant ID, alias, or DNS slug to the canonical tenant ID."""
+        if not identifier:
+            return None
+        clean = identifier.strip().lower()
+        # Direct check
+        if self.tenant_exists(clean):
+            return "default_business" if clean in ("default_business", "nasta_ghar", "nasta-ghar") else clean
+        # Slug check
+        tenant = self.get_tenant_by_slug(clean)
+        if tenant:
+            return tenant["id"]
+        return None
+
     def tenant_exists(self, tenant_id: str) -> bool:
         target_id = "default_business" if tenant_id in ("default_business", "nasta_ghar", "nasta-ghar") else tenant_id
         with self._connect() as db:
             row = db.execute("SELECT 1 FROM tenants WHERE id = ?", (target_id,)).fetchone()
+            if row:
+                return True
+            row = db.execute("SELECT 1 FROM tenants WHERE slug = ?", (target_id.lower(),)).fetchone()
             return row is not None
 
     def list_tenants(self) -> List[Dict[str, Any]]:
@@ -661,6 +745,14 @@ class ReviewStore:
     def get_tenant_admin_details(self, tenant_id: str) -> Optional[Dict[str, Any]]:
         target_id = "default_business" if tenant_id in ("default_business", "nasta_ghar", "nasta-ghar") else tenant_id
         with self._connect() as db:
+            direct = db.execute("SELECT id FROM tenants WHERE id = ?", (target_id,)).fetchone()
+            actual_id = target_id
+            if not direct:
+                slug_row = db.execute("SELECT id FROM tenants WHERE slug = ?", (target_id.lower(),)).fetchone()
+                if slug_row:
+                    actual_id = slug_row["id"]
+                else:
+                    return None
             row = db.execute("""
                 SELECT t.*, 
                        (SELECT u.email FROM tenant_memberships tm JOIN users u ON u.id = tm.user_id WHERE tm.tenant_id = t.id AND tm.role = 'owner' LIMIT 1) AS owner_email,
@@ -669,7 +761,7 @@ class ReviewStore:
                        (SELECT COUNT(*) FROM tenant_documents td WHERE td.tenant_id = t.id) AS document_count
                 FROM tenants t 
                 WHERE t.id = ?
-            """, (target_id,)).fetchone()
+            """, (actual_id,)).fetchone()
             if not row:
                 return None
             d = dict(row)
@@ -677,7 +769,7 @@ class ReviewStore:
             d["entitlements"] = json.loads(d.get("entitlements_json") or '["review_manager"]')
 
             # Overlay canonical shared identity from business_profiles if present
-            profile_row = db.execute("SELECT * FROM business_profiles WHERE tenant_id = ?", (target_id,)).fetchone()
+            profile_row = db.execute("SELECT * FROM business_profiles WHERE tenant_id = ?", (actual_id,)).fetchone()
             if profile_row:
                 p = dict(profile_row)
                 if p.get("display_name"):
@@ -710,10 +802,58 @@ class ReviewStore:
         with self._connect() as db:
             cols = [r["name"] for r in db.execute("PRAGMA table_info(tenants)").fetchall()]
             has_ind_col = "industry_id" in cols
-            existing = db.execute("SELECT created_at FROM tenants WHERE id = ?", (tenant_id,)).fetchone()
+            has_slug_col = "slug" in cols
+            existing = db.execute("SELECT created_at, slug FROM tenants WHERE id = ?", (tenant_id,)).fetchone()
             created_at = existing["created_at"] if existing else now
+            existing_slug = existing["slug"] if (existing and has_slug_col) else None
+            
+            # Resolve slug to persist
+            raw_slug = tenant_data.get("slug")
+            from backend.app.core.database.slug_migration import validate_tenant_slug
+            slug_val = validate_tenant_slug(raw_slug) if raw_slug else existing_slug
 
-            if has_ind_col:
+            if has_ind_col and has_slug_col:
+                ind_val = tenant_data.get("industry_id")
+                db.execute("""
+                    INSERT INTO tenants (
+                        id, business_name, status, platform, review_url, branch,
+                        category, description, topics_json, primary_accent, domain,
+                        slug, entitlements_json, industry_id, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        business_name = excluded.business_name,
+                        status = excluded.status,
+                        platform = excluded.platform,
+                        review_url = excluded.review_url,
+                        branch = excluded.branch,
+                        category = excluded.category,
+                        description = excluded.description,
+                        topics_json = excluded.topics_json,
+                        primary_accent = excluded.primary_accent,
+                        domain = excluded.domain,
+                        slug = COALESCE(excluded.slug, tenants.slug),
+                        entitlements_json = excluded.entitlements_json,
+                        industry_id = excluded.industry_id,
+                        updated_at = excluded.updated_at
+                """, (
+                    tenant_id,
+                    tenant_data.get("business_name", "Nasta Ghar"),
+                    tenant_data.get("status", "active"),
+                    tenant_data.get("platform", "google"),
+                    tenant_data.get("review_url", ""),
+                    tenant_data.get("branch", ""),
+                    tenant_data.get("category", "Breakfast & Snacks"),
+                    tenant_data.get("description", ""),
+                    topics_json,
+                    tenant_data.get("primary_accent", "#f97316"),
+                    domain,
+                    slug_val,
+                    entitlements_json,
+                    ind_val,
+                    created_at,
+                    now,
+                ))
+            elif has_ind_col and not has_slug_col:
                 ind_val = tenant_data.get("industry_id")
                 db.execute("""
                     INSERT INTO tenants (
@@ -749,6 +889,44 @@ class ReviewStore:
                     domain,
                     entitlements_json,
                     ind_val,
+                    created_at,
+                    now,
+                ))
+            elif not has_ind_col and has_slug_col:
+                db.execute("""
+                    INSERT INTO tenants (
+                        id, business_name, status, platform, review_url, branch,
+                        category, description, topics_json, primary_accent, domain,
+                        slug, entitlements_json, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        business_name = excluded.business_name,
+                        status = excluded.status,
+                        platform = excluded.platform,
+                        review_url = excluded.review_url,
+                        branch = excluded.branch,
+                        category = excluded.category,
+                        description = excluded.description,
+                        topics_json = excluded.topics_json,
+                        primary_accent = excluded.primary_accent,
+                        domain = excluded.domain,
+                        slug = COALESCE(excluded.slug, tenants.slug),
+                        entitlements_json = excluded.entitlements_json,
+                        updated_at = excluded.updated_at
+                """, (
+                    tenant_id,
+                    tenant_data.get("business_name", "Nasta Ghar"),
+                    tenant_data.get("status", "active"),
+                    tenant_data.get("platform", "google"),
+                    tenant_data.get("review_url", ""),
+                    tenant_data.get("branch", ""),
+                    tenant_data.get("category", "Breakfast & Snacks"),
+                    tenant_data.get("description", ""),
+                    topics_json,
+                    tenant_data.get("primary_accent", "#f97316"),
+                    domain,
+                    slug_val,
+                    entitlements_json,
                     created_at,
                     now,
                 ))
@@ -797,7 +975,24 @@ class ReviewStore:
                     SET display_name = ?, updated_at = ?
                     WHERE tenant_id = ?
                 """, (tenant_data["business_name"], now, tenant_id))
-        return self.get_tenant(tenant_id)
+
+        res_tenant = self.get_tenant(tenant_id)
+        if res_tenant and res_tenant.get("status") in ("inactive", "suspended"):
+            try:
+                from backend.app.core.qr.qr_client import get_qr_client
+                slug = res_tenant.get("slug")
+                if slug:
+                    get_qr_client().deactivate_qrs(
+                        tenant_slug=slug,
+                        reason=f"Tenant status set to {res_tenant.get('status')}"
+                    )
+            except Exception as e:
+                import logging
+                logging.getLogger("backend.app.storage").warning(
+                    f"Failed deactivating QRs for tenant '{tenant_id}': {e}"
+                )
+
+        return res_tenant
 
     # ---------------------------------------------------------
     # User Operations
@@ -1249,6 +1444,10 @@ class ReviewStore:
         target_id = "default_business" if tenant_id in ("default_business", "nasta_ghar", "nasta-ghar") else tenant_id
         with self._connect() as db:
             row = db.execute("SELECT * FROM business_profiles WHERE tenant_id = ?", (target_id,)).fetchone()
+            if not row:
+                tenant_row = db.execute("SELECT id FROM tenants WHERE slug = ?", (target_id.lower(),)).fetchone()
+                if tenant_row:
+                    row = db.execute("SELECT * FROM business_profiles WHERE tenant_id = ?", (tenant_row["id"],)).fetchone()
             if not row:
                 return None
             data = dict(row)

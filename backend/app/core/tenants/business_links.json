@@ -16,7 +16,8 @@
       "Value for Money",
       "Quick Service"
     ],
-    "primary_accent": "#f97316"
+    "primary_accent": "#f97316",
+    "industry_id": "restaurant"
   },
   "nasta_ghar": {
     "business_name": "Nasta Ghar",

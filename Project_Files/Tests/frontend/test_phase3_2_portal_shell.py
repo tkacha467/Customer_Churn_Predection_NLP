@@ -40,7 +40,7 @@ def test_03_sidebar_enforces_entitlement_conditional_rendering():
     # Product A is guarded by hasEntitlement('review_manager')
     assert "hasEntitlement('review_manager')" in sidebar_code
     assert "GOOGLE REVIEW MANAGER" in sidebar_code
-    assert "reviews-setup" in sidebar_code
+    assert "reviews-setup" not in sidebar_code
     assert "reviews-analytics" in sidebar_code
     assert "reviews-inbox" in sidebar_code
 
