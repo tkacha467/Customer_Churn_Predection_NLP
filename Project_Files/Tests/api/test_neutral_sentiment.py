@@ -6,8 +6,10 @@ pytestmark = pytest.mark.model_dependent
 
 @pytest.fixture(scope="module")
 def client():
-    # Context manager triggers startup/shutdown events
+    # Context manager triggers startup/shutdown events and authenticates owner session
     with TestClient(app) as c:
+        res = c.post("/api/auth/login", json={"email": "owner@nastaghar.com", "password": "Owner123!"})
+        assert res.status_code == 200
         yield c
 
 def test_positive_reviews(client):

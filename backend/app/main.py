@@ -33,7 +33,9 @@ logger = logging.getLogger("backend.app")
 GENERIC_500_DETAIL = "An internal server error occurred. Please contact support if the issue persists."
 
 def _is_safe_500_detail(detail: Any) -> bool:
-    """Checks if an error detail string is safe for client exposure without leaking internal info."""
+    """Checks if an error detail string or structured 503 overload payload is safe for client exposure."""
+    if isinstance(detail, dict):
+        return detail.get("error_code") in ("INFERENCE_OVERLOADED", "INFERENCE_TIMEOUT")
     if not isinstance(detail, str) or not detail.strip():
         return False
     lowered = detail.lower()
@@ -88,10 +90,29 @@ from backend.app.api import review_router
 from backend.app.core.auth.auth import require_owner
 from backend.app.api.routes import get_client_ip
 from backend.app.api.service import review_service
-
-app = FastAPI(title="NLP Integrity API", description="Modular Context-Aware Sentiment Pipeline")
+from backend.app.core.inference.resource_guard import (
+    InferenceOverloadError,
+    InferenceTimeoutError,
+    inference_guard,
+)
 
 _environment = os.getenv("ENVIRONMENT", "development").lower()
+
+
+def get_fastapi_app_kwargs(env: str | None = None) -> dict[str, Any]:
+    """Disables public Swagger/ReDoc/OpenAPI documentation in production."""
+    resolved = (env or os.getenv("ENVIRONMENT", "development")).strip().lower()
+    is_prod = resolved == "production"
+    return {
+        "title": "NLP Integrity API",
+        "description": "Modular Context-Aware Sentiment Pipeline",
+        "docs_url": None if is_prod else "/docs",
+        "redoc_url": None if is_prod else "/redoc",
+        "openapi_url": None if is_prod else "/openapi.json",
+    }
+
+
+app = FastAPI(**get_fastapi_app_kwargs(_environment))
 _cors_origins = [
     origin.strip().rstrip("/")
     for origin in os.getenv(
@@ -178,17 +199,6 @@ def validate_environment_config(env: str | None = None) -> None:
             except ValueError:
                 raise RuntimeError(f"Invalid IP address or CIDR network in TRUSTED_PROXIES: '{entry}'")
 
-    # 7. Dedicated Customer Session Secret for Product A (CSTO)
-    if _env == "production":
-        customer_secret = (
-            os.getenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "").strip()
-            or os.getenv("CUSTOMER_SESSION_SECRET", "").strip()
-        )
-        if len(customer_secret) < 32 or "dev_" in customer_secret.lower() or "vraja_product_a_customer_session_dev" in customer_secret:
-            raise RuntimeError(
-                f"PRODUCT_A_CUSTOMER_SESSION_SECRET must contain at least 32 characters in '{_env}'"
-            )
-
     # 7. Additional production-only requirements
     if _env == "production":
         if "127.0.0.1" in redis_url.lower() or "localhost" in redis_url.lower():
@@ -210,6 +220,16 @@ def validate_environment_config(env: str | None = None) -> None:
         if not os.getenv("REVIEW_DB_PATH") or not os.getenv("BUSINESS_LINKS_PATH"):
             raise RuntimeError("Production must configure persistent REVIEW_DB_PATH and BUSINESS_LINKS_PATH")
 
+        # 8. Dedicated Customer Session Secret for Product A (CSTO)
+        customer_secret = (
+            os.getenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "").strip()
+            or os.getenv("CUSTOMER_SESSION_SECRET", "").strip()
+        )
+        if len(customer_secret) < 32 or "dev_" in customer_secret.lower() or "vraja_product_a_customer_session_dev" in customer_secret:
+            raise RuntimeError(
+                f"PRODUCT_A_CUSTOMER_SESSION_SECRET must contain at least 32 characters in '{_env}'"
+            )
+
 
 if _environment in ("production", "staging"):
     validate_environment_config(_environment)
@@ -221,7 +241,7 @@ app.add_middleware(
     allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization", "X-Customer-Session", "X-Preview-Token"],
 )
 
 app.add_middleware(
@@ -320,6 +340,11 @@ async def shutdown_event():
     except Exception as e:
         print(f"Security store shutdown warning: {e}")
 
+    try:
+        inference_guard.shutdown(wait=False)
+    except Exception as e:
+        print(f"Inference guard shutdown warning: {e}")
+
 class ReviewRequest(BaseModel):
     review: str
     rating: int
@@ -353,53 +378,32 @@ def check_consistency(rating: int, sentiment: str, is_sarcastic: bool):
         
     return consistency, integrity
 
-def run_inference_pipeline(req: ReviewRequest, debug=False):
-    text = req.review.strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="Review text cannot be empty")
-        
+def _execute_model_pipeline_sync(req: ReviewRequest, debug: bool = False):
+    text = req.review.strip()[:2000]
     cleaned_text = text_cleaner.clean(text)
-    
+
     # 1. Contradiction Detection
     has_contradiction = detect_contradiction(text)
-    
+
     # 2. Sarcasm Model
     sarcasm_res = sarcasm_model.predict(cleaned_text)
     sarcasm_prob = sarcasm_res["sarcasm_probability"]
-    
+
     if has_contradiction:
-        # Boost sarcasm probability artificially if contradiction patterns are detected
         sarcasm_prob = min(1.0, sarcasm_prob + 0.3)
-        
-    print(f"Sarcasm confidence: {sarcasm_prob:.4f}")
-    print(f"Sarcasm label: {'Sarcastic' if sarcasm_prob > settings.fusion.sarcasm_activation_threshold else 'Genuine'}")
-    
+
     # 3. Sentiment Model
     sentiment_res = sentiment_model.predict(cleaned_text)
-    
-    print("Probabilities BEFORE fusion:")
-    print(f"  Positive: {sentiment_res['positive']:.4f}")
-    print(f"  Neutral:  {sentiment_res['neutral']:.4f}")
-    print(f"  Negative: {sentiment_res['negative']:.4f}")
-    
+
     # 4. Fusion Engine
-    print("Fusion Engine Started")
     fusion_res = fusion_engine.fuse(sentiment_res, sarcasm_prob)
-    print("Fusion Engine Finished")
-    
     fused_probs = fusion_res["probabilities"]
-    
-    print("Probabilities AFTER fusion:")
-    print(f"  Positive: {fused_probs['positive']:.4f}")
-    print(f"  Neutral:  {fused_probs['neutral']:.4f}")
-    print(f"  Negative: {fused_probs['negative']:.4f}")
-    
     final_prediction = fusion_res["prediction"]
     is_sarcastic = fusion_res["debug"]["sarcasm_activated"]
-    
+
     # 5. Rating Consistency
     consistency, integrity = check_consistency(req.rating, final_prediction, is_sarcastic)
-    
+
     # 6. Explanations
     reasons = []
     if has_contradiction:
@@ -408,13 +412,12 @@ def run_inference_pipeline(req: ReviewRequest, debug=False):
         reasons.append("Sarcasm detected")
     if consistency != "Match":
         reasons.append("Rating inconsistent with review")
-        
+
     if not reasons:
         reasons.append(explainer.generate_explanation(fusion_res, text))
-        
-    # Get highest confidence after fusion
+
     confidence = fused_probs[final_prediction.lower()]
-    
+
     response = {
         "rating": req.rating,
         "sentiment": final_prediction.capitalize(),
@@ -424,7 +427,7 @@ def run_inference_pipeline(req: ReviewRequest, debug=False):
         "integrity": integrity,
         "reason": reasons
     }
-    
+
     if debug:
         response["debug_info"] = {
             "original_text": text,
@@ -436,24 +439,47 @@ def run_inference_pipeline(req: ReviewRequest, debug=False):
             "sentiment_after": fused_probs,
             "fusion_math": fusion_res["debug"]
         }
-        
+
     return response
 
+
+def run_inference_pipeline(req: ReviewRequest, debug=False):
+    text = (req.review or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Review text cannot be empty")
+    try:
+        cache_key = None if debug else inference_guard.make_cache_key("predict", req.rating, text[:2000])
+        return inference_guard.run_guarded(
+            _execute_model_pipeline_sync,
+            req,
+            debug,
+            cache_key=cache_key,
+            cache_ttl_seconds=0.0 if debug else 30.0,
+        )
+    except (InferenceOverloadError, InferenceTimeoutError) as e:
+        raise HTTPException(
+            status_code=503,
+            detail={"error_code": "INFERENCE_OVERLOADED", "message": str(e)},
+            headers={"Retry-After": "5"},
+        )
+
 @app.get("/api/stats")
-def get_stats():
+def get_stats(_: None = Depends(require_owner)):
     return {
         "amazon": {"total_reviews": "3,600,000", "test_reviews": "400,000", "classes": "Binary (1=Negative, 2=Positive)"},
         "flipkart": {"total_reviews": "363,261", "classes": "Stars (1-5)"}
     }
 
 @app.post("/api/predict")
-def predict_integrity(req: ReviewRequest, request: Request):
+def predict_integrity(req: ReviewRequest, request: Request, _: None = Depends(require_owner)):
     if not review_service.check_rate_limit(f"predict:{get_client_ip(request)}", max_per_minute=30):
         raise HTTPException(status_code=429, detail="Rate limit reached. Please wait a moment.")
     return run_inference_pipeline(req, debug=False)
 
 @app.post("/api/debug")
-def debug_inference(req: ReviewRequest, _: None = Depends(require_owner)):
+def debug_inference(req: ReviewRequest, request: Request, _: None = Depends(require_owner)):
+    if not review_service.check_rate_limit(f"debug:{get_client_ip(request)}", max_per_minute=30):
+        raise HTTPException(status_code=429, detail="Rate limit reached. Please wait a moment.")
     return run_inference_pipeline(req, debug=True)
 
 if __name__ == "__main__":

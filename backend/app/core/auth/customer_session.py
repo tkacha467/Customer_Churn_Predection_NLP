@@ -6,9 +6,9 @@ Provides cryptographically signed, absolute 240-second temporary customer sessio
 for Product A's QR-based review web application.
 
 Transport: Exclusively dedicated 'X-Customer-Session' request header.
-Token Claims: jti (UUID v4), tid, bid, tbl, pur, scp, iss, aud, iat, exp, ver.
-Validation: Strict 240s TTL, signature verification, clock skew tolerance <= 5s,
-zero grace period, early rejection before model inference or DB operations.
+Token Claims: jti (UUID v4), tid, bid, tbl, tbl_verified, pur, scp, iss, aud, iat, exp, ver.
+Validation: Exact 240-second TTL without truncation, constant-time HMAC-SHA256 verification,
+clock skew tolerance <= 5s, zero grace period, early rejection before model inference or DB operations.
 """
 
 from __future__ import annotations
@@ -23,9 +23,9 @@ import sys
 import time
 import uuid
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, Tuple
+from typing import Optional, Tuple
 
-from fastapi import Depends, Header, HTTPException, Request, Response, status
+from fastapi import HTTPException, Request, status
 
 # Configuration Constants with Environment Overrides
 CUSTOMER_SESSION_DEFAULT_TTL = int(os.getenv("PRODUCT_A_CUSTOMER_SESSION_TTL_SECONDS", "240"))
@@ -93,6 +93,7 @@ class CustomerSessionContext:
     expires_at: float
     ttl_seconds: int
     token: str
+    table_verified: bool = False
 
     @property
     def jti(self) -> str:
@@ -110,16 +111,16 @@ class CustomerSessionContext:
 def sanitize_table_metadata(table_raw: Optional[str]) -> Optional[str]:
     """
     Sanitizes untrusted frontend or QR table query parameters.
-    Treats table number as unverified metadata unless verified by server.
+    Treats table number as unverified metadata because existing static QR review links
+    do not include server-side table registries or signed table assignments.
     """
     if not table_raw or not isinstance(table_raw, str):
         return None
     cleaned = table_raw.strip()
     if not cleaned or len(cleaned) > 32:
         return None
-    # Filter to safe alphanumeric + common punctuation characters
     safe = "".join(c for c in cleaned if c.isalnum() or c in ("-", "_", "#", " ", "."))
-    return safe[:32] if safe else None
+    return safe[:32].strip() or None
 
 
 def create_customer_session(
@@ -131,14 +132,15 @@ def create_customer_session(
 ) -> Tuple[str, CustomerSessionContext]:
     """
     Creates a new, cryptographically signed customer session with an absolute 240-second timeout.
-    Uses canonical jti UUID v4 throughout.
+    Uses canonical jti UUID v4 throughout and exact integer epoch timestamps (exp = iat + ttl).
     Customer interactions do NOT extend this lifetime.
     """
-    ttl = ttl_seconds if ttl_seconds is not None else CUSTOMER_SESSION_DEFAULT_TTL
-    now = custom_now if custom_now is not None else time.time()
+    ttl = int(ttl_seconds if ttl_seconds is not None else CUSTOMER_SESSION_DEFAULT_TTL)
+    raw_now = float(custom_now if custom_now is not None else time.time())
+    iat_int = int(raw_now)
+    exp_int = iat_int + ttl
     jti = str(uuid.uuid4())
     resolved_tenant = tenant_id or business_id
-    expires_at = now + ttl
     sanitized_table = sanitize_table_metadata(table_number)
 
     payload = {
@@ -146,18 +148,19 @@ def create_customer_session(
         "tid": resolved_tenant,
         "bid": business_id,
         "tbl": sanitized_table,
+        "tbl_verified": False,  # QR review links currently carry unverified client table metadata
         "pur": CUSTOMER_SESSION_PURPOSE,
         "scp": CUSTOMER_SESSION_SCOPE,
         "iss": CUSTOMER_SESSION_ISSUER,
         "aud": CUSTOMER_SESSION_AUDIENCE,
-        "iat": int(now),
-        "exp": int(expires_at),
+        "iat": iat_int,
+        "exp": exp_int,
         "ver": CUSTOMER_SESSION_VERSION,
     }
 
     payload_json = json.dumps(payload, separators=(",", ":"), sort_keys=True)
     payload_b64 = base64.urlsafe_b64encode(payload_json.encode("utf-8")).decode("ascii").rstrip("=")
-    
+
     secret = get_customer_session_secret().encode("utf-8")
     sig = hmac.new(secret, payload_b64.encode("ascii"), hashlib.sha256).hexdigest()
     token = f"{payload_b64}.{sig}"
@@ -167,13 +170,23 @@ def create_customer_session(
         tenant_id=resolved_tenant,
         business_id=business_id,
         table_number=sanitized_table,
-        issued_at=now,
-        expires_at=expires_at,
+        issued_at=float(iat_int),
+        expires_at=float(exp_int),
         ttl_seconds=ttl,
         token=token,
+        table_verified=False,
     )
 
     return token, ctx
+
+
+def _is_valid_numeric_timestamp(val: object) -> bool:
+    """Reject booleans (bool is a subclass of int in Python), strings, None, NaN, and Inf."""
+    if isinstance(val, bool):
+        return False
+    if not isinstance(val, (int, float)):
+        return False
+    return math.isfinite(float(val))
 
 
 def verify_customer_session_token(
@@ -184,13 +197,8 @@ def verify_customer_session_token(
     """
     Verifies HMAC-SHA256 signature, expiry, purpose, audience, version, clock skew,
     and business scoping of a customer session token.
-    Enforces exact 240-second validity with zero grace period.
+    Enforces exact 240-second validity without integer truncation and zero grace period.
     Returns: (is_valid, context_or_none, error_code_or_none)
-    Possible error codes:
-      - 'CUSTOMER_SESSION_REQUIRED'
-      - 'CUSTOMER_SESSION_INVALID'
-      - 'CUSTOMER_SESSION_EXPIRED'
-      - 'CROSS_TENANT_FORBIDDEN'
     """
     if not token or not isinstance(token, str):
         return False, None, "CUSTOMER_SESSION_REQUIRED"
@@ -207,7 +215,7 @@ def verify_customer_session_token(
         parts = token_str.split(".", 1)
         if len(parts) != 2:
             return False, None, "CUSTOMER_SESSION_INVALID"
-        
+
         payload_b64, sig = parts
         secret = get_customer_session_secret().encode("utf-8")
         expected_sig = hmac.new(secret, payload_b64.encode("ascii"), hashlib.sha256).hexdigest()
@@ -224,13 +232,13 @@ def verify_customer_session_token(
             return False, None, "CUSTOMER_SESSION_INVALID"
 
         # Canonical Session Identifier (jti must be valid UUID v4)
-        jti = payload.get("jti") or payload.get("sid")
+        jti = payload.get("jti")
         if not jti or not isinstance(jti, str):
             return False, None, "CUSTOMER_SESSION_INVALID"
         try:
-            # Validate UUID format
-            clean_uuid = jti.replace("cs_", "") if jti.startswith("cs_") else jti
-            uuid.UUID(clean_uuid)
+            parsed_uuid = uuid.UUID(jti)
+            if parsed_uuid.version != 4 or str(parsed_uuid) != jti.lower():
+                return False, None, "CUSTOMER_SESSION_INVALID"
         except (ValueError, TypeError):
             return False, None, "CUSTOMER_SESSION_INVALID"
 
@@ -244,25 +252,25 @@ def verify_customer_session_token(
         ):
             return False, None, "CUSTOMER_SESSION_INVALID"
 
-        # Timestamp validations: must be finite numeric values
+        # Timestamp validations: reject booleans, strings, None, NaN, Inf
         iat_raw = payload.get("iat")
         exp_raw = payload.get("exp")
-        if not isinstance(iat_raw, (int, float)) or not isinstance(exp_raw, (int, float)):
+        if not _is_valid_numeric_timestamp(iat_raw) or not _is_valid_numeric_timestamp(exp_raw):
             return False, None, "CUSTOMER_SESSION_INVALID"
 
         iat = float(iat_raw)
         exp = float(exp_raw)
-        if math.isnan(iat) or math.isinf(iat) or math.isnan(exp) or math.isinf(exp):
+        if iat <= 0 or exp <= iat:
             return False, None, "CUSTOMER_SESSION_INVALID"
 
-        now = custom_now if custom_now is not None else time.time()
+        now = float(custom_now if custom_now is not None else time.time())
 
         # Clock-skew check: reject tokens claiming to be issued > 5.0 seconds in the future
         if iat > now + CUSTOMER_SESSION_MAX_CLOCK_SKEW_SECONDS:
             return False, None, "CUSTOMER_SESSION_INVALID"
 
-        # Exact validity check: exp must be exactly iat + 240
-        if int(exp - iat) != CUSTOMER_SESSION_DEFAULT_TTL:
+        # Exact 240-second validity check without integer truncation
+        if abs((exp - iat) - float(CUSTOMER_SESSION_DEFAULT_TTL)) > 1e-6:
             return False, None, "CUSTOMER_SESSION_INVALID"
 
         # Absolute Expiration: zero grace period
@@ -272,6 +280,13 @@ def verify_customer_session_token(
         session_business = payload.get("bid")
         session_tenant = payload.get("tid")
         if not session_business or not isinstance(session_business, str):
+            return False, None, "CUSTOMER_SESSION_INVALID"
+        if session_tenant is not None and not isinstance(session_tenant, str):
+            return False, None, "CUSTOMER_SESSION_INVALID"
+
+        # Validate table metadata type if present
+        raw_tbl = payload.get("tbl")
+        if raw_tbl is not None and not isinstance(raw_tbl, str):
             return False, None, "CUSTOMER_SESSION_INVALID"
 
         # Cross-Tenant & Business Scoping Validation
@@ -286,11 +301,12 @@ def verify_customer_session_token(
             session_id=str(jti),
             tenant_id=str(session_tenant or session_business),
             business_id=str(session_business),
-            table_number=payload.get("tbl"),
+            table_number=raw_tbl,
             issued_at=iat,
             expires_at=exp,
-            ttl_seconds=int(exp - iat),
+            ttl_seconds=int(CUSTOMER_SESSION_DEFAULT_TTL),
             token=token_str,
+            table_verified=bool(payload.get("tbl_verified", False)),
         )
 
         return True, ctx, None
@@ -327,32 +343,34 @@ def require_customer_session(
     """
     token = extract_customer_session_token(request)
     if not token and not is_customer_session_enforced():
-        now = time.time()
+        now = float(int(time.time()))
         return CustomerSessionContext(
-            session_id=f"legacy_test_{uuid.uuid4().hex[:8]}",
+            session_id=str(uuid.uuid4()),
             tenant_id=business_id or "default_business",
             business_id=business_id or "default_business",
             table_number=None,
             issued_at=now,
-            expires_at=now + 240,
+            expires_at=now + 240.0,
             ttl_seconds=240,
             token="legacy_test_bypass_token",
+            table_verified=False,
         )
 
     is_valid, ctx, error_code = verify_customer_session_token(token, expected_business_id=business_id)
 
     if not is_valid:
         if not is_customer_session_enforced():
-            now = time.time()
+            now = float(int(time.time()))
             return CustomerSessionContext(
-                session_id=f"legacy_test_{uuid.uuid4().hex[:8]}",
+                session_id=str(uuid.uuid4()),
                 tenant_id=business_id or "default_business",
                 business_id=business_id or "default_business",
                 table_number=None,
                 issued_at=now,
-                expires_at=now + 240,
+                expires_at=now + 240.0,
                 ttl_seconds=240,
                 token="legacy_test_bypass_token",
+                table_verified=False,
             )
         if error_code == "CUSTOMER_SESSION_EXPIRED":
             raise HTTPException(

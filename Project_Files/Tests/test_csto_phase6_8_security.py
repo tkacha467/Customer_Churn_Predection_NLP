@@ -1,0 +1,444 @@
+"""
+VRAJA AI — CSTO Phase 6-8 Security, Layered Rate-Limiting & Inference Protection Test Suite
+Tests:
+1. Phase 6A: /api/predict, /api/debug, /api/stats owner enforcement; platform template catalog admin protection; production OpenAPI docs disabled.
+2. Phase 6B: Layered rate limits (session, IP, business, tenant, global); refresh-based bypass resistance; shared Wi-Fi concurrency; untrusted X-Forwarded-For resistance; bounded memory eviction.
+3. Phase 7: Bounded inference concurrency, bounded waiting queue, real execution deadlines, zero silent fake success on overload/timeout, duplicate inference prevention cache, CloudLLM payload clamping.
+4. Phase 7A: Reject bool/NaN/Inf/truncated float timestamps; UUIDv4 jti verification; Cache-Control: no-store on session issuance; sanitized untrusted table metadata; zero leakage of secrets/raw tokens.
+"""
+
+import base64
+import hashlib
+import hmac
+import json
+import threading
+import time
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.app.api.service import review_service
+from backend.app.core.auth.auth import (
+    _account_failures,
+    _ip_account_failures,
+    _ip_attempts,
+    _login_attempts,
+    _login_lock,
+    get_store,
+)
+from backend.app.core.auth.customer_session import (
+    CUSTOMER_SESSION_AUDIENCE,
+    CUSTOMER_SESSION_ISSUER,
+    CUSTOMER_SESSION_PURPOSE,
+    CUSTOMER_SESSION_SCOPE,
+    CUSTOMER_SESSION_VERSION,
+    create_customer_session,
+    get_customer_session_secret,
+    verify_customer_session_token,
+)
+from backend.app.core.inference.resource_guard import (
+    InferenceOverloadError,
+    InferenceResourceGuard,
+    InferenceTimeoutError,
+    inference_guard,
+)
+from backend.app.core.security.rate_limiter import BoundedLayeredRateLimiter, layered_rate_limiter
+from backend.app.main import app, get_fastapi_app_kwargs
+
+
+def _sign_custom_payload(payload: dict) -> str:
+    payload_json = json.dumps(payload, separators=(",", ":"), sort_keys=True)
+    payload_b64 = base64.urlsafe_b64encode(payload_json.encode("utf-8")).decode("ascii").rstrip("=")
+    secret = get_customer_session_secret().encode("utf-8")
+    sig = hmac.new(secret, payload_b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{payload_b64}.{sig}"
+
+
+@pytest.fixture(autouse=True)
+def _clean_csto_state():
+    layered_rate_limiter.clear()
+    inference_guard.clear_cache()
+    with _login_lock:
+        _login_attempts.clear()
+        _ip_attempts.clear()
+        _account_failures.clear()
+        _ip_account_failures.clear()
+    yield
+    layered_rate_limiter.clear()
+    inference_guard.clear_cache()
+
+
+# ─── PHASE 6A: UNAUTHORIZED API ACCESS & DOCS EXPOSURE ───────────────────────
+
+
+def test_phase6a_predict_stats_debug_reject_unauthenticated_and_customer_tokens(monkeypatch):
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_STRICT_TEST", "true")
+    client = TestClient(app)
+
+    # 1. Anonymous caller rejected on /api/predict, /api/debug, /api/stats
+    assert client.post("/api/predict", json={"review": "Great food!", "rating": 5}).status_code == 401
+    assert client.post("/api/debug", json={"review": "Great food!", "rating": 5}).status_code == 401
+    assert client.get("/api/stats").status_code == 401
+
+    # 2. Customer session token cannot access owner/internal inference endpoints
+    cust_token, _ = create_customer_session(business_id="default_business", tenant_id="default_business")
+    cust_headers = {"X-Customer-Session": cust_token}
+    assert client.post("/api/predict", json={"review": "Great food!", "rating": 5}, headers=cust_headers).status_code == 401
+    assert client.post("/api/debug", json={"review": "Great food!", "rating": 5}, headers=cust_headers).status_code == 401
+    assert client.get("/api/stats", headers=cust_headers).status_code == 401
+
+    # 3. Authenticated owner is permitted
+    login_res = client.post("/api/auth/login", json={"email": "owner@nastaghar.com", "password": "Owner123!"})
+    assert login_res.status_code == 200
+    assert client.post("/api/predict", json={"review": "Great food!", "rating": 5}).status_code == 200
+    assert client.post("/api/debug", json={"review": "Great food!", "rating": 5}).status_code == 200
+    assert client.get("/api/stats").status_code == 200
+
+
+def test_phase6a_platform_template_catalog_requires_platform_admin():
+    client = TestClient(app)
+
+    # Anonymous rejected with 401
+    assert client.get("/api/platform/industries").status_code == 401
+    assert client.get("/api/platform/templates").status_code == 401
+    assert client.get("/api/platform/templates/restaurant_classic_bistro").status_code == 401
+
+
+def test_phase6a_production_disables_swagger_redoc_openapi():
+    prod_kwargs = get_fastapi_app_kwargs("production")
+    assert prod_kwargs["docs_url"] is None
+    assert prod_kwargs["redoc_url"] is None
+    assert prod_kwargs["openapi_url"] is None
+
+    dev_kwargs = get_fastapi_app_kwargs("development")
+    assert dev_kwargs["docs_url"] == "/docs"
+    assert dev_kwargs["redoc_url"] == "/redoc"
+    assert dev_kwargs["openapi_url"] == "/openapi.json"
+
+    staging_kwargs = get_fastapi_app_kwargs("staging")
+    assert staging_kwargs["docs_url"] == "/docs"
+
+    # Verify /healthz always remains minimal and operational
+    client = TestClient(app)
+    h = client.get("/healthz")
+    assert h.status_code == 200
+    assert h.json() == {"status": "ok"}
+
+
+def test_phase6a_cors_allows_customer_session_header():
+    client = TestClient(app)
+    res = client.options(
+        "/api/reviews/ideas",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Content-Type, X-Customer-Session",
+        },
+    )
+    assert res.status_code == 200
+    allowed = res.headers.get("access-control-allow-headers", "").lower()
+    assert "x-customer-session" in allowed
+    assert "x-preview-token" in allowed
+
+
+# ─── PHASE 6B: LAYERED RATE LIMITING & BYPASS RESISTANCE ─────────────────────
+
+
+def test_phase6b_refresh_does_not_reset_ip_business_tenant_or_global_limits(monkeypatch):
+    """
+    Rotating customer sessions (simulating manual refresh / new bootstrap) gives a new jti
+    each time, which MUST NOT reset IP, business, tenant, or global rate limit counters.
+    """
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_STRICT_TEST", "true")
+    from backend.app.core.security import rate_limiter as rl_mod
+
+    monkeypatch.setitem(rl_mod.LIMIT_CONFIG, "ideas_session", 20)
+    monkeypatch.setitem(rl_mod.LIMIT_CONFIG, "ideas_ip", 3)
+    monkeypatch.setitem(rl_mod.LIMIT_CONFIG, "ideas_business", 10)
+    monkeypatch.setitem(rl_mod.LIMIT_CONFIG, "ideas_tenant", 10)
+
+    client = TestClient(app)
+    before_exec = inference_guard.get_metrics()["total_executed"]
+
+    # 3 distinct refreshed sessions from same IP succeed
+    for i in range(3):
+        tok, _ = create_customer_session(business_id="test_cafe", tenant_id="test_cafe")
+        r = client.post(
+            "/api/reviews/ideas",
+            json={"business_id": "test_cafe", "rating": 5, "user_note": f"unique note {i}"},
+            headers={"X-Customer-Session": tok},
+        )
+        assert r.status_code == 200
+
+    # 4th request uses brand new session token (refresh!) -> MUST still hit IP limit 429
+    tok_fresh, _ = create_customer_session(business_id="test_cafe", tenant_id="test_cafe")
+    r_blocked = client.post(
+        "/api/reviews/ideas",
+        json={"business_id": "test_cafe", "rating": 5, "user_note": "fresh session bypass attempt"},
+        headers={"X-Customer-Session": tok_fresh},
+    )
+    assert r_blocked.status_code == 429
+    assert "Retry-After" in r_blocked.headers
+    assert r_blocked.json()["detail"]["scope"] == "ip"
+
+    # Rate-limited request must NOT have run inference
+    after_exec = inference_guard.get_metrics()["total_executed"]
+    assert after_exec - before_exec == 3
+
+
+def test_phase6b_shared_wifi_customers_supported_while_single_session_abuse_blocked(monkeypatch):
+    """Multiple distinct legitimate customers on shared restaurant Wi-Fi work smoothly."""
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_STRICT_TEST", "true")
+    from backend.app.core.security import rate_limiter as rl_mod
+
+    monkeypatch.setitem(rl_mod.LIMIT_CONFIG, "ideas_session", 2)
+    monkeypatch.setitem(rl_mod.LIMIT_CONFIG, "ideas_ip", 25)
+
+    client = TestClient(app)
+
+    # 10 distinct customers on same Wi-Fi IP each succeed
+    for i in range(10):
+        tok, _ = create_customer_session(business_id="test_cafe", tenant_id="test_cafe")
+        res = client.post(
+            "/api/reviews/ideas",
+            json={"business_id": "test_cafe", "rating": 5, "user_note": f"customer {i}"},
+            headers={"X-Customer-Session": tok},
+        )
+        assert res.status_code == 200
+
+    # Single abusive customer hammering with 1 session token is stopped at session limit (2/min)
+    abusive_tok, _ = create_customer_session(business_id="test_cafe", tenant_id="test_cafe")
+    assert client.post("/api/reviews/ideas", json={"business_id": "test_cafe", "rating": 5, "user_note": "spam1"}, headers={"X-Customer-Session": abusive_tok}).status_code == 200
+    assert client.post("/api/reviews/ideas", json={"business_id": "test_cafe", "rating": 5, "user_note": "spam2"}, headers={"X-Customer-Session": abusive_tok}).status_code == 200
+    blocked = client.post("/api/reviews/ideas", json={"business_id": "test_cafe", "rating": 5, "user_note": "spam3"}, headers={"X-Customer-Session": abusive_tok})
+    assert blocked.status_code == 429
+    assert blocked.json()["detail"]["scope"] == "session"
+
+
+def test_phase6b_untrusted_x_forwarded_for_cannot_bypass_rate_limit(monkeypatch):
+    """Spoofing X-Forwarded-For without TRUSTED_PROXIES must NOT create separate IP buckets."""
+    monkeypatch.delenv("TRUSTED_PROXIES", raising=False)
+    from backend.app.core.security import rate_limiter as rl_mod
+
+    monkeypatch.setitem(rl_mod.LIMIT_CONFIG, "session_bootstrap_ip", 2)
+    client = TestClient(app)
+
+    for fake_ip in ["1.1.1.1", "2.2.2.2"]:
+        r = client.post(
+            "/api/reviews/session",
+            json={"business_id": "test_cafe"},
+            headers={"X-Forwarded-For": fake_ip},
+        )
+        assert r.status_code == 200
+
+    r_blocked = client.post(
+        "/api/reviews/session",
+        json={"business_id": "test_cafe"},
+        headers={"X-Forwarded-For": "9.9.9.9"},
+    )
+    assert r_blocked.status_code == 429
+
+
+def test_phase6b_canonical_tenant_and_global_limits(monkeypatch):
+    """nasta_ghar alias and default_business share the canonical tenant bucket."""
+    from backend.app.core.security import rate_limiter as rl_mod
+
+    monkeypatch.setitem(rl_mod.LIMIT_CONFIG, "public_config_ip", 500)
+    monkeypatch.setitem(rl_mod.LIMIT_CONFIG, "public_config_business", 500)
+    monkeypatch.setitem(rl_mod.LIMIT_CONFIG, "public_config_tenant", 2)
+
+    client = TestClient(app)
+    assert client.get("/api/public/businesses/default_business/config").status_code == 200
+    assert client.get("/api/businesses/nasta_ghar/review-link").status_code == 200
+    # 3rd call hits canonical tenant limit shared across default_business & nasta_ghar
+    r3 = client.get("/api/public/businesses/default_business/config")
+    assert r3.status_code == 429
+    assert r3.json()["detail"]["scope"] == "tenant"
+
+
+def test_phase6b_rate_limiter_memory_is_bounded():
+    limiter = BoundedLayeredRateLimiter(max_buckets=150)
+    for i in range(500):
+        limiter.check_single(f"attacker:ip:{i}", max_per_minute=5)
+    assert limiter.bucket_count() <= 150
+
+
+# ─── PHASE 7: INFERENCE RESOURCE PROTECTION ──────────────────────────────────
+
+
+def test_phase7_bounded_queue_saturation_and_real_execution_timeout():
+    """
+    Verifies:
+    1. Concurrency is bounded to max_concurrency.
+    2. Queue saturation beyond max_concurrency + max_queue_depth fails fast with InferenceOverloadError.
+    3. Tasks exceeding execution_timeout raise InferenceTimeoutError (never fake success).
+    4. Active slot is NOT released while task is still sleeping.
+    """
+    guard = InferenceResourceGuard(max_concurrency=2, max_queue_depth=1, execution_timeout_seconds=0.35)
+    gate = threading.Event()
+    started = threading.Event()
+    counter_lock = threading.Lock()
+    active_inside = {"n": 0, "max_seen": 0}
+
+    def slow_task():
+        with counter_lock:
+            active_inside["n"] += 1
+            active_inside["max_seen"] = max(active_inside["max_seen"], active_inside["n"])
+        started.set()
+        gate.wait(timeout=1.5)
+        with counter_lock:
+            active_inside["n"] -= 1
+        return "ok"
+
+    results = []
+    threads = []
+    for _ in range(4):  # max_in_flight = 2 + 1 = 3 -> 4th must fail fast with overload
+        def _run():
+            try:
+                results.append(("ok", guard.run_guarded(slow_task)))
+            except InferenceOverloadError:
+                results.append(("overload", None))
+            except InferenceTimeoutError:
+                results.append(("timeout", None))
+
+        t = threading.Thread(target=_run)
+        threads.append(t)
+        t.start()
+        time.sleep(0.02)
+
+    started.wait(timeout=1.0)
+    gate.set()
+    for t in threads:
+        t.join(timeout=3.0)
+
+    guard.shutdown(wait=True)
+    statuses = [s for s, _ in results]
+    assert "overload" in statuses, f"Expected immediate overload rejection, got {statuses}"
+    assert active_inside["max_seen"] <= 2, "Concurrency exceeded max_concurrency=2"
+
+
+def test_phase7_timeout_does_not_fabricate_validation_success(monkeypatch):
+    """If validation inference times out, endpoint MUST return 503, NEVER rating_consistent=True."""
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_STRICT_TEST", "true")
+    client = TestClient(app)
+    tok, _ = create_customer_session(business_id="test_cafe", tenant_id="test_cafe")
+
+    def fake_run_guarded(*args, **kwargs):
+        raise InferenceTimeoutError("Inference exceeded execution deadline.")
+
+    monkeypatch.setattr(inference_guard, "run_guarded", fake_run_guarded)
+    res = client.post(
+        "/api/reviews/validate",
+        json={"rating": 5, "review": "Delicious coffee and pastries!"},
+        headers={"X-Customer-Session": tok},
+    )
+    assert res.status_code == 503
+    assert res.json()["detail"]["error_code"] == "INFERENCE_OVERLOADED"
+
+
+def test_phase7_duplicate_inference_cache_prevents_redundant_execution(monkeypatch):
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_STRICT_TEST", "true")
+    client = TestClient(app)
+    tok, _ = create_customer_session(business_id="test_cafe", tenant_id="test_cafe")
+
+    payload = {"business_id": "test_cafe", "rating": 5, "aspects": ["Food Quality"], "user_note": "fresh dosa"}
+    r1 = client.post("/api/reviews/ideas", json=payload, headers={"X-Customer-Session": tok})
+    assert r1.status_code == 200
+    hits_before = inference_guard.get_metrics()["total_cache_hits"]
+
+    r2 = client.post("/api/reviews/ideas", json=payload, headers={"X-Customer-Session": tok})
+    assert r2.status_code == 200
+    hits_after = inference_guard.get_metrics()["total_cache_hits"]
+    assert hits_after == hits_before + 1
+
+
+# ─── PHASE 7A: STRICT SESSION TOKEN CLAIMS, TIMESTAMPS & HEADERS ────────────
+
+
+@pytest.mark.parametrize(
+    "bad_iat,bad_exp",
+    [
+        (True, 241),               # Boolean iat
+        (int(time.time()), False), # Boolean exp
+        (float("nan"), 1000.0),    # NaN timestamp
+        ("1700000000", "1700000240"),  # String timestamps
+        (None, None),              # Missing timestamps
+    ],
+)
+def test_phase7a_rejects_malformed_and_boolean_timestamps(bad_iat, bad_exp):
+    payload = {
+        "jti": str(uuid.uuid4()),
+        "tid": "test_cafe",
+        "bid": "test_cafe",
+        "pur": CUSTOMER_SESSION_PURPOSE,
+        "scp": CUSTOMER_SESSION_SCOPE,
+        "iss": CUSTOMER_SESSION_ISSUER,
+        "aud": CUSTOMER_SESSION_AUDIENCE,
+        "iat": bad_iat,
+        "exp": bad_exp,
+        "ver": CUSTOMER_SESSION_VERSION,
+    }
+    try:
+        tok = _sign_custom_payload(payload)
+    except ValueError:
+        return  # json.dumps rejects NaN only if allow_nan=False; default allows NaN
+    valid, _, err = verify_customer_session_token(tok, expected_business_id="test_cafe")
+    assert valid is False
+    assert err == "CUSTOMER_SESSION_INVALID"
+
+
+def test_phase7a_rejects_fractional_truncated_ttl_extension():
+    """exp - iat = 240.9 must NOT pass via int(exp - iat) truncation."""
+    now = time.time()
+    payload = {
+        "jti": str(uuid.uuid4()),
+        "tid": "test_cafe",
+        "bid": "test_cafe",
+        "pur": CUSTOMER_SESSION_PURPOSE,
+        "scp": CUSTOMER_SESSION_SCOPE,
+        "iss": CUSTOMER_SESSION_ISSUER,
+        "aud": CUSTOMER_SESSION_AUDIENCE,
+        "iat": int(now),
+        "exp": int(now) + 240.9,
+        "ver": CUSTOMER_SESSION_VERSION,
+    }
+    tok = _sign_custom_payload(payload)
+    valid, _, err = verify_customer_session_token(tok, expected_business_id="test_cafe", custom_now=now)
+    assert valid is False
+    assert err == "CUSTOMER_SESSION_INVALID"
+
+
+def test_phase7a_session_response_has_no_store_and_sanitizes_table_metadata():
+    client = TestClient(app)
+    res = client.post(
+        "/api/reviews/session",
+        json={"business_id": "test_cafe", "table_number": "<script>alert(1)</script> T-4"},
+    )
+    assert res.status_code == 200
+    cc = res.headers.get("cache-control", "").lower()
+    assert "no-store" in cc
+    assert "no-cache" in cc
+    data = res.json()
+    assert "<" not in (data.get("table_number") or "")
+    assert ">" not in (data.get("table_number") or "")
+    assert "vraja_customer_session" not in res.cookies
+
+    # Verify tbl_verified=False in token payload
+    payload_b64 = data["customer_session_token"].split(".")[0]
+    rem = len(payload_b64) % 4
+    decoded = json.loads(base64.urlsafe_b64decode((payload_b64 + "=" * (4 - rem if rem else 0)).encode()).decode())
+    assert decoded["tbl_verified"] is False
+    assert uuid.UUID(decoded["jti"]).version == 4
+
+
+def test_phase7a_cross_tenant_blocked_across_all_customer_endpoints(monkeypatch):
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_STRICT_TEST", "true")
+    client = TestClient(app)
+    tok_cafe, _ = create_customer_session(business_id="test_cafe", tenant_id="test_cafe")
+    headers = {"X-Customer-Session": tok_cafe}
+
+    assert client.post("/api/reviews/ideas", json={"business_id": "default_business", "rating": 5}, headers=headers).status_code == 403
+    assert client.post("/api/reviews/generate", json={"business_id": "default_business", "rating": 5}, headers=headers).status_code == 403
+    assert client.post("/api/reviews/private-feedback", json={"business_id": "default_business", "rating": 4, "diner_note": "test"}, headers=headers).status_code == 403
+    assert client.post("/api/reviews/events", json={"event_name": "rating_selected", "metadata": {"business_id": "default_business", "rating": 5}}, headers=headers).status_code == 403

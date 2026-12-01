@@ -29,10 +29,20 @@ from backend.app.api.generator import review_generator
 from backend.app.api.prompts import normalize_language
 from backend.app.api.validator import review_validator
 from backend.app.core.database.storage import ReviewStore
+from backend.app.core.security.rate_limiter import layered_rate_limiter, build_customer_rate_layers
+from backend.app.core.inference.resource_guard import inference_guard
+
+
+class _RateLimitCompatDict(dict):
+    """Compat proxy so legacy `review_service._rate_limits.clear()` resets the bounded limiter."""
+    def clear(self) -> None:
+        super().clear()
+        layered_rate_limiter.clear()
+
 
 class ReviewService:
     def __init__(self):
-        self._rate_limits: Dict[str, List[float]] = defaultdict(list)
+        self._rate_limits: Dict[str, List[float]] = _RateLimitCompatDict()
         self._custom_store: Optional[ReviewStore] = None
         self._analytics_events: List[Dict[str, Any]] = []
         self._preview_events: List[Dict[str, Any]] = []
@@ -58,16 +68,26 @@ class ReviewService:
         self._custom_store = store
 
     def check_rate_limit(self, client_key: str, max_per_minute: int = 30) -> bool:
-        """Sliding-window rate limiter per client IP."""
-        now = time.time()
-        window_start = now - 60.0
-        self._rate_limits[client_key] = [
-            t for t in self._rate_limits[client_key] if t > window_start
-        ]
-        if len(self._rate_limits[client_key]) >= max_per_minute:
-            return False
-        self._rate_limits[client_key].append(now)
-        return True
+        """Bounded-memory sliding-window rate limiter per client key."""
+        return layered_rate_limiter.check_single(client_key, max_per_minute=max_per_minute)
+
+    def check_layered_rate_limit(
+        self,
+        operation: str,
+        client_ip: str,
+        business_id: Optional[str] = None,
+        tenant_id: Optional[str] = None,
+        session_jti: Optional[str] = None,
+    ) -> tuple[bool, Optional[str], int]:
+        """Evaluates session, trusted IP, business, tenant, and global rate limits atomically."""
+        layers = build_customer_rate_layers(
+            operation=operation,
+            client_ip=client_ip,
+            business_id=business_id,
+            tenant_id=tenant_id,
+            session_jti=session_jti,
+        )
+        return layered_rate_limiter.check_layered(layers)
 
     def record_session(
         self,
@@ -76,7 +96,7 @@ class ReviewService:
         traffic_source: str = "customer",
         table_number: Optional[str] = None,
         dining_type: Optional[str] = None,
-        ttl_seconds: float = 86400.0,
+        ttl_seconds: float = 240.0,
     ) -> None:
         """Tracks active review session metadata and server-verified traffic source in persistent storage."""
         sess_record = self._store.create_review_session(
@@ -321,34 +341,53 @@ class ReviewService:
             client_name=getattr(req, "business_name", None),
             language=req.language or "english"
         )
-        raw_ideas = review_generator.generate_ideas(
-            rating=req.rating,
-            aspects=req.aspects or [],
-            user_note=req.user_note or "",
-            business_name=resolved_name,
-            language=req.language or "english",
-            category=req.category,
-            industry_id=resolved_industry,
-            effective_topics=effective_topics
-        )
         norm_lang = (req.language or "english").lower().strip()
-        validated_ideas = []
-        for item in raw_ideas:
-            text = item.get("text", "")
-            if not self.validate_script_fidelity(text, norm_lang):
-                from backend.app.api.prompts import generate_candidate_ideas
-                fallback_items = generate_candidate_ideas(
-                    rating=req.rating,
-                    aspects=req.aspects or [],
-                    user_note=req.user_note or "",
-                    business_name=resolved_name,
-                    language=req.language or "english",
-                    category=req.category
-                )
-                match = next((f for f in fallback_items if f["id"] == item.get("id")), fallback_items[0] if fallback_items else item)
-                item["text"] = match["text"]
-                item["focus"] = match.get("focus", item.get("focus"))
-            validated_ideas.append(item)
+        sorted_aspects = sorted([a.strip() for a in (req.aspects or []) if a.strip()])
+        ideas_cache_key = inference_guard.make_cache_key(
+            "ideas",
+            req.business_id,
+            req.rating,
+            ",".join(sorted_aspects),
+            (req.user_note or "").strip()[:200],
+            norm_lang,
+            resolved_industry or "",
+        )
+
+        def _exec_ideas() -> List[Dict[str, str]]:
+            raw_ideas = review_generator.generate_ideas(
+                rating=req.rating,
+                aspects=req.aspects or [],
+                user_note=req.user_note or "",
+                business_name=resolved_name,
+                language=req.language or "english",
+                category=req.category,
+                industry_id=resolved_industry,
+                effective_topics=effective_topics
+            )
+            out = []
+            for item in raw_ideas:
+                text = item.get("text", "")
+                if not self.validate_script_fidelity(text, norm_lang):
+                    from backend.app.api.prompts import generate_candidate_ideas
+                    fallback_items = generate_candidate_ideas(
+                        rating=req.rating,
+                        aspects=req.aspects or [],
+                        user_note=req.user_note or "",
+                        business_name=resolved_name,
+                        language=req.language or "english",
+                        category=req.category
+                    )
+                    match = next((f for f in fallback_items if f["id"] == item.get("id")), fallback_items[0] if fallback_items else item)
+                    item["text"] = match["text"]
+                    item["focus"] = match.get("focus", item.get("focus"))
+                out.append(item)
+            return out
+
+        validated_ideas = inference_guard.run_guarded(
+            _exec_ideas,
+            cache_key=ideas_cache_key,
+            cache_ttl_seconds=30.0,
+        )
 
         ideas = [ReviewIdeaItem(**item) for item in validated_ideas]
         self.record_event("review_ideas_generated", metadata={
@@ -399,7 +438,19 @@ class ReviewService:
 
         while attempt < max_attempts:
             attempt += 1
-            gen_res = review_generator.generate(
+            gen_key = inference_guard.make_cache_key(
+                "gen",
+                req.business_id,
+                req.rating,
+                ",".join(sorted(req.aspects or [])),
+                (req.user_note or "").strip()[:200],
+                (req.selected_idea or "").strip()[:200],
+                req.tone or "natural",
+                req.language or "english",
+                attempt,
+            )
+            gen_res = inference_guard.run_guarded(
+                review_generator.generate,
                 rating=req.rating,
                 aspects=req.aspects or [],
                 user_note=req.user_note or "",
@@ -412,7 +463,9 @@ class ReviewService:
                 language=req.language or "english",
                 category=req.category,
                 industry_id=resolved_industry,
-                effective_topics=effective_topics
+                effective_topics=effective_topics,
+                cache_key=gen_key,
+                cache_ttl_seconds=3.0,
             )
             draft = gen_res["review"]
             provider = gen_res["provider"]
@@ -529,6 +582,8 @@ class ReviewService:
             "status": "OPEN"
         }
         self._private_tickets.append(ticket)
+        if len(self._private_tickets) > 500:
+            self._private_tickets = self._private_tickets[-500:]
         self._store.add_ticket(ticket, tenant_id=req.business_id)
         self._recent_submissions[note_hash] = {"ticket_id": ticket_id, "timestamp": now}
         self.record_event(

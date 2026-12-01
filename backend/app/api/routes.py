@@ -37,7 +37,12 @@ from backend.app.core.auth.customer_session import (
     create_customer_session,
     require_customer_session,
     is_customer_session_enforced,
+    sanitize_table_metadata,
     CustomerSessionContext,
+)
+from backend.app.core.inference.resource_guard import (
+    InferenceOverloadError,
+    InferenceTimeoutError,
 )
 
 BUSINESS_ID_REGEX = re.compile(r"^[a-zA-Z0-9_-]{1,100}$")
@@ -672,14 +677,47 @@ def _resolve_tenant_review_context(business_id: str, endpoint: str = "reviews") 
     return info
 
 
+def _enforce_customer_rate_limit(
+    operation: str,
+    request: Request,
+    business_id: Optional[str] = None,
+    session_ctx: Optional[CustomerSessionContext] = None,
+) -> None:
+    """Enforces multi-layer rate limits (session, IP, business, tenant, global)."""
+    client_ip = get_client_ip(request)
+    canonical_tenant = (
+        "default_business"
+        if business_id in ("default_business", "nasta_ghar", "nasta-ghar")
+        else business_id
+    )
+    session_jti = None
+    if session_ctx and getattr(session_ctx, "token", "") != "legacy_test_bypass_token":
+        session_jti = getattr(session_ctx, "session_id", None)
+    allowed, scope, retry_after = review_service.check_layered_rate_limit(
+        operation=operation,
+        client_ip=client_ip,
+        business_id=business_id,
+        tenant_id=canonical_tenant,
+        session_jti=session_jti,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "error_code": "RATE_LIMIT_EXCEEDED",
+                "scope": scope or "rate_limit",
+                "message": "Too many requests. Please wait a moment.",
+            },
+            headers={"Retry-After": str(max(1, retry_after))},
+        )
+
+
 @router.post("/reviews/ideas", response_model=ReviewIdeasResponse)
 async def get_review_ideas(
     req: ReviewIdeasRequest,
     request: Request,
     session_ctx: Optional[CustomerSessionContext] = Depends(require_customer_session)
 ):
-    if not review_service.check_rate_limit(f"ideas:{get_client_ip(request)}", max_per_minute=30):
-        raise HTTPException(status_code=429, detail="Rate limit reached. Please wait a moment.")
     if is_customer_session_enforced() and session_ctx and getattr(session_ctx, "token", "") != "legacy_test_bypass_token":
         alias_matches = (
             session_ctx.business_id == req.business_id or
@@ -690,6 +728,7 @@ async def get_review_ideas(
                 status_code=403,
                 detail="Customer session does not match requested business."
             )
+    _enforce_customer_rate_limit("ideas", request, business_id=req.business_id, session_ctx=session_ctx)
     info = _resolve_tenant_review_context(req.business_id, endpoint="ideas")
     try:
         return review_service.generate_ideas(
@@ -700,6 +739,12 @@ async def get_review_ideas(
         )
     except HTTPException:
         raise
+    except (InferenceOverloadError, InferenceTimeoutError) as e:
+        raise HTTPException(
+            status_code=503,
+            detail={"error_code": "INFERENCE_OVERLOADED", "message": str(e)},
+            headers={"Retry-After": "5"},
+        )
     except Exception as e:
         print(f"[ReviewAssistant] Ideas error: {e}")
         raise HTTPException(
@@ -714,12 +759,6 @@ async def generate_review(
     request: Request,
     session_ctx: Optional[CustomerSessionContext] = Depends(require_customer_session)
 ):
-    client_ip = get_client_ip(request)
-    if not review_service.check_rate_limit(f"generate:{client_ip}", max_per_minute=30):
-        raise HTTPException(
-            status_code=429,
-            detail="Rate limit reached. Please wait a moment before generating another review."
-        )
     if is_customer_session_enforced() and session_ctx and getattr(session_ctx, "token", "") != "legacy_test_bypass_token":
         alias_matches = (
             session_ctx.business_id == req.business_id or
@@ -730,6 +769,8 @@ async def generate_review(
                 status_code=403,
                 detail="Customer session does not match requested business."
             )
+    client_ip = get_client_ip(request)
+    _enforce_customer_rate_limit("generate", request, business_id=req.business_id, session_ctx=session_ctx)
     info = _resolve_tenant_review_context(req.business_id, endpoint="generate")
     try:
         response = review_service.generate_review(
@@ -742,6 +783,12 @@ async def generate_review(
         return response
     except HTTPException:
         raise
+    except (InferenceOverloadError, InferenceTimeoutError) as e:
+        raise HTTPException(
+            status_code=503,
+            detail={"error_code": "INFERENCE_OVERLOADED", "message": str(e)},
+            headers={"Retry-After": "5"},
+        )
     except Exception as e:
         print(f"[ReviewAssistant] Error: {e}")
         raise HTTPException(
@@ -756,11 +803,17 @@ async def validate_review(
     request: Request,
     session_ctx: Optional[CustomerSessionContext] = Depends(require_customer_session)
 ):
-    if not review_service.check_rate_limit(f"validate:{get_client_ip(request)}", max_per_minute=30):
-        raise HTTPException(status_code=429, detail="Rate limit reached. Please wait a moment.")
+    biz_id = getattr(session_ctx, "business_id", None) if session_ctx else None
+    _enforce_customer_rate_limit("validate", request, business_id=biz_id, session_ctx=session_ctx)
     try:
-        response = review_service.validate_review(req)
+        response = review_service.validate_review(req, business_id=biz_id)
         return response
+    except (InferenceOverloadError, InferenceTimeoutError) as e:
+        raise HTTPException(
+            status_code=503,
+            detail={"error_code": "INFERENCE_OVERLOADED", "message": str(e)},
+            headers={"Retry-After": "5"},
+        )
     except Exception as e:
         print(f"[ReviewAssistant] Validation error: {e}")
         raise HTTPException(
@@ -817,9 +870,8 @@ async def list_preview_events_endpoint(
 
 @router.post("/reviews/session", response_model=ReviewSessionResponse)
 async def create_review_session(req: ReviewSessionCreateRequest, request: Request, response: Response):
-    if not review_service.check_rate_limit(f"session:{get_client_ip(request)}", max_per_minute=30):
-        raise HTTPException(status_code=429, detail="Rate limit reached. Please wait a moment.")
     valid_id = validate_business_id(req.business_id)
+    _enforce_customer_rate_limit("session_bootstrap", request, business_id=valid_id)
     _resolve_tenant_review_context(valid_id)
     store = get_store()
     if not store.tenant_exists(valid_id):
@@ -870,14 +922,16 @@ async def create_review_session(req: ReviewSessionCreateRequest, request: Reques
 
     session_id = str(uuid.uuid4())
     is_preview_session = traffic_source in ("preview", "internal_admin")
+    safe_table = sanitize_table_metadata(req.table_number)
 
-    # Record verified session context in service
+    # Record verified session context in service (aligned to 240s CSTO TTL)
     review_service.record_session(
         session_id=session_id,
         business_id=valid_id,
         traffic_source=traffic_source,
-        table_number=req.table_number,
+        table_number=safe_table,
         dining_type=req.dining_type,
+        ttl_seconds=240.0,
     )
 
     review_service.record_event(
@@ -885,7 +939,8 @@ async def create_review_session(req: ReviewSessionCreateRequest, request: Reques
         session_id=session_id,
         metadata={
             "business_id": valid_id,
-            "table_number": req.table_number,
+            "table_number": safe_table,
+            "table_verified": False,
             "dining_type": req.dining_type,
             "traffic_source": traffic_source,
             "is_preview": is_preview_session,
@@ -897,19 +952,22 @@ async def create_review_session(req: ReviewSessionCreateRequest, request: Reques
     c_token, c_ctx = create_customer_session(
         business_id=valid_id,
         tenant_id=valid_id,
-        table_number=req.table_number,
+        table_number=safe_table,
     )
+
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    response.headers["Pragma"] = "no-cache"
 
     return ReviewSessionResponse(
         session_id=session_id,
         business_id=valid_id,
-        table_number=req.table_number,
+        table_number=safe_table,
         created_at=str(time.time()),
         traffic_source=traffic_source,
         is_preview=is_preview_session,
         preview_token=verified_token,
         expires_at=float(c_ctx.expires_at),
-        expires_in=int(c_ctx.remaining_seconds),
+        expires_in=int(c_ctx.ttl_seconds),
         customer_session_token=c_token,
     )
 
@@ -920,8 +978,6 @@ async def record_analytics_event(
     request: Request,
     session_ctx: Optional[CustomerSessionContext] = Depends(require_customer_session)
 ):
-    if not review_service.check_rate_limit(f"events:{get_client_ip(request)}", max_per_minute=60):
-        raise HTTPException(status_code=429, detail="Rate limit reached. Please wait a moment.")
     if ev.event_name not in ALLOWED_ANALYTICS_EVENTS:
         raise HTTPException(status_code=422, detail="Unknown event type.")
 
@@ -948,6 +1004,8 @@ async def record_analytics_event(
                 status_code=403,
                 detail="Customer session does not match event business."
             )
+
+    _enforce_customer_rate_limit("events", request, business_id=b_id, session_ctx=session_ctx)
 
     valid_id = validate_business_id(b_id)
     _resolve_tenant_review_context(valid_id, endpoint="events")
@@ -1101,8 +1159,6 @@ async def submit_private_feedback(
     request: Request,
     session_ctx: Optional[CustomerSessionContext] = Depends(require_customer_session)
 ):
-    if not review_service.check_rate_limit(f"private-feedback:{get_client_ip(request)}", max_per_minute=5):
-        raise HTTPException(status_code=429, detail="Please wait before sending another message.")
     if is_customer_session_enforced() and session_ctx and getattr(session_ctx, "token", "") != "legacy_test_bypass_token":
         alias_matches = (
             session_ctx.business_id == req.business_id or
@@ -1113,6 +1169,8 @@ async def submit_private_feedback(
                 status_code=403,
                 detail="Customer session does not match requested business."
             )
+    _enforce_customer_rate_limit("feedback", request, business_id=req.business_id, session_ctx=session_ctx)
+    req.table_number = sanitize_table_metadata(req.table_number)
     valid_id = validate_business_id(req.business_id)
     _resolve_tenant_review_context(valid_id)
     store = get_store()
@@ -1137,8 +1195,9 @@ async def submit_private_feedback(
 # Public Business Config Query
 # ---------------------------------------------------------
 @router.get("/businesses/{business_id}/review-link", response_model=BusinessReviewLinkResponse)
-async def get_business_review_link(business_id: str):
+async def get_business_review_link(business_id: str, request: Request):
     valid_id = validate_business_id(business_id)
+    _enforce_customer_rate_limit("public_config", request, business_id=valid_id)
     info = _resolve_tenant_review_context(valid_id, endpoint="review-link")
     raw_term = info.get("terminology")
     term_dict = None
