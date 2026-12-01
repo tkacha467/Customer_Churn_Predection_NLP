@@ -1,4 +1,6 @@
+import inspect
 import os
+import sys
 import warnings
 import ipaddress
 import logging
@@ -121,6 +123,62 @@ _cors_origins = [
     ).split(",")
     if origin.strip()
 ]
+def _detect_configured_worker_count(argv: list[str] | None = None) -> int:
+    """Detect effective worker count across env vars, CLI flags, and server Config frames."""
+    max_workers = 1
+    for env_name in ("WEB_CONCURRENCY", "UVICORN_WORKERS", "GUNICORN_WORKERS"):
+        raw = os.getenv(env_name, "").strip()
+        if raw:
+            try:
+                max_workers = max(max_workers, int(raw))
+            except ValueError:
+                pass
+
+    args = sys.argv[1:] if argv is None else argv
+    i = 0
+    while i < len(args):
+        arg = str(args[i]).strip()
+        val_str = None
+        if arg in ("--workers", "-w") and i + 1 < len(args):
+            val_str = str(args[i + 1]).strip()
+            i += 2
+        elif arg.startswith("--workers="):
+            val_str = arg.split("=", 1)[1].strip()
+            i += 1
+        elif len(arg) > 2 and arg.startswith("-w") and arg[2:].isdigit():
+            val_str = arg[2:]
+            i += 1
+        else:
+            i += 1
+        if val_str:
+            try:
+                max_workers = max(max_workers, int(val_str))
+            except ValueError:
+                pass
+
+    frame = inspect.currentframe()
+    try:
+        while frame is not None:
+            locs = frame.f_locals
+            for key in ("config", "cfg", "self"):
+                obj = locs.get(key)
+                if obj is None:
+                    continue
+                for candidate in (
+                    obj,
+                    getattr(obj, "config", None),
+                    getattr(obj, "cfg", None),
+                ):
+                    workers_attr = getattr(candidate, "workers", None) if candidate is not None else None
+                    if isinstance(workers_attr, int) and workers_attr > 1:
+                        max_workers = max(max_workers, workers_attr)
+            frame = frame.f_back
+    finally:
+        del frame
+
+    return max_workers
+
+
 def validate_environment_config(env: str | None = None) -> None:
     """
     Validates required production and staging security invariants at boot time.
@@ -230,20 +288,21 @@ def validate_environment_config(env: str | None = None) -> None:
                 f"PRODUCT_A_CUSTOMER_SESSION_SECRET must contain at least 32 characters in '{_env}'"
             )
 
-        # 9. Single-worker enforcement for process-local CSTO rate limiter
-        web_conc_raw = (os.getenv("WEB_CONCURRENCY", "") or os.getenv("UVICORN_WORKERS", "")).strip()
-        if web_conc_raw:
-            try:
-                if int(web_conc_raw) > 1 and os.getenv("CSTO_ALLOW_PROCESS_LOCAL_MULTIWORKER", "").lower() not in ("true", "1"):
-                    raise RuntimeError(
-                        "CSTO rate limiter uses process-local counters; deploy with WEB_CONCURRENCY=1 / --workers 1"
-                    )
-            except ValueError:
-                pass
+        # 9. Single-worker enforcement for process-local CSTO rate limiter (env, CLI flags, & ASGI server Config)
+        if _detect_configured_worker_count() > 1 and os.getenv("CSTO_ALLOW_PROCESS_LOCAL_MULTIWORKER", "").lower() not in ("true", "1"):
+            raise RuntimeError(
+                "CSTO rate limiter uses process-local counters; deploy with WEB_CONCURRENCY=1 / --workers 1"
+            )
 
 
 if _environment in ("production", "staging"):
-    validate_environment_config(_environment)
+    try:
+        validate_environment_config(_environment)
+    except RuntimeError as _cfg_exc:
+        if "process-local counters" in str(_cfg_exc) and os.getenv("PYTEST_CURRENT_TEST") is None:
+            print(f"FATAL: {_cfg_exc}", file=sys.stderr, flush=True)
+            sys.exit(3)  # Uvicorn STARTUP_FAILURE: halt multi-worker supervisor immediately instead of respawning
+        raise
 
 _allowed_hosts = get_allowed_hosts()
 

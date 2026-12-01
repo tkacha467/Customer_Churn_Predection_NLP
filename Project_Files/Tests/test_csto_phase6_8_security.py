@@ -598,3 +598,109 @@ def test_phase11_single_worker_enforced_in_production(monkeypatch):
 
     with pytest.raises(RuntimeError, match="process-local counters"):
         validate_environment_config("production")
+
+
+def test_closure_cli_worker_flags_and_dockerfile_single_worker_enforced(monkeypatch):
+    """
+    Verify actual production launch worker enforcement:
+      1. Dockerfile CMD explicitly passes `--workers 1` and WEB_CONCURRENCY=1.
+      2. CSTO_ALLOW_PROCESS_LOCAL_MULTIWORKER is unset/disabled by default.
+      3. CLI worker flags (`--workers 2`, `--workers=4`, `-w 2`) and ASGI Config(workers=2)
+         trigger RuntimeError in production without relying on WEB_CONCURRENCY env var.
+    """
+    import pathlib
+    import sys
+    from backend.app.main import validate_environment_config, _detect_configured_worker_count
+
+    dockerfile_text = (pathlib.Path(__file__).resolve().parents[2] / "Dockerfile").read_text(encoding="utf-8")
+    assert "--workers 1" in dockerfile_text
+    assert "WEB_CONCURRENCY=1" in dockerfile_text
+    assert "CSTO_ALLOW_PROCESS_LOCAL_MULTIWORKER" not in dockerfile_text
+
+    monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.delenv("GUNICORN_WORKERS", raising=False)
+    monkeypatch.delenv("CSTO_ALLOW_PROCESS_LOCAL_MULTIWORKER", raising=False)
+
+    assert _detect_configured_worker_count(["uvicorn", "backend.app.main:app", "--workers", "1"][1:]) == 1
+    assert _detect_configured_worker_count(["--workers", "2"]) == 2
+    assert _detect_configured_worker_count(["--workers=4"]) == 4
+    assert _detect_configured_worker_count(["-w", "3"]) == 3
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("OWNER_SESSION_SECRET", "production-session-key-at-least-32-characters-long")
+    monkeypatch.setenv("REDIS_URL", "rediss://prod-valkey-cluster.internal:6379/0")
+    monkeypatch.setenv("SECURITY_HMAC_SECRET", "production-hmac-secret-at-least-32-characters-long")
+    monkeypatch.setenv("REDIS_FAILURE_POLICY", "fail_closed")
+    monkeypatch.setenv("TURNSTILE_ENABLED", "true")
+    monkeypatch.setenv("TURNSTILE_SITE_KEY", "0x4AAAAAAAValidProdSiteKey")
+    monkeypatch.setenv("TURNSTILE_SECRET_KEY", "0x4AAAAAAAValidProdSecretKey")
+    monkeypatch.setenv("TURNSTILE_ALLOWED_HOSTNAMES", "app.nastaghar.com")
+    monkeypatch.setenv("TURNSTILE_VERIFY_URL", "https://challenges.cloudflare.com/turnstile/v0/siteverify")
+    monkeypatch.setenv("OWNER_PASSWORD", "SuperSecureLongProductionPassword123!")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.nastaghar.com")
+    monkeypatch.setenv("REVIEW_DB_PATH", "/data/prod/reviews.sqlite3")
+    monkeypatch.setenv("BUSINESS_LINKS_PATH", "/data/prod/links.json")
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "prod-customer-session-key-at-least-64-chars-random-secret-key-0001")
+
+    monkeypatch.setattr(sys, "argv", ["uvicorn", "backend.app.main:app", "--workers", "2"])
+    with pytest.raises(RuntimeError, match="process-local counters"):
+        validate_environment_config("production")
+
+    # Verify Uvicorn Config stack-frame detection even when sys.argv has no --workers flag
+    monkeypatch.setattr(sys, "argv", ["-c"])
+
+    class _FakeServerConfig:
+        workers = 2
+
+    config = _FakeServerConfig()
+    assert config.workers == 2
+    with pytest.raises(RuntimeError, match="process-local counters"):
+        validate_environment_config("production")
+
+
+def test_closure_protected_buckets_resist_high_cardinality_ip_business_tenant_eviction():
+    """
+    Verify protected buckets (ip, business, tenant) are isolated across tiers AND
+    active/rate-limited protected buckets cannot be evicted by 1-hit high-cardinality floods.
+    """
+    limiter = BoundedLayeredRateLimiter(max_buckets=15)
+
+    # Seed active limited buckets for IP, business, tenant, and global (2 hits each -> limited at 2)
+    for _ in range(2):
+        ok, _, _ = limiter.check_layered([
+            ("ip", "rl:ideas:ip:198.51.100.10", 2, 60.0),
+            ("business", "rl:ideas:biz:test_cafe", 2, 60.0),
+            ("tenant", "rl:ideas:tenant:test_cafe", 2, 60.0),
+            ("global", "rl:ideas:global", 1000, 60.0),
+        ])
+        assert ok is True
+
+    # 1. Flood 100 unique IPs (6x max_buckets=15) -> must NEVER evict business/tenant or active limited IP
+    for i in range(100):
+        limiter.check_layered([("ip", f"rl:ideas:ip:203.0.113.{i}", 5, 60.0)])
+
+    ok_biz, scope_biz, _ = limiter.check_layered([("business", "rl:ideas:biz:test_cafe", 2, 60.0)])
+    ok_ten, scope_ten, _ = limiter.check_layered([("tenant", "rl:ideas:tenant:test_cafe", 2, 60.0)])
+    ok_ip, scope_ip, _ = limiter.check_layered([("ip", "rl:ideas:ip:198.51.100.10", 2, 60.0)])
+    assert (ok_biz, scope_biz) == (False, "business")
+    assert (ok_ten, scope_ten) == (False, "tenant")
+    assert (ok_ip, scope_ip) == (False, "ip")
+
+    # 2. Flood 100 unique 1-hit fake business and tenant keys -> must NEVER evict active limited test_cafe
+    for i in range(100):
+        limiter.check_layered([
+            ("business", f"rl:ideas:biz:fake_{i}", 5, 60.0),
+            ("tenant", f"rl:ideas:tenant:fake_{i}", 5, 60.0),
+        ])
+
+    ok_biz2, scope_biz2, _ = limiter.check_layered([("business", "rl:ideas:biz:test_cafe", 2, 60.0)])
+    ok_ten2, scope_ten2, _ = limiter.check_layered([("tenant", "rl:ideas:tenant:test_cafe", 2, 60.0)])
+    assert (ok_biz2, scope_biz2) == (False, "business")
+    assert (ok_ten2, scope_ten2) == (False, "tenant")
+
+    tiers = limiter.tier_counts()
+    assert tiers["ip"] <= 15
+    assert tiers["business"] <= 15
+    assert tiers["tenant"] <= 15
+    assert tiers["global"] == 1

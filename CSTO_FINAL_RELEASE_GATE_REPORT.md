@@ -311,4 +311,39 @@ Measured directly on host Python 3.12 with real `torch 2.14.1+cu126` + `transfor
   1. **RAM Sizing (>= 2.5–4 GB):** Real in-process DistilBERT + RoBERTa consumes `1.40–1.45 GB` RSS; cannot run co-located on a 1 GB RAM instance without larger RAM or inference offload.
   2. **Linux CI Checks:** SEC-04 distributed Valkey tests (`redis://127.0.0.1:6379`) and `test_backup_restore_symlink_rejection` (POSIX symlink creation) must pass in Linux CI before production release tag.
   3. **Physical Mobile Verification:** Manual locked-phone check via `http://192.168.1.5:5173/b/test_cafe/review` remains pending user confirmation.
-  4. **Process-Local Limiter:** Production deployment is enforced to single-worker (`WEB_CONCURRENCY=1`) until rate-limiter state is backed by Valkey.
+  4. **Process-Local Limiter:** Production deployment is enforced to single-worker (`WEB_CONCURRENCY=1` / `--workers 1`, with `CSTO_ALLOW_PROCESS_LOCAL_MULTIWORKER` disabled by default) until rate-limiter state is backed by Valkey.
+
+---
+
+## 20. Final Closure & Project Handover
+
+### 20.1 Production Launch & Single-Worker Command Enforcement
+- **Container Entrypoint (`Dockerfile`):** Explicitly sets `ENV WEB_CONCURRENCY=1` and `CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]`.
+- **Runtime Enforcement (`backend/app/main.py` — `_detect_configured_worker_count`, `validate_environment_config`):** Rejects multi-worker execution across environment variables (`WEB_CONCURRENCY`, `UVICORN_WORKERS`, `GUNICORN_WORKERS`), CLI flags (`--workers N`, `--workers=N`, `-w N`), and active ASGI/WSGI `Config` call frames (`config.workers`), exiting child workers with Uvicorn `STARTUP_FAILURE` (`3`) so the parent supervisor halts immediately instead of serving traffic.
+- **`CSTO_ALLOW_PROCESS_LOCAL_MULTIWORKER`:** Disabled by default in production and omitted from `Dockerfile`.
+- **Live CLI Proof:** Executed `uvicorn backend.app.main:app --host 127.0.0.1 --port 18996 --workers 2` with `ENVIRONMENT=production` and NO `WEB_CONCURRENCY` env var; all workers exited immediately with `FATAL: CSTO rate limiter uses process-local counters; deploy with WEB_CONCURRENCY=1 / --workers 1` and Uvicorn stopped the parent process without binding traffic (`test_closure_cli_worker_flags_and_dockerfile_single_worker_enforced` also passed).
+
+### 20.2 Tier-Isolated Rate-Limiter Bucket Eviction Protection
+- `BoundedLayeredRateLimiter` (`backend/app/core/security/rate_limiter.py`) now isolates `_global_buckets` (pinned), `_tenant_buckets`, `_business_buckets`, `_ip_buckets`, and `_session_buckets` independently, and evicts oldest single-hit (`len(dq) <= 1`) entries ahead of active multi-hit / rate-limited buckets.
+- Verified by `test_closure_protected_buckets_resist_high_cardinality_ip_business_tenant_eviction` (high-cardinality IP, fake business, and fake tenant floods cannot evict active `business`, `tenant`, or `ip` limits).
+- Post-edit regression (`pytest`): **69 passed, 0 failed in 12.72s** (and Product B `Digital_Card/**` diff = 0 files, `reviews.sqlite3` SHA-256 unchanged).
+
+### 20.3 Linux CI / Valkey / Symlink Status
+- **Repository CI Definition (`.github/workflows/ci.yml`):** Targets `ubuntu-latest` with `valkey/valkey:8.0-alpine` (`redis://127.0.0.1:6379/0`) on `push` / `pull_request` to `main`.
+- **Execution Status & Exact Blocker:** **BLOCKED locally / NOT EXECUTED.** Pushing/opening a PR to trigger GitHub Actions was withheld per explicit non-push/non-merge authorization rules, `gh` CLI is not installed, and the local Windows host lacks Docker, Valkey/Redis binaries, and WSL (`wsl.exe` -> `REGDB_E_CLASSNOTREG`). Therefore SEC-04 distributed Valkey tests remain **UNEXECUTED (BLOCKED)** and `test_backup_restore_symlink_rejection` remains **SKIPPED** on Windows (`os.symlink` admin privilege required).
+
+### 20.4 Real Model Memory Footprint & Server Sizing Handover
+- **Measured on Tested Windows Environment (`torch 2.14.1+cu126`, `transformers 5.22.1`):** ~**1,398 MB** (`1,397.88 MB`) resident memory after loading both DistilBERT/RoBERTa models and **1,449 MB** (`1,449.16 MB`) peak RSS under concurrency saturation/recovery.
+- **1 GB Cloud VM Assessment:** The complete AI backend **does NOT fit within a 1 GB Oracle Cloud server**.
+- **Outstanding Deployment Verification Requirement:** Measure actual **CPU-only Linux** RSS memory footprint in the target container image (separate deployment infrastructure optimization task; no further CSTO code redesign required).
+
+### 20.5 Active Staging Environment & Physical Mobile Test Status
+- **Live Staging URLs:**
+  - **Verified LAN Mobile Test URL:** `http://192.168.1.5:5173/b/test_cafe/review` (HTTP `200`, API proxy `200`; backend remains isolated on `127.0.0.1:8000`).
+  - **Backend Health:** `http://127.0.0.1:8000/healthz` (HTTP `200`).
+  - **Product B Card Preview:** `http://127.0.0.1:5174/b/default_business/card` (HTTP `200`).
+- **Physical Mobile Locked-Phone Test:** **PENDING USER RESULT** (`> 240s` device lock test on physical iOS/Android phone via `http://192.168.1.5:5173/b/test_cafe/review`).
+
+### 20.6 Handover Summary
+- **Branch State:** Preserved exclusively on `feat/product-a-csto-session-security` (`main` untouched at `9256176`; no merge, push, or deploy performed).
+- **Closure Readiness:** CSTO code hardening and local/Chrome verification are closed as **`READY FOR MERGE WITH DOCUMENTED NON-BLOCKING LIMITATIONS`**, awaiting (a) physical mobile locked-phone confirmation from owner, (b) authorized Linux CI + Valkey + POSIX symlink execution on push/PR, and (c) CPU-only Linux container RAM sizing verification prior to production rollout.

@@ -40,10 +40,11 @@ COPY --from=digital-card-builder /app/Digital_Card/frontend/dist ./Digital_Card/
 
 RUN mkdir -p /data/nasta-ghar /data/documents
 ENV PORT=8000 ENVIRONMENT=production \
+    WEB_CONCURRENCY=1 \
     REVIEW_DB_PATH=/data/nasta-ghar/reviews.sqlite3 \
     BUSINESS_LINKS_PATH=/data/nasta-ghar/business_links.json \
     DOCUMENTS_PATH=/data/documents
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD curl -f http://127.0.0.1:${PORT:-8000}/healthz || exit 1
-CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]
