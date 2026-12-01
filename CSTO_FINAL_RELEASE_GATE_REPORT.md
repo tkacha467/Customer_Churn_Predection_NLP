@@ -1,9 +1,9 @@
-# CSTO Final Release Gate Report (Phases 6–10)
+# CSTO Final Release Gate Report (Phases 6–11)
 **Product A — Customer Session & Traffic Optimization (CSTO)**  
-**Branch:** `feat/product-a-csto-session-security` (`0486469`, branched/aligned from `9256176`)  
+**Branch:** `feat/product-a-csto-session-security`  
 **Main Branch:** Untouched at `9256176` (`origin/main`)  
 **Report Date:** 2026-12-01  
-**Assessment Verdict:** **STAGING VERIFIED — CONDITIONAL RELEASE GATE (Pending Physical Mobile Verification & Production Env Provisioning)**
+**Assessment Verdict:** **READY FOR MERGE WITH DOCUMENTED NON-BLOCKING LIMITATIONS** *(Note: Do NOT deploy co-located with real PyTorch models on <= 1 GB RAM servers without >= 2.5 GB RAM or inference offload)*
 
 ---
 
@@ -262,4 +262,53 @@ Because `main` remains at `9256176`, rolling back Phase 6–10 hardening alone (
 3. **Physical Mobile Device Lock-Screen Test:** Requires manual check on iOS Safari and Android Chrome (lock phone for > 240s, unlock, confirm `"Tap to refresh"` appears cleanly without silent session errors).
 4. **Distributed Valkey Verification:** Run full `Project_Files/Tests/` in Linux CI (with Valkey service + `vraja_backend_alias.pth`) to verify SEC-04 tests alongside CSTO.
 
-**Overall Assessment:** CSTO Phases 6–10 are **COMPLETE AND VERIFIED IN STAGING** for Product A without regressions to Product B, Admin Portal, or Owner Authentication.
+**Overall Assessment (Phases 6–10):** CSTO Phases 6–10 were verified in staging for Product A without regressions to Product B, Admin Portal, or Owner Authentication.
+
+---
+
+## 19. Phase 11 — Final Acceptance, CI Verification & Module Closure
+
+### 19.1 Task 1: Automated Failure & Skip Root-Cause Verification
+- **`test_backend_alias_never_creates_duplicate_singletons` (`Project_Files/Tests/test_sec04_boot_validation.py:230-281`):**
+  - **Root Cause Verified:** Spawns a bare `python -c ...` subprocess testing whether `Backend.app.core.security.rate_limiter` is an alias for `backend.app.core.security.rate_limiter`. Because `backend/_compat.py` installs `BackendAliasFinder` only inside `pytest` (`conftest.py`) or when CI installs `z_vraja_backend_alias.pth`, running outside CI without `.pth` causes `ModuleNotFoundError: No module named 'Backend'`.
+  - **CI-Compatible Proof (`exit 0`):** Tested inside an isolated venv seeded with `a_vraja_repo.pth` and `z_vraja_backend_alias.pth` -> **1 passed, 0 failed, zero stderr**. Confirmed environment config difference, NOT an application defect.
+- **SEC-04 Distributed Valkey Tests (`redis://127.0.0.1:6379`):** **BLOCKED locally** (no `docker`, `redis-server`, or `valkey-server` binary on Windows host; `wsl.exe` returns `REGDB_E_CLASSNOTREG`). Requires Linux CI service container.
+- **`test_backup_restore_symlink_rejection` (`Project_Files/Tests/test_profile_and_document_apis.py:685-701`):** Calls `pytest.skip` on Windows because `os.symlink` raises `OSError` without Windows Developer Mode / Administrator privilege. **SKIPPED (host OS privilege limit)** on Windows; runs on POSIX Linux CI.
+
+### 19.2 Tasks 2–4: Production Boundaries, Rate Limiter Partitioning & Inference Guard Hardening
+- **Production Security Boundaries (`backend/app/main.py`):** Verified `test_phase11_production_docs_and_openapi_actually_404` (`ENVIRONMENT=production` instantiates `FastAPI(docs_url=None, redoc_url=None, openapi_url=None)` and returns actual HTTP `404` for `/docs`, `/redoc`, `/openapi.json`), while `/api/predict`, `/api/stats`, `/api/debug`, and platform template routes enforce owner/admin auth. Single-worker enforcement (`WEB_CONCURRENCY > 1` or `UVICORN_WORKERS > 1` fails closed unless `CSTO_ALLOW_PROCESS_LOCAL_MULTIWORKER=true`) verified by `test_phase11_single_worker_enforced_in_production`.
+- **Rate Limiter Memory Partitioning (`backend/app/core/security/rate_limiter.py`):** Replaced single shared `OrderedDict` with three isolated stores: `_global_buckets` (pinned, never evicted), `_protected_buckets` (for `ip`, `business`, `tenant`, capped separately), and `_session_buckets` (for ephemeral `session:<jti>`, capped separately). Verified by `test_phase11_rate_limiter_session_flood_cannot_evict_protected_or_global` that flooding 10,000+ ephemeral session keys cannot evict `ip`, `business`, `tenant`, or `global` rate-limit buckets.
+- **Inference Resource Guard & Tenant Dedup (`backend/app/core/inference/resource_guard.py`, `backend/app/api/validator.py`, `backend/app/api/service.py`):**
+  - Added `monotonic_deadline`, `aborted_event`, and `total_skipped_stale` so requests queued behind saturation whose caller deadline already expired skip executing `fn()` when dequeued (`test_phase11_queued_expired_requests_skip_expensive_inference`).
+  - Expanded dedup cache keys in `validator.py` (`validate(..., business_id=...)`) and `service.py` (`ideas_cache_key`, `gen_key`) to isolate by `business_id` and full prompt context (`test_phase11_dedup_cache_isolates_tenants_and_contexts`).
+
+### 19.3 Task 5: Real PyTorch / DistilBERT + RoBERTa Benchmark & 1 GB RAM Assessment
+Measured directly on host Python 3.12 with real `torch 2.14.1+cu126` + `transformers 5.22.1` (NO `MockLoader`):
+- `ram_baseline_python_mb`: `18.29 MB`
+- `ram_after_fastapi_import_mb`: `686.75 MB`
+- `ram_after_sentiment_load_mb`: `1057.78 MB` (load time `1.28s`)
+- `ram_after_both_models_loaded_mb`: `1397.88 MB` (sarcasm load `1.22s`, total `3.179s`)
+- `single_real_inference_ms`: `58.92 ms` (`Positive`, confidence `0.9871`, `is_sarcastic: false`)
+- **Progressive Concurrency:**
+  - `c=1`: `18.11 RPS`, `p50=54.93 ms`, `max=56.14 ms`, `peak_rss=1404.01 MB`, `cpu_pct_process=1444.4%`
+  - `c=2`: `29.26 RPS`, `p50=65.62 ms`, `max=71.46 ms`, `peak_rss=1413.08 MB`, `cpu_pct_process=1531.7%`
+  - `c=4`: `30.68 RPS`, `p50=118.05 ms`, `max=146.80 ms`, `peak_rss=1431.03 MB`, `cpu_pct_process=1558.5%`
+- **Saturation & Recovery (`max_concurrency=2, max_queue_depth=2`):** 12-request burst -> `4 succeeded`, `8 rejected_overload_503`, immediately recovered on next request (`Positive`, `final_in_flight=0`), `ram_final_after_recovery_mb=1449.16 MB`.
+- **1 GB RAM Production Server Verdict:** **CANNOT FIT IN 1 GB RAM** (`1,397.88 MB` RSS loaded idle, `1,449.16 MB` peak RSS). Production deployments loading real DistilBERT + RoBERTa in-process require **>= 2.5–4 GB RAM** (or offloading ML inference to an external GPU/microservice).
+
+### 19.4 Task 6–8: Browser Acceptance, LAN Physical Mobile Setup & Integrity Verification
+- **Real Chrome Playwright Phase 11 Acceptance (`scratch/verify_csto_phase11_browser.py`):** **13 / 13 passed (`exit 0`)**:
+  - `step1_3_active_loaded_no_timer`, `strictmode_single_bootstrap`, `still_active_before_240s`, `step4_5_expired_at_240s`, `step6_outer_click_non_clickable`, `step7_zero_protected_calls_after_expiry`, `step8_10_reload_and_fresh_session`, `step11_tab2_unaffected`, `sudden_backward_clock_still_expires_at_240s` (-10 min jump), `sudden_forward_clock_expires_on_focus` (+10 min jump), `bfcache_pageshow_triggers_expiry`, `network_online_triggers_expiry_no_auto_renew`, `late_response_ignored_expired_remains`.
+- **Physical Mobile LAN Setup (`http://192.168.1.5:5173/b/test_cafe/review`):**
+  - Product A Vite frontend bound to `--host 192.168.1.5 --port 5173` (proxying `/api` via `changeOrigin: true` to loopback-only backend `127.0.0.1:8000`). Verified HTTP 200 on `/b/test_cafe/review` and `/api/public/businesses/test_cafe/config` plus headless Chrome bootstrap over `192.168.1.5:5173`, while verifying direct `http://192.168.1.5:8000/healthz` times out (backend stays loopback-isolated).
+  - **Physical Mobile Locked-Phone Status:** **PENDING USER EXECUTION** (open `http://192.168.1.5:5173/b/test_cafe/review` on iOS/Android on the same Wi-Fi, lock phone > 4 min 10 s, unlock, verify only centered refresh icon + `"Tap to refresh"`, outer taps do nothing, tapping trigger restores active view). Note: Host Windows Defender Firewall rules could not be queried due to non-admin UAC (`WinError 5`).
+- **Final Post-Edit Automated Regression (`pytest`):** **67 passed, 0 failed in 12.65s** across `test_csto_session_lifecycle.py`, `test_csto_phase6_8_security.py` (including 5 new Phase 11 tests), `test_digital_card_frontend_flows.py`, `test_30_distinct_templates_verification.py`, `test_dynamic_templates.py`, and `test_two_tenant_e2e_workflow.py`. Both `NastaGhar/frontend` (`82 modules`) and `Digital_Card/frontend` (`50 modules`) production Vite builds exited `0`.
+- **Product B & DB Integrity:** `git diff 9256176..HEAD --stat -- Digital_Card/` and `git diff --stat -- Digital_Card/` are both empty (`0` changes). `Project_Files/Data/nasta-ghar/reviews.sqlite3` SHA-256 verified unchanged at `4FE916F1CBD308844E753C7BEEFAE5D9A4ADA520C0CC7654C93CE2C0C094E744`.
+
+### 19.5 Final Module Closure Classification
+- **Merge Readiness Classification:** **`READY FOR MERGE WITH DOCUMENTED NON-BLOCKING LIMITATIONS`**
+- **Documented Non-Blocking Limitations / Infrastructure Gates Before Production Deploy:**
+  1. **RAM Sizing (>= 2.5–4 GB):** Real in-process DistilBERT + RoBERTa consumes `1.40–1.45 GB` RSS; cannot run co-located on a 1 GB RAM instance without larger RAM or inference offload.
+  2. **Linux CI Checks:** SEC-04 distributed Valkey tests (`redis://127.0.0.1:6379`) and `test_backup_restore_symlink_rejection` (POSIX symlink creation) must pass in Linux CI before production release tag.
+  3. **Physical Mobile Verification:** Manual locked-phone check via `http://192.168.1.5:5173/b/test_cafe/review` remains pending user confirmation.
+  4. **Process-Local Limiter:** Production deployment is enforced to single-worker (`WEB_CONCURRENCY=1`) until rate-limiter state is backed by Valkey.

@@ -230,6 +230,17 @@ def validate_environment_config(env: str | None = None) -> None:
                 f"PRODUCT_A_CUSTOMER_SESSION_SECRET must contain at least 32 characters in '{_env}'"
             )
 
+        # 9. Single-worker enforcement for process-local CSTO rate limiter
+        web_conc_raw = (os.getenv("WEB_CONCURRENCY", "") or os.getenv("UVICORN_WORKERS", "")).strip()
+        if web_conc_raw:
+            try:
+                if int(web_conc_raw) > 1 and os.getenv("CSTO_ALLOW_PROCESS_LOCAL_MULTIWORKER", "").lower() not in ("true", "1"):
+                    raise RuntimeError(
+                        "CSTO rate limiter uses process-local counters; deploy with WEB_CONCURRENCY=1 / --workers 1"
+                    )
+            except ValueError:
+                pass
+
 
 if _environment in ("production", "staging"):
     validate_environment_config(_environment)

@@ -3,9 +3,13 @@ Product A — CSTO AI Inference Resource Guard
 Provides:
 1. Bounded inference concurrency via dedicated ThreadPoolExecutor (slot held until task actually ends).
 2. Bounded waiting queue (fail-fast HTTP 503 on queue saturation).
-3. Actual execution deadlines via Future.result(timeout=...) (never treats acquire timeout as execution timeout).
-4. Bounded short-TTL duplicate inference cache to avoid redundant model/LLM execution.
-5. Runtime telemetry counters (active_workers, queued_tasks, overload_rejections, timeouts, cache_hits).
+3. Actual caller deadlines via Future.result(timeout=...) AND pre-execution queue expiry skip
+   so queued tasks whose caller already timed out do NOT initiate expensive model inference.
+   (Note: Already-running C/PyTorch calls cannot be forcibly killed on timeout; the worker slot
+   remains occupied until the active task returns, strictly bounding background concurrency.)
+4. Bounded short-TTL duplicate inference cache with context-scoped keys.
+5. Runtime telemetry counters (active_workers, queued_tasks, overload_rejections, timeouts,
+   skipped_stale, cache_hits).
 """
 
 from __future__ import annotations
@@ -45,8 +49,8 @@ class InferenceTimeoutError(TimeoutError):
 
 class InferenceResourceGuard:
     """
-    Coordinates bounded concurrency, bounded queuing, actual execution deadlines,
-    and deduplication across DistilBERT sentiment/sarcasm validation and LLM synthesis.
+    Coordinates bounded concurrency, bounded queuing, caller deadlines,
+    and context-scoped deduplication across DistilBERT/RoBERTa validation and LLM synthesis.
     """
 
     def __init__(
@@ -72,6 +76,7 @@ class InferenceResourceGuard:
         self._total_executed = 0
         self._total_overloads = 0
         self._total_timeouts = 0
+        self._total_skipped_stale = 0
         self._total_cache_hits = 0
         self._cache: "OrderedDict[str, Tuple[float, Any]]" = OrderedDict()
 
@@ -97,6 +102,7 @@ class InferenceResourceGuard:
                 "total_executed": self._total_executed,
                 "total_overloads": self._total_overloads,
                 "total_timeouts": self._total_timeouts,
+                "total_skipped_stale": self._total_skipped_stale,
                 "total_cache_hits": self._total_cache_hits,
                 "cache_size": len(self._cache),
             }
@@ -148,7 +154,8 @@ class InferenceResourceGuard:
         Executes `fn(*args, **kwargs)` inside the bounded inference executor.
         - Returns cached result immediately if `cache_key` hits within `cache_ttl_seconds`.
         - Fails fast with InferenceOverloadError if in-flight >= max_concurrency + max_queue_depth.
-        - Enforces real execution deadline; slot remains occupied until the worker actually exits.
+        - Skips starting `fn` if caller deadline expires while waiting in queue.
+        - Slot remains occupied until the worker actually finishes executing.
         """
         if cache_key and cache_ttl_seconds > 0:
             hit, cached_val = self._cache_get(cache_key)
@@ -164,8 +171,18 @@ class InferenceResourceGuard:
             self._in_flight_count += 1
 
         deadline = timeout_seconds if timeout_seconds is not None else self.execution_timeout
+        monotonic_deadline = time.monotonic() + deadline
+        aborted_event = threading.Event()
 
         def _worker() -> T:
+            if aborted_event.is_set() or time.monotonic() >= monotonic_deadline:
+                with self._state_lock:
+                    self._total_skipped_stale += 1
+                    self._in_flight_count = max(0, self._in_flight_count - 1)
+                raise InferenceTimeoutError(
+                    "Queued inference request expired before execution started."
+                )
+
             with self._state_lock:
                 self._active_count += 1
             try:
@@ -188,9 +205,14 @@ class InferenceResourceGuard:
         try:
             result = future.result(timeout=deadline)
         except FuturesTimeoutError as exc:
+            aborted_event.set()
             with self._state_lock:
                 self._total_timeouts += 1
-            future.cancel()
+            if future.cancel():
+                # Future never started in executor; release its in-flight reservation safely
+                with self._state_lock:
+                    self._total_skipped_stale += 1
+                    self._in_flight_count = max(0, self._in_flight_count - 1)
             raise InferenceTimeoutError(
                 f"Inference exceeded execution deadline of {deadline:.1f}s."
             ) from exc

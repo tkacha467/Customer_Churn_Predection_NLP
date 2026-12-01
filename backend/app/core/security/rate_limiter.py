@@ -1,11 +1,17 @@
 """
 Product A — CSTO Layered Traffic Protection & Rate Limiter
-Process-local, thread-safe, bounded-memory sliding-window rate limiter.
+Process-local, thread-safe, partitioned bounded-memory sliding-window rate limiter.
+
+Partitioning Guarantee:
+  1. `_global_buckets`: Pinned global service protection keys (exempt from LRU eviction).
+  2. `_protected_buckets`: Low-cardinality persistent keys (`ip`, `business`, `tenant`),
+     capped at `max_buckets`. High-cardinality `session` floods CANNOT evict these.
+  3. `_session_buckets`: High-cardinality ephemeral `session` (`jti`) keys, capped at
+     `max_buckets`. Eviction here never impacts IP, business, tenant, or global limits.
 
 Deployment Note:
-  Counters are maintained in-process using bounded OrderedDict + deque structures.
-  Suitable for single-worker lightweight deployments. Multi-worker deployments
-  require external shared backing (e.g., Redis/Valkey) to aggregate counters across workers.
+  Counters are maintained in-process (process_local). Supported ONLY for single-worker
+  deployments (`--workers 1`) unless backed by Redis/Valkey.
 """
 
 from __future__ import annotations
@@ -71,19 +77,19 @@ LIMIT_CONFIG = {
 
 class BoundedLayeredRateLimiter:
     """
-    Bounded-memory sliding window rate limiter supporting multi-layer checks:
-      - session (per jti)
-      - business (per business_id)
-      - tenant (per canonical tenant_id)
-      - ip (per trusted client IP)
-      - global (service-wide protection)
+    Partitioned bounded-memory sliding window rate limiter supporting multi-layer checks:
+      - session (ephemeral tier)
+      - ip / business / tenant (protected tier, isolated from session floods)
+      - global (pinned tier, exempt from eviction)
     """
 
     def __init__(self, max_buckets: int = 10000, default_window_seconds: float = 60.0):
-        self._max_buckets = max(100, max_buckets)
+        self._max_buckets = max(10, max_buckets)
         self._default_window = default_window_seconds
         self._lock = threading.Lock()
-        self._buckets: "OrderedDict[str, Tuple[Deque[float], float]]" = OrderedDict()
+        self._global_buckets: Dict[str, Tuple[Deque[float], float]] = {}
+        self._protected_buckets: "OrderedDict[str, Tuple[Deque[float], float]]" = OrderedDict()
+        self._session_buckets: "OrderedDict[str, Tuple[Deque[float], float]]" = OrderedDict()
         self._ops_since_cleanup = 0
 
     @property
@@ -92,27 +98,54 @@ class BoundedLayeredRateLimiter:
 
     def bucket_count(self) -> int:
         with self._lock:
-            return len(self._buckets)
+            return len(self._global_buckets) + len(self._protected_buckets) + len(self._session_buckets)
+
+    def tier_counts(self) -> Dict[str, int]:
+        with self._lock:
+            return {
+                "global": len(self._global_buckets),
+                "protected": len(self._protected_buckets),
+                "session": len(self._session_buckets),
+            }
 
     def clear(self) -> None:
         with self._lock:
-            self._buckets.clear()
+            self._global_buckets.clear()
+            self._protected_buckets.clear()
+            self._session_buckets.clear()
             self._ops_since_cleanup = 0
 
-    def _cleanup_expired_unlocked(self, now: float) -> None:
+    def _select_store(self, scope_name: str, key: str) -> Dict[str, Tuple[Deque[float], float]]:
+        if scope_name == "global" or key.endswith(":global"):
+            return self._global_buckets
+        if scope_name == "session" or ":sess:" in key:
+            return self._session_buckets
+        return self._protected_buckets
+
+    def _cleanup_store_unlocked(
+        self,
+        store: Dict[str, Tuple[Deque[float], float]],
+        now: float,
+        max_len: Optional[int] = None,
+    ) -> None:
         to_delete: List[str] = []
-        for k, (dq, window) in self._buckets.items():
+        for k, (dq, window) in store.items():
             cutoff = now - window
             while dq and dq[0] <= cutoff:
                 dq.popleft()
             if not dq:
                 to_delete.append(k)
         for k in to_delete:
-            self._buckets.pop(k, None)
+            store.pop(k, None)
 
-        # Enforce hard max_buckets cap via LRU eviction
-        while len(self._buckets) > self._max_buckets:
-            self._buckets.popitem(last=False)
+        if max_len is not None and isinstance(store, OrderedDict):
+            while len(store) > max_len:
+                store.popitem(last=False)
+
+    def _cleanup_expired_unlocked(self, now: float) -> None:
+        self._cleanup_store_unlocked(self._global_buckets, now, max_len=None)
+        self._cleanup_store_unlocked(self._protected_buckets, now, max_len=self._max_buckets)
+        self._cleanup_store_unlocked(self._session_buckets, now, max_len=self._max_buckets)
 
     def check_layered(
         self,
@@ -123,13 +156,15 @@ class BoundedLayeredRateLimiter:
         Evaluates all configured layers atomically.
         Each item in `layers` is `(scope_name, bucket_key, max_requests, window_seconds)`.
         Returns `(allowed, tripped_scope, retry_after_seconds)`.
-        Only records timestamps if all layers allow the request (or if only IP/global triggered,
-        we do not append to unaffected lower scopes).
         """
         now = float(custom_now if custom_now is not None else time.time())
         with self._lock:
             self._ops_since_cleanup += 1
-            if self._ops_since_cleanup >= 64 or len(self._buckets) >= self._max_buckets:
+            if (
+                self._ops_since_cleanup >= 64
+                or len(self._session_buckets) >= self._max_buckets
+                or len(self._protected_buckets) >= self._max_buckets
+            ):
                 self._cleanup_expired_unlocked(now)
                 self._ops_since_cleanup = 0
 
@@ -137,13 +172,15 @@ class BoundedLayeredRateLimiter:
             for scope_name, key, limit, window in layers:
                 if not key or limit <= 0:
                     continue
-                entry = self._buckets.get(key)
+                store = self._select_store(scope_name, key)
+                entry = store.get(key)
                 if entry is not None:
                     dq, _ = entry
                     cutoff = now - window
                     while dq and dq[0] <= cutoff:
                         dq.popleft()
-                    self._buckets.move_to_end(key)
+                    if isinstance(store, OrderedDict):
+                        store.move_to_end(key)
                     if len(dq) >= limit:
                         oldest = dq[0]
                         retry_after = max(1, int((oldest + window) - now) + 1)
@@ -153,18 +190,22 @@ class BoundedLayeredRateLimiter:
             for scope_name, key, limit, window in layers:
                 if not key or limit <= 0:
                     continue
-                entry = self._buckets.get(key)
+                store = self._select_store(scope_name, key)
+                entry = store.get(key)
                 if entry is None:
                     dq = deque()
-                    self._buckets[key] = (dq, window)
+                    store[key] = (dq, window)
                 else:
                     dq, _ = entry
-                    self._buckets[key] = (dq, window)
-                    self._buckets.move_to_end(key)
+                    store[key] = (dq, window)
+                    if isinstance(store, OrderedDict):
+                        store.move_to_end(key)
                 dq.append(now)
 
-            if len(self._buckets) > self._max_buckets:
-                self._cleanup_expired_unlocked(now)
+            if len(self._session_buckets) > self._max_buckets:
+                self._cleanup_store_unlocked(self._session_buckets, now, max_len=self._max_buckets)
+            if len(self._protected_buckets) > self._max_buckets:
+                self._cleanup_store_unlocked(self._protected_buckets, now, max_len=self._max_buckets)
 
             return True, None, 0
 

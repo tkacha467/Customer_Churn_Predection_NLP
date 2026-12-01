@@ -343,14 +343,18 @@ class ReviewService:
         )
         norm_lang = (req.language or "english").lower().strip()
         sorted_aspects = sorted([a.strip() for a in (req.aspects or []) if a.strip()])
+        topics_key = ",".join(str(t) for t in (effective_topics or []))
         ideas_cache_key = inference_guard.make_cache_key(
             "ideas",
             req.business_id,
+            resolved_name,
+            req.category or "",
+            resolved_industry or "",
+            topics_key,
             req.rating,
             ",".join(sorted_aspects),
             (req.user_note or "").strip()[:200],
             norm_lang,
-            resolved_industry or "",
         )
 
         def _exec_ideas() -> List[Dict[str, str]]:
@@ -438,14 +442,22 @@ class ReviewService:
 
         while attempt < max_attempts:
             attempt += 1
+            topics_key = ",".join(str(t) for t in (effective_topics or []))
             gen_key = inference_guard.make_cache_key(
                 "gen",
                 req.business_id,
+                resolved_name,
+                req.category or "",
+                resolved_industry or "",
+                topics_key,
                 req.rating,
                 ",".join(sorted(req.aspects or [])),
                 (req.user_note or "").strip()[:200],
                 (req.selected_idea or "").strip()[:200],
                 req.tone or "natural",
+                req.length or "medium",
+                req.dining_type or "dine_in",
+                req.emoji_preference or "light",
                 req.language or "english",
                 attempt,
             )
@@ -490,7 +502,7 @@ class ReviewService:
                 )
                 provider = "local-script-enforced"
 
-            val_res = review_validator.validate(rating=req.rating, review_text=draft)
+            val_res = review_validator.validate(rating=req.rating, review_text=draft, business_id=req.business_id)
             best_draft = draft
             best_val = val_res
 
@@ -535,7 +547,7 @@ class ReviewService:
         )
 
     def validate_review(self, req: ReviewValidateRequest, session_id: Optional[str] = None, business_id: Optional[str] = None) -> ReviewValidateResponse:
-        val_res = review_validator.validate(rating=req.rating, review_text=req.review)
+        val_res = review_validator.validate(rating=req.rating, review_text=req.review, business_id=business_id)
         meta = {"rating": req.rating, "business_id": business_id or "default_business"}
         if val_res["rating_consistent"]:
             self.record_event("review_validation_passed", session_id, meta)

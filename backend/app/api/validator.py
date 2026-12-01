@@ -48,12 +48,12 @@ class ReviewValidator:
             "probabilities": fused_probs,
         }
 
-    def validate(self, rating: int, review_text: str) -> Dict[str, Any]:
+    def validate(self, rating: int, review_text: str, business_id: str | None = None) -> Dict[str, Any]:
         """
         Runs the review text through the existing sentiment and sarcasm fusion engine,
         then evaluates consistency against the user's star rating.
         Protected by bounded concurrency, bounded waiting queue, real execution timeout,
-        payload size limits, and 30-second duplicate-inference caching.
+        payload size limits, and 30-second context-scoped duplicate-inference caching.
         Raises InferenceOverloadError or InferenceTimeoutError if capacity/deadline exceeded.
         """
         text = review_text.strip() if review_text else ""
@@ -70,7 +70,8 @@ class ReviewValidator:
             text = text[:MAX_REVIEW_LENGTH]
 
         cleaned = text_cleaner.clean(text)
-        cache_key = inference_guard.make_cache_key("validate", rating, cleaned)
+        scope_id = business_id or "default"
+        cache_key = inference_guard.make_cache_key("validate", scope_id, rating, cleaned)
 
         return inference_guard.run_guarded(
             self._run_model_validation,

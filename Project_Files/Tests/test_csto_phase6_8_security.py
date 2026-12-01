@@ -442,3 +442,159 @@ def test_phase7a_cross_tenant_blocked_across_all_customer_endpoints(monkeypatch)
     assert client.post("/api/reviews/generate", json={"business_id": "default_business", "rating": 5}, headers=headers).status_code == 403
     assert client.post("/api/reviews/private-feedback", json={"business_id": "default_business", "rating": 4, "diner_note": "test"}, headers=headers).status_code == 403
     assert client.post("/api/reviews/events", json={"event_name": "rating_selected", "metadata": {"business_id": "default_business", "rating": 5}}, headers=headers).status_code == 403
+
+
+# ─── PHASE 11: EVICTION RESILIENCE, STALE QUEUE SKIP, PROD DOCS & CACHE ISOLATION ──
+
+
+def test_phase11_production_docs_and_openapi_actually_404():
+    """Verify FastAPI app built with production kwargs returns real HTTP 404 on /docs, /redoc, /openapi.json."""
+    from fastapi import FastAPI
+    prod_app = FastAPI(**get_fastapi_app_kwargs("production"))
+    @prod_app.get("/healthz")
+    def _hz():
+        return {"status": "ok"}
+
+    prod_client = TestClient(prod_app)
+    assert prod_client.get("/docs").status_code == 404
+    assert prod_client.get("/redoc").status_code == 404
+    assert prod_client.get("/openapi.json").status_code == 404
+    assert prod_client.get("/healthz").status_code == 200
+
+
+def test_phase11_rate_limiter_session_flood_cannot_evict_protected_or_global():
+    """
+    Flooding 200 unique ephemeral session IDs must evict ONLY old session keys
+    and NEVER evict protected (ip, business, tenant) or pinned global buckets.
+    """
+    limiter = BoundedLayeredRateLimiter(max_buckets=15)
+
+    # Seed protected + global layers for test_cafe up to limit=2
+    for _ in range(2):
+        ok, _, _ = limiter.check_layered([
+            ("ip", "rl:ideas:ip:10.0.0.5", 2, 60.0),
+            ("business", "rl:ideas:biz:test_cafe", 2, 60.0),
+            ("tenant", "rl:ideas:tenant:test_cafe", 2, 60.0),
+            ("global", "rl:ideas:global", 5, 60.0),
+        ])
+        assert ok is True
+
+    # Flood 200 unique ephemeral session IDs (13x max_buckets=15)
+    for i in range(200):
+        limiter.check_layered([
+            ("session", f"rl:ideas:sess:flood-{i}", 10, 60.0),
+        ])
+
+    tiers = limiter.tier_counts()
+    assert tiers["session"] <= 15
+    assert tiers["global"] == 1
+    assert tiers["protected"] == 3
+
+    # Original test_cafe IP/business/tenant limits MUST remain intact (3rd attempt returns 429 scope='ip')
+    ok_after, scope_after, _ = limiter.check_layered([
+        ("session", "rl:ideas:sess:new-attacker-session", 10, 60.0),
+        ("ip", "rl:ideas:ip:10.0.0.5", 2, 60.0),
+        ("business", "rl:ideas:biz:test_cafe", 2, 60.0),
+        ("tenant", "rl:ideas:tenant:test_cafe", 2, 60.0),
+        ("global", "rl:ideas:global", 5, 60.0),
+    ])
+    assert ok_after is False
+    assert scope_after == "ip"
+
+
+def test_phase11_queued_expired_requests_skip_expensive_inference():
+    """
+    Requests that expire in the waiting queue before execution begins MUST NOT
+    invoke the expensive underlying inference function.
+    """
+    guard = InferenceResourceGuard(max_concurrency=1, max_queue_depth=4, execution_timeout_seconds=0.12)
+    exec_counter = {"n": 0}
+    counter_lock = threading.Lock()
+    gate = threading.Event()
+
+    def slow_fn():
+        with counter_lock:
+            exec_counter["n"] += 1
+        gate.wait(timeout=0.5)
+        return "done"
+
+    def run_caller(results_list):
+        try:
+            res = guard.run_guarded(slow_fn)
+            results_list.append(("ok", res))
+        except InferenceTimeoutError:
+            results_list.append(("timeout", None))
+
+    out = []
+    # Occupy the single worker first
+    t1 = threading.Thread(target=run_caller, args=(out,))
+    t1.start()
+    time.sleep(0.03)
+
+    # Queue 3 callers whose 0.12s deadline will expire while worker 1 waits 0.5s
+    queued_threads = []
+    for _ in range(3):
+        tq = threading.Thread(target=run_caller, args=(out,))
+        queued_threads.append(tq)
+        tq.start()
+
+    for tq in queued_threads:
+        tq.join(timeout=2.0)
+    gate.set()
+    t1.join(timeout=2.0)
+
+    metrics = guard.get_metrics()
+    guard.shutdown(wait=True)
+
+    assert exec_counter["n"] == 1, f"Expected only 1 real execution, got {exec_counter['n']}"
+    assert metrics["total_skipped_stale"] == 3
+
+
+def test_phase11_dedup_cache_isolates_tenants_and_contexts(monkeypatch):
+    """Cached ideas/validation must never leak business names across tenants."""
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_STRICT_TEST", "true")
+    client = TestClient(app)
+
+    tok_cafe, _ = create_customer_session(business_id="test_cafe", tenant_id="test_cafe")
+    tok_def, _ = create_customer_session(business_id="default_business", tenant_id="default_business")
+
+    r_cafe = client.post(
+        "/api/reviews/ideas",
+        json={"business_id": "test_cafe", "rating": 5, "aspects": ["Service"], "user_note": "loved it"},
+        headers={"X-Customer-Session": tok_cafe},
+    )
+    r_def = client.post(
+        "/api/reviews/ideas",
+        json={"business_id": "default_business", "rating": 5, "aspects": ["Service"], "user_note": "loved it"},
+        headers={"X-Customer-Session": tok_def},
+    )
+    assert r_cafe.status_code == 200
+    assert r_def.status_code == 200
+    txt_cafe = " ".join(i["text"] for i in r_cafe.json()["ideas"])
+    txt_def = " ".join(i["text"] for i in r_def.json()["ideas"])
+    assert "Test Cafe" in txt_cafe
+    assert "Nasta Ghar" in txt_def
+    assert "Test Cafe" not in txt_def
+
+
+def test_phase11_single_worker_enforced_in_production(monkeypatch):
+    from backend.app.main import validate_environment_config
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("OWNER_SESSION_SECRET", "production-session-key-at-least-32-characters-long")
+    monkeypatch.setenv("REDIS_URL", "rediss://prod-valkey-cluster.internal:6379/0")
+    monkeypatch.setenv("SECURITY_HMAC_SECRET", "production-hmac-secret-at-least-32-characters-long")
+    monkeypatch.setenv("REDIS_FAILURE_POLICY", "fail_closed")
+    monkeypatch.setenv("TURNSTILE_ENABLED", "true")
+    monkeypatch.setenv("TURNSTILE_SITE_KEY", "0x4AAAAAAAValidProdSiteKey")
+    monkeypatch.setenv("TURNSTILE_SECRET_KEY", "0x4AAAAAAAValidProdSecretKey")
+    monkeypatch.setenv("TURNSTILE_ALLOWED_HOSTNAMES", "app.nastaghar.com")
+    monkeypatch.setenv("TURNSTILE_VERIFY_URL", "https://challenges.cloudflare.com/turnstile/v0/siteverify")
+    monkeypatch.setenv("OWNER_PASSWORD", "SuperSecureLongProductionPassword123!")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.nastaghar.com")
+    monkeypatch.setenv("REVIEW_DB_PATH", "/data/prod/reviews.sqlite3")
+    monkeypatch.setenv("BUSINESS_LINKS_PATH", "/data/prod/links.json")
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "prod-customer-session-key-at-least-64-chars-random-secret-key-0001")
+    monkeypatch.setenv("WEB_CONCURRENCY", "2")
+
+    with pytest.raises(RuntimeError, match="process-local counters"):
+        validate_environment_config("production")
