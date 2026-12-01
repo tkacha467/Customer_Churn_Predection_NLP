@@ -723,8 +723,69 @@ export default function CustomerReview({
   const [sessionExpiresAt, setSessionExpiresAt] = useState(null);
   const [customerSessionToken, setCustomerSessionToken] = useState('');
   const sessionTimerRef = useRef(null);
-  const isBootstrappingRef = useRef(false);
+  const sessionTimingRef = useRef(null); // { ttlSeconds, wallStartMs, perfStartMs }
+  const isSessionExpiredRef = useRef(false);
+  const bootstrapPromiseRef = useRef(null); // { key, promise } for React StrictMode deduplication
+  const ideasAbortRef = useRef(null);
+  const generateAbortRef = useRef(null);
+  const feedbackAbortRef = useRef(null);
   const hasTriggeredReloadRef = useRef(false);
+
+  const isDeadlineReached = () => {
+    const t = sessionTimingRef.current;
+    if (!t) return false;
+    const wallElapsedSec = (Date.now() - t.wallStartMs) / 1000;
+    const perfElapsedSec = typeof performance !== 'undefined' ? (performance.now() - t.perfStartMs) / 1000 : 0;
+    return Math.max(wallElapsedSec, perfElapsedSec) >= t.ttlSeconds;
+  };
+
+  const extractSessionErrorCode = (errData) => {
+    if (!errData || typeof errData !== 'object') return '';
+    if (errData.detail && typeof errData.detail === 'object' && errData.detail.error_code) {
+      return String(errData.detail.error_code);
+    }
+    if (typeof errData.detail === 'string') return errData.detail;
+    if (typeof errData.code === 'string') return errData.code;
+    return '';
+  };
+
+  const isAuthExpiryError = (code) => {
+    const c = String(code || '').toUpperCase();
+    return (
+      c.includes('CUSTOMER_SESSION_EXPIRED') ||
+      c.includes('CUSTOMER_SESSION_INVALID') ||
+      c.includes('CUSTOMER_SESSION_REQUIRED') ||
+      c.includes('SESSION EXPIRED')
+    );
+  };
+
+  const triggerSessionExpiry = () => {
+    isSessionExpiredRef.current = true;
+    if (sessionTimerRef.current) {
+      clearTimeout(sessionTimerRef.current);
+      sessionTimerRef.current = null;
+    }
+    if (fetchIdeasDebounceRef.current) {
+      clearTimeout(fetchIdeasDebounceRef.current);
+      fetchIdeasDebounceRef.current = null;
+    }
+    if (ideasAbortRef.current) {
+      ideasAbortRef.current.abort();
+      ideasAbortRef.current = null;
+    }
+    if (generateAbortRef.current) {
+      generateAbortRef.current.abort();
+      generateAbortRef.current = null;
+    }
+    if (feedbackAbortRef.current) {
+      feedbackAbortRef.current.abort();
+      feedbackAbortRef.current = null;
+    }
+    setLoadingIdeas(false);
+    setIsRegenerating(false);
+    setIsSubmittingPrivate(false);
+    setIsSessionExpired(true);
+  };
 
   // Session & analytics
   const [sessionId, setSessionId] = useState('');
@@ -775,23 +836,61 @@ export default function CustomerReview({
     }
   }, [businessId]);
 
-  // CSTO Lifecycle checks: visibilitychange, pageshow, focus, and silent timer
+  // CSTO Lifecycle checks: visibilitychange, pageshow (including bfcache persisted), focus, and silent timer
   useEffect(() => {
     const checkExpiration = () => {
-      if (sessionExpiresAt && (Date.now() / 1000) >= sessionExpiresAt) {
-        setIsSessionExpired(true);
+      if (isSessionExpiredRef.current || isDeadlineReached()) {
+        triggerSessionExpiry();
       }
     };
 
-    document.addEventListener('visibilitychange', checkExpiration);
-    window.addEventListener('pageshow', checkExpiration);
+    const handlePageShow = (e) => {
+      if (e?.persisted || isSessionExpiredRef.current || isDeadlineReached()) {
+        checkExpiration();
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkExpiration();
+      }
+    };
+
+    const handleOnline = () => {
+      checkExpiration();
+    };
+
+    if (sessionTimingRef.current && !isSessionExpiredRef.current) {
+      const t = sessionTimingRef.current;
+      const elapsedMs = Math.max(
+        Date.now() - t.wallStartMs,
+        typeof performance !== 'undefined' ? performance.now() - t.perfStartMs : 0
+      );
+      const remainingMs = Math.max(0, (t.ttlSeconds * 1000) - elapsedMs);
+      if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
+      if (remainingMs <= 0) {
+        triggerSessionExpiry();
+      } else {
+        sessionTimerRef.current = setTimeout(() => {
+          triggerSessionExpiry();
+        }, remainingMs);
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pageshow', handlePageShow);
     window.addEventListener('focus', checkExpiration);
+    window.addEventListener('online', handleOnline);
 
     return () => {
-      document.removeEventListener('visibilitychange', checkExpiration);
-      window.removeEventListener('pageshow', checkExpiration);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('focus', checkExpiration);
-      if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
+      window.removeEventListener('online', handleOnline);
+      if (sessionTimerRef.current) {
+        clearTimeout(sessionTimerRef.current);
+        sessionTimerRef.current = null;
+      }
     };
   }, [sessionExpiresAt]);
 
@@ -884,15 +983,6 @@ export default function CustomerReview({
           }
         }
         setIdeas(getFallbackIdeas(rating, personalNote, language, resolvedName, nothingSpecific ? [] : selectedTopics, resolvedIndSlug));
-        if (d?.customer_session?.expires_at) {
-          const exp = d.customer_session.expires_at;
-          setSessionExpiresAt(exp);
-          if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
-          const remainingMs = Math.max(0, (exp * 1000) - Date.now());
-          sessionTimerRef.current = setTimeout(() => {
-            setIsSessionExpired(true);
-          }, remainingMs);
-        }
       })
       .catch(() => {
         if (businessId === 'default_business' || businessId === 'nasta_ghar') {
@@ -903,72 +993,81 @@ export default function CustomerReview({
         if (active) setLoadingConfig(false);
       });
 
-    // Acquire server-authenticated preview token if operating in preview mode
-    if (isPreviewMode && !previewToken) {
-      apiFetch(`/api/reviews/preview-token`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ business_id: businessId }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (active && d?.preview_token) {
-            setPreviewToken(d.preview_token);
-            if (d.traffic_source) setTrafficSource(d.traffic_source);
-          }
-        })
-        .catch(() => {});
+    // Authoritative CSTO Bootstrap with React StrictMode Shared-Promise Deduplication
+    if (isSessionExpiredRef.current) {
+      return () => { active = false; };
     }
 
-    // Deduplicate concurrent bootstraps (React StrictMode, remounting, focus)
-    if (isBootstrappingRef.current) return;
-    if (customerSessionToken && sessionExpiresAt && (Date.now() / 1000) < sessionExpiresAt) {
-      return;
-    }
-    isBootstrappingRef.current = true;
+    const bootstrapKey = `${businessId}::${tableParam || 'Walk-in'}::${Boolean(isPreviewMode)}`;
 
-    // Initialize session with server-verified preview context
-    const sessionHeaders = { 'Content-Type': 'application/json' };
-    if (previewToken) {
-      sessionHeaders['X-Preview-Token'] = previewToken;
-    }
+    const applySessionResponse = (d) => {
+      if (!active || isSessionExpiredRef.current || !d) return;
+      setSessionId(d.session_id || '');
+      if (d.traffic_source) setTrafficSource(d.traffic_source);
+      if (d.preview_token && !previewToken) setPreviewToken(d.preview_token);
+      if (d.customer_session_token) {
+        setCustomerSessionToken(d.customer_session_token);
+      }
+      const ttlSec = Number(d.expires_in) > 0 ? Number(d.expires_in) : 240;
+      const wallStartMs = Date.now();
+      const perfStartMs = typeof performance !== 'undefined' ? performance.now() : 0;
+      sessionTimingRef.current = { ttlSeconds: ttlSec, wallStartMs, perfStartMs };
+      setSessionExpiresAt(d.expires_at || (wallStartMs / 1000) + ttlSec);
+    };
 
-    apiFetch(`/api/reviews/session`, {
-      method: 'POST',
-      headers: sessionHeaders,
-      body: JSON.stringify({
-        business_id: businessId,
-        table_number: tableParam || 'Walk-in',
-        dining_type: 'dine_in',
-        preview_token: previewToken || undefined,
-        is_preview: isPreviewMode,
-      }),
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        if (active) {
-          setSessionId(d.session_id);
-          if (d.traffic_source) setTrafficSource(d.traffic_source);
-          if (d.preview_token && !previewToken) setPreviewToken(d.preview_token);
-          if (d.customer_session_token) {
-            setCustomerSessionToken(d.customer_session_token);
-          }
-          if (d.expires_at) {
-            const exp = d.expires_at;
-            setSessionExpiresAt(exp);
-            if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
-            const remainingMs = Math.max(0, (exp * 1000) - Date.now());
-            sessionTimerRef.current = setTimeout(() => {
-              setIsSessionExpired(true);
-            }, remainingMs);
+    if (bootstrapPromiseRef.current && bootstrapPromiseRef.current.key === bootstrapKey) {
+      bootstrapPromiseRef.current.promise.then(applySessionResponse).catch(() => {});
+    } else {
+      const bootstrapPromise = (async () => {
+        let resolvedPreviewToken = previewToken || '';
+        if (isPreviewMode && !resolvedPreviewToken) {
+          try {
+            const ptRes = await apiFetch(`/api/reviews/preview-token`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ business_id: businessId }),
+            });
+            if (ptRes.ok) {
+              const ptData = await ptRes.json();
+              if (ptData?.preview_token) {
+                resolvedPreviewToken = ptData.preview_token;
+              }
+            }
+          } catch {
+            // Non-fatal fallback to standard session check
           }
         }
-      })
-      .catch(() => { if (active) setSessionId(`local-${Date.now()}`); })
-      .finally(() => { isBootstrappingRef.current = false; });
+
+        const sessionHeaders = { 'Content-Type': 'application/json' };
+        if (resolvedPreviewToken) {
+          sessionHeaders['X-Preview-Token'] = resolvedPreviewToken;
+        }
+
+        const res = await apiFetch(`/api/reviews/session`, {
+          method: 'POST',
+          headers: sessionHeaders,
+          body: JSON.stringify({
+            business_id: businessId,
+            table_number: tableParam || 'Walk-in',
+            dining_type: 'dine_in',
+            preview_token: resolvedPreviewToken || undefined,
+            is_preview: isPreviewMode,
+          }),
+        });
+        if (!res.ok) throw new Error(`Session bootstrap failed (${res.status})`);
+        return res.json();
+      })();
+
+      bootstrapPromiseRef.current = { key: bootstrapKey, promise: bootstrapPromise };
+      bootstrapPromise
+        .then(applySessionResponse)
+        .catch(() => {
+          if (active) setSessionId(`local-${Date.now()}`);
+        });
+    }
 
     return () => { active = false; };
-  }, [businessId, tableParam, isPreviewMode, previewToken]);
+  }, [businessId, tableParam, isPreviewMode]);
 
   function getTopicIcon(label, currentIndustryId = 'restaurant') {
     const l = (label || '').toLowerCase();
@@ -1018,9 +1117,9 @@ export default function CustomerReview({
 
   // ─── ANALYTICS (Enforces strict 3-way separation & deduplication) ───────────
   const logEvent = (name, meta = {}) => {
-    if (!sessionId) return;
-    if (sessionExpiresAt && (Date.now() / 1000) >= sessionExpiresAt) {
-      setIsSessionExpired(true);
+    if (!sessionId || !customerSessionToken) return;
+    if (isSessionExpiredRef.current || isDeadlineReached()) {
+      triggerSessionExpiry();
       return;
     }
     const eventHeaders = { 'Content-Type': 'application/json' };
@@ -1117,23 +1216,31 @@ export default function CustomerReview({
 
   // Dedicated fetcher for candidate ideas with concurrent lock and explicit retry
   const fetchAiIdeas = async (isManualRetry = false) => {
-    if (sessionExpiresAt && (Date.now() / 1000) >= sessionExpiresAt) {
-      setIsSessionExpired(true);
+    if (isSessionExpiredRef.current || isDeadlineReached()) {
+      triggerSessionExpiry();
       return;
     }
+    if (!customerSessionToken) return;
     if (isFetchingIdeasRef.current) return;
     isFetchingIdeasRef.current = true;
     setLoadingIdeas(true);
     if (isManualRetry) setIdeasError(false);
 
+    if (ideasAbortRef.current) {
+      ideasAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    ideasAbortRef.current = controller;
+
     try {
-      const ideaHeaders = { 'Content-Type': 'application/json' };
-      if (customerSessionToken) {
-        ideaHeaders['X-Customer-Session'] = customerSessionToken;
-      }
+      const ideaHeaders = {
+        'Content-Type': 'application/json',
+        'X-Customer-Session': customerSessionToken,
+      };
       const res = await apiFetch('/api/reviews/ideas', {
         method: 'POST',
         headers: ideaHeaders,
+        signal: controller.signal,
         body: JSON.stringify({
           business_id: businessId,
           business_name: businessName || undefined,
@@ -1145,8 +1252,16 @@ export default function CustomerReview({
           industry_id: industryId || undefined,
         }),
       });
+      if (isSessionExpiredRef.current || isDeadlineReached()) {
+        triggerSessionExpiry();
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
+        if (isSessionExpiredRef.current || isDeadlineReached()) {
+          triggerSessionExpiry();
+          return;
+        }
         if (data.ideas && Array.isArray(data.ideas) && data.ideas.length > 0) {
           setIdeas(data.ideas.slice(0, 3));
           setIdeasError(false);
@@ -1156,30 +1271,39 @@ export default function CustomerReview({
       } else {
         if (res.status === 401) {
           const errData = await res.json().catch(() => ({}));
-          const code = errData.detail || errData.code || '';
-          if (typeof code === 'string' && (code.includes('CUSTOMER_SESSION_EXPIRED') || code.toLowerCase().includes('session expired'))) {
-            setIsSessionExpired(true);
+          if (isAuthExpiryError(extractSessionErrorCode(errData))) {
+            triggerSessionExpiry();
             return;
           }
         }
         setIdeasError(true);
       }
-    } catch {
-      setIdeasError(true);
+    } catch (err) {
+      if (err?.name !== 'AbortError' && !isSessionExpiredRef.current) {
+        setIdeasError(true);
+      }
     } finally {
-      setLoadingIdeas(false);
+      if (!isSessionExpiredRef.current) {
+        setLoadingIdeas(false);
+      }
       isFetchingIdeasRef.current = false;
     }
   };
 
   // Automatically keep ideas synchronized with rating, topics, and personal note
   useEffect(() => {
+    if (isSessionExpiredRef.current || isDeadlineReached()) {
+      triggerSessionExpiry();
+      return;
+    }
     setIdeas(getFallbackIdeas(rating, personalNote, language, businessName || BRAND.name, nothingSpecific ? [] : selectedTopics, industryId));
     setIdeasError(false);
 
     if (fetchIdeasDebounceRef.current) {
       clearTimeout(fetchIdeasDebounceRef.current);
     }
+
+    if (!customerSessionToken) return;
 
     fetchIdeasDebounceRef.current = setTimeout(() => {
       fetchAiIdeas(false);
@@ -1190,7 +1314,7 @@ export default function CustomerReview({
         clearTimeout(fetchIdeasDebounceRef.current);
       }
     };
-  }, [rating, selectedTopics, nothingSpecific, personalNote, businessId, language, businessCategory, industryId]);
+  }, [rating, selectedTopics, nothingSpecific, personalNote, businessId, language, businessCategory, industryId, customerSessionToken]);
 
   const handlePostDirectly = async (idea) => {
     if (copyingReview) return;
@@ -1235,19 +1359,26 @@ export default function CustomerReview({
   };
 
   const handleMakeNatural = async () => {
-    if (sessionExpiresAt && (Date.now() / 1000) >= sessionExpiresAt) {
-      setIsSessionExpired(true);
+    if (isSessionExpiredRef.current || isDeadlineReached()) {
+      triggerSessionExpiry();
       return;
     }
+    if (!customerSessionToken) return;
     setIsRegenerating(true);
+    if (generateAbortRef.current) {
+      generateAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    generateAbortRef.current = controller;
     try {
-      const genHeaders = { 'Content-Type': 'application/json' };
-      if (customerSessionToken) {
-        genHeaders['X-Customer-Session'] = customerSessionToken;
-      }
+      const genHeaders = {
+        'Content-Type': 'application/json',
+        'X-Customer-Session': customerSessionToken,
+      };
       const res = await apiFetch(`/api/reviews/generate`, {
         method: 'POST',
         headers: genHeaders,
+        signal: controller.signal,
         body: JSON.stringify({
           business_id: businessId,
           business_name: businessName || undefined,
@@ -1260,13 +1391,31 @@ export default function CustomerReview({
           category: businessCategory,
         }),
       });
+      if (isSessionExpiredRef.current || isDeadlineReached()) {
+        triggerSessionExpiry();
+        return;
+      }
+      if (res.status === 401) {
+        const errData = await res.json().catch(() => ({}));
+        if (isAuthExpiryError(extractSessionErrorCode(errData))) {
+          triggerSessionExpiry();
+          return;
+        }
+      }
+      if (!res.ok) return;
       const data = await res.json();
+      if (isSessionExpiredRef.current || isDeadlineReached()) {
+        triggerSessionExpiry();
+        return;
+      }
       if (data.review) {
         setDraftReview(data.review);
         saveDraft(businessId, { draftReview: data.review });
       }
     } catch { /* keep current */ }
-    finally { setIsRegenerating(false); }
+    finally {
+      if (!isSessionExpiredRef.current) setIsRegenerating(false);
+    }
   };
 
   const handleContinueToGoogle = async () => {
@@ -1276,21 +1425,27 @@ export default function CustomerReview({
 
   const handlePrivateFeedback = async (e) => {
     e.preventDefault();
-    if (sessionExpiresAt && (Date.now() / 1000) >= sessionExpiresAt) {
-      setIsSessionExpired(true);
+    if (isSessionExpiredRef.current || isDeadlineReached()) {
+      triggerSessionExpiry();
       return;
     }
-    if (isSubmittingPrivate || !privateNote.trim()) return;
+    if (isSubmittingPrivate || !privateNote.trim() || !customerSessionToken) return;
     setIsSubmittingPrivate(true);
     setPrivateError('');
+    if (feedbackAbortRef.current) {
+      feedbackAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    feedbackAbortRef.current = controller;
     try {
-      const feedbackHeaders = { 'Content-Type': 'application/json' };
-      if (customerSessionToken) {
-        feedbackHeaders['X-Customer-Session'] = customerSessionToken;
-      }
+      const feedbackHeaders = {
+        'Content-Type': 'application/json',
+        'X-Customer-Session': customerSessionToken,
+      };
       const response = await apiFetch(`/api/reviews/private-feedback`, {
         method: 'POST',
         headers: feedbackHeaders,
+        signal: controller.signal,
         body: JSON.stringify({
           business_id: businessId,
           table_number: tableParam,
@@ -1300,12 +1455,15 @@ export default function CustomerReview({
           guest_contact: privateContact,
         }),
       });
+      if (isSessionExpiredRef.current || isDeadlineReached()) {
+        triggerSessionExpiry();
+        return;
+      }
       if (!response.ok) {
         if (response.status === 401) {
           const errData = await response.json().catch(() => ({}));
-          const code = errData.detail || errData.code || '';
-          if (typeof code === 'string' && (code.includes('CUSTOMER_SESSION_EXPIRED') || code.toLowerCase().includes('session expired'))) {
-            setIsSessionExpired(true);
+          if (isAuthExpiryError(extractSessionErrorCode(errData))) {
+            triggerSessionExpiry();
             return;
           }
         }
@@ -1314,10 +1472,12 @@ export default function CustomerReview({
       setPrivateSent(true);
       // Clear draft upon completed private submission
       clearSessionDraft(businessId);
-    } catch {
-      setPrivateError('We couldn’t send your message right now. Please try again.');
+    } catch (err) {
+      if (err?.name !== 'AbortError' && !isSessionExpiredRef.current) {
+        setPrivateError('We couldn’t send your message right now. Please try again.');
+      }
     } finally {
-      setIsSubmittingPrivate(false);
+      if (!isSessionExpiredRef.current) setIsSubmittingPrivate(false);
     }
   };
 
@@ -1388,7 +1548,14 @@ export default function CustomerReview({
   }
 
   // CSTO Minimal Refresh Screen (2 visible elements ONLY: centered icon + "Tap to refresh")
+  // Only the centered icon and text trigger reload; outer viewport background is non-interactive.
   if (isSessionExpired) {
+    const triggerManualRefresh = () => {
+      if (!hasTriggeredReloadRef.current) {
+        hasTriggeredReloadRef.current = true;
+        window.location.reload();
+      }
+    };
     return (
       <div
         className="vt-csto-expired-screen"
@@ -1403,26 +1570,31 @@ export default function CustomerReview({
           color: templateData?.theme?.textColor || '#f8fafc',
           padding: '24px',
           boxSizing: 'border-box',
-          cursor: 'pointer',
           userSelect: 'none',
         }}
-        onClick={() => {
-          if (!hasTriggeredReloadRef.current) {
-            hasTriggeredReloadRef.current = true;
-            window.location.reload();
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if ((e.key === 'Enter' || e.key === ' ') && !hasTriggeredReloadRef.current) {
-            hasTriggeredReloadRef.current = true;
-            window.location.reload();
-          }
-        }}
-        aria-label="Tap to refresh"
       >
-        <div style={{ textAlign: 'center' }}>
+        <div
+          className="vt-csto-refresh-trigger"
+          role="button"
+          tabIndex={0}
+          aria-label="Tap to refresh"
+          onClick={triggerManualRefresh}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              triggerManualRefresh();
+            }
+          }}
+          style={{
+            textAlign: 'center',
+            cursor: 'pointer',
+            padding: '16px 24px',
+            borderRadius: '16px',
+            display: 'inline-flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+          }}
+        >
           <div
             style={{
               width: '64px',
@@ -1448,6 +1620,7 @@ export default function CustomerReview({
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
+              aria-hidden="true"
             >
               <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
             </svg>

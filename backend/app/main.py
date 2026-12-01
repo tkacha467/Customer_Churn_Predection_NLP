@@ -1,4 +1,6 @@
+import inspect
 import os
+import sys
 import warnings
 import ipaddress
 import logging
@@ -33,7 +35,9 @@ logger = logging.getLogger("backend.app")
 GENERIC_500_DETAIL = "An internal server error occurred. Please contact support if the issue persists."
 
 def _is_safe_500_detail(detail: Any) -> bool:
-    """Checks if an error detail string is safe for client exposure without leaking internal info."""
+    """Checks if an error detail string or structured 503 overload payload is safe for client exposure."""
+    if isinstance(detail, dict):
+        return detail.get("error_code") in ("INFERENCE_OVERLOADED", "INFERENCE_TIMEOUT")
     if not isinstance(detail, str) or not detail.strip():
         return False
     lowered = detail.lower()
@@ -88,10 +92,29 @@ from backend.app.api import review_router
 from backend.app.core.auth.auth import require_owner
 from backend.app.api.routes import get_client_ip
 from backend.app.api.service import review_service
-
-app = FastAPI(title="NLP Integrity API", description="Modular Context-Aware Sentiment Pipeline")
+from backend.app.core.inference.resource_guard import (
+    InferenceOverloadError,
+    InferenceTimeoutError,
+    inference_guard,
+)
 
 _environment = os.getenv("ENVIRONMENT", "development").lower()
+
+
+def get_fastapi_app_kwargs(env: str | None = None) -> dict[str, Any]:
+    """Disables public Swagger/ReDoc/OpenAPI documentation in production."""
+    resolved = (env or os.getenv("ENVIRONMENT", "development")).strip().lower()
+    is_prod = resolved == "production"
+    return {
+        "title": "NLP Integrity API",
+        "description": "Modular Context-Aware Sentiment Pipeline",
+        "docs_url": None if is_prod else "/docs",
+        "redoc_url": None if is_prod else "/redoc",
+        "openapi_url": None if is_prod else "/openapi.json",
+    }
+
+
+app = FastAPI(**get_fastapi_app_kwargs(_environment))
 _cors_origins = [
     origin.strip().rstrip("/")
     for origin in os.getenv(
@@ -100,6 +123,62 @@ _cors_origins = [
     ).split(",")
     if origin.strip()
 ]
+def _detect_configured_worker_count(argv: list[str] | None = None) -> int:
+    """Detect effective worker count across env vars, CLI flags, and server Config frames."""
+    max_workers = 1
+    for env_name in ("WEB_CONCURRENCY", "UVICORN_WORKERS", "GUNICORN_WORKERS"):
+        raw = os.getenv(env_name, "").strip()
+        if raw:
+            try:
+                max_workers = max(max_workers, int(raw))
+            except ValueError:
+                pass
+
+    args = sys.argv[1:] if argv is None else argv
+    i = 0
+    while i < len(args):
+        arg = str(args[i]).strip()
+        val_str = None
+        if arg in ("--workers", "-w") and i + 1 < len(args):
+            val_str = str(args[i + 1]).strip()
+            i += 2
+        elif arg.startswith("--workers="):
+            val_str = arg.split("=", 1)[1].strip()
+            i += 1
+        elif len(arg) > 2 and arg.startswith("-w") and arg[2:].isdigit():
+            val_str = arg[2:]
+            i += 1
+        else:
+            i += 1
+        if val_str:
+            try:
+                max_workers = max(max_workers, int(val_str))
+            except ValueError:
+                pass
+
+    frame = inspect.currentframe()
+    try:
+        while frame is not None:
+            locs = frame.f_locals
+            for key in ("config", "cfg", "self"):
+                obj = locs.get(key)
+                if obj is None:
+                    continue
+                for candidate in (
+                    obj,
+                    getattr(obj, "config", None),
+                    getattr(obj, "cfg", None),
+                ):
+                    workers_attr = getattr(candidate, "workers", None) if candidate is not None else None
+                    if isinstance(workers_attr, int) and workers_attr > 1:
+                        max_workers = max(max_workers, workers_attr)
+            frame = frame.f_back
+    finally:
+        del frame
+
+    return max_workers
+
+
 def validate_environment_config(env: str | None = None) -> None:
     """
     Validates required production and staging security invariants at boot time.
@@ -178,17 +257,6 @@ def validate_environment_config(env: str | None = None) -> None:
             except ValueError:
                 raise RuntimeError(f"Invalid IP address or CIDR network in TRUSTED_PROXIES: '{entry}'")
 
-    # 7. Dedicated Customer Session Secret for Product A (CSTO)
-    if _env == "production":
-        customer_secret = (
-            os.getenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "").strip()
-            or os.getenv("CUSTOMER_SESSION_SECRET", "").strip()
-        )
-        if len(customer_secret) < 32 or "dev_" in customer_secret.lower() or "vraja_product_a_customer_session_dev" in customer_secret:
-            raise RuntimeError(
-                f"PRODUCT_A_CUSTOMER_SESSION_SECRET must contain at least 32 characters in '{_env}'"
-            )
-
     # 7. Additional production-only requirements
     if _env == "production":
         if "127.0.0.1" in redis_url.lower() or "localhost" in redis_url.lower():
@@ -210,9 +278,31 @@ def validate_environment_config(env: str | None = None) -> None:
         if not os.getenv("REVIEW_DB_PATH") or not os.getenv("BUSINESS_LINKS_PATH"):
             raise RuntimeError("Production must configure persistent REVIEW_DB_PATH and BUSINESS_LINKS_PATH")
 
+        # 8. Dedicated Customer Session Secret for Product A (CSTO)
+        customer_secret = (
+            os.getenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "").strip()
+            or os.getenv("CUSTOMER_SESSION_SECRET", "").strip()
+        )
+        if len(customer_secret) < 32 or "dev_" in customer_secret.lower() or "vraja_product_a_customer_session_dev" in customer_secret:
+            raise RuntimeError(
+                f"PRODUCT_A_CUSTOMER_SESSION_SECRET must contain at least 32 characters in '{_env}'"
+            )
+
+        # 9. Single-worker enforcement for process-local CSTO rate limiter (env, CLI flags, & ASGI server Config)
+        if _detect_configured_worker_count() > 1 and os.getenv("CSTO_ALLOW_PROCESS_LOCAL_MULTIWORKER", "").lower() not in ("true", "1"):
+            raise RuntimeError(
+                "CSTO rate limiter uses process-local counters; deploy with WEB_CONCURRENCY=1 / --workers 1"
+            )
+
 
 if _environment in ("production", "staging"):
-    validate_environment_config(_environment)
+    try:
+        validate_environment_config(_environment)
+    except RuntimeError as _cfg_exc:
+        if "process-local counters" in str(_cfg_exc) and os.getenv("PYTEST_CURRENT_TEST") is None:
+            print(f"FATAL: {_cfg_exc}", file=sys.stderr, flush=True)
+            sys.exit(3)  # Uvicorn STARTUP_FAILURE: halt multi-worker supervisor immediately instead of respawning
+        raise
 
 _allowed_hosts = get_allowed_hosts()
 
@@ -221,7 +311,7 @@ app.add_middleware(
     allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization", "X-Customer-Session", "X-Preview-Token"],
 )
 
 app.add_middleware(
@@ -324,6 +414,11 @@ async def shutdown_event():
     except Exception as e:
         print(f"Security store shutdown warning: {e}")
 
+    try:
+        inference_guard.shutdown(wait=False)
+    except Exception as e:
+        print(f"Inference guard shutdown warning: {e}")
+
 class ReviewRequest(BaseModel):
     review: str
     rating: int
@@ -357,53 +452,32 @@ def check_consistency(rating: int, sentiment: str, is_sarcastic: bool):
         
     return consistency, integrity
 
-def run_inference_pipeline(req: ReviewRequest, debug=False):
-    text = req.review.strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="Review text cannot be empty")
-        
+def _execute_model_pipeline_sync(req: ReviewRequest, debug: bool = False):
+    text = req.review.strip()[:2000]
     cleaned_text = text_cleaner.clean(text)
-    
+
     # 1. Contradiction Detection
     has_contradiction = detect_contradiction(text)
-    
+
     # 2. Sarcasm Model
     sarcasm_res = sarcasm_model.predict(cleaned_text)
     sarcasm_prob = sarcasm_res["sarcasm_probability"]
-    
+
     if has_contradiction:
-        # Boost sarcasm probability artificially if contradiction patterns are detected
         sarcasm_prob = min(1.0, sarcasm_prob + 0.3)
-        
-    print(f"Sarcasm confidence: {sarcasm_prob:.4f}")
-    print(f"Sarcasm label: {'Sarcastic' if sarcasm_prob > settings.fusion.sarcasm_activation_threshold else 'Genuine'}")
-    
+
     # 3. Sentiment Model
     sentiment_res = sentiment_model.predict(cleaned_text)
-    
-    print("Probabilities BEFORE fusion:")
-    print(f"  Positive: {sentiment_res['positive']:.4f}")
-    print(f"  Neutral:  {sentiment_res['neutral']:.4f}")
-    print(f"  Negative: {sentiment_res['negative']:.4f}")
-    
+
     # 4. Fusion Engine
-    print("Fusion Engine Started")
     fusion_res = fusion_engine.fuse(sentiment_res, sarcasm_prob)
-    print("Fusion Engine Finished")
-    
     fused_probs = fusion_res["probabilities"]
-    
-    print("Probabilities AFTER fusion:")
-    print(f"  Positive: {fused_probs['positive']:.4f}")
-    print(f"  Neutral:  {fused_probs['neutral']:.4f}")
-    print(f"  Negative: {fused_probs['negative']:.4f}")
-    
     final_prediction = fusion_res["prediction"]
     is_sarcastic = fusion_res["debug"]["sarcasm_activated"]
-    
+
     # 5. Rating Consistency
     consistency, integrity = check_consistency(req.rating, final_prediction, is_sarcastic)
-    
+
     # 6. Explanations
     reasons = []
     if has_contradiction:
@@ -412,13 +486,12 @@ def run_inference_pipeline(req: ReviewRequest, debug=False):
         reasons.append("Sarcasm detected")
     if consistency != "Match":
         reasons.append("Rating inconsistent with review")
-        
+
     if not reasons:
         reasons.append(explainer.generate_explanation(fusion_res, text))
-        
-    # Get highest confidence after fusion
+
     confidence = fused_probs[final_prediction.lower()]
-    
+
     response = {
         "rating": req.rating,
         "sentiment": final_prediction.capitalize(),
@@ -428,7 +501,7 @@ def run_inference_pipeline(req: ReviewRequest, debug=False):
         "integrity": integrity,
         "reason": reasons
     }
-    
+
     if debug:
         response["debug_info"] = {
             "original_text": text,
@@ -440,24 +513,47 @@ def run_inference_pipeline(req: ReviewRequest, debug=False):
             "sentiment_after": fused_probs,
             "fusion_math": fusion_res["debug"]
         }
-        
+
     return response
 
+
+def run_inference_pipeline(req: ReviewRequest, debug=False):
+    text = (req.review or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Review text cannot be empty")
+    try:
+        cache_key = None if debug else inference_guard.make_cache_key("predict", req.rating, text[:2000])
+        return inference_guard.run_guarded(
+            _execute_model_pipeline_sync,
+            req,
+            debug,
+            cache_key=cache_key,
+            cache_ttl_seconds=0.0 if debug else 30.0,
+        )
+    except (InferenceOverloadError, InferenceTimeoutError) as e:
+        raise HTTPException(
+            status_code=503,
+            detail={"error_code": "INFERENCE_OVERLOADED", "message": str(e)},
+            headers={"Retry-After": "5"},
+        )
+
 @app.get("/api/stats")
-def get_stats():
+def get_stats(_: None = Depends(require_owner)):
     return {
         "amazon": {"total_reviews": "3,600,000", "test_reviews": "400,000", "classes": "Binary (1=Negative, 2=Positive)"},
         "flipkart": {"total_reviews": "363,261", "classes": "Stars (1-5)"}
     }
 
 @app.post("/api/predict")
-def predict_integrity(req: ReviewRequest, request: Request):
+def predict_integrity(req: ReviewRequest, request: Request, _: None = Depends(require_owner)):
     if not review_service.check_rate_limit(f"predict:{get_client_ip(request)}", max_per_minute=30):
         raise HTTPException(status_code=429, detail="Rate limit reached. Please wait a moment.")
     return run_inference_pipeline(req, debug=False)
 
 @app.post("/api/debug")
-def debug_inference(req: ReviewRequest, _: None = Depends(require_owner)):
+def debug_inference(req: ReviewRequest, request: Request, _: None = Depends(require_owner)):
+    if not review_service.check_rate_limit(f"debug:{get_client_ip(request)}", max_per_minute=30):
+        raise HTTPException(status_code=429, detail="Rate limit reached. Please wait a moment.")
     return run_inference_pipeline(req, debug=True)
 
 if __name__ == "__main__":

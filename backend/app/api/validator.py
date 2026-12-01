@@ -1,25 +1,60 @@
 """
 Review Validation Module for ChurnLens.
 Validates review draft sentiment against selected star rating using the existing NLP & Fusion pipeline.
+Protected by bounded concurrency, bounded queue, real execution timeout, and short-TTL dedup caching.
+Never silently fabricates success when required inference fails or times out.
 """
 
 from typing import Dict, Any, Tuple, List
-import threading
 from backend.app.preprocessing.text_cleaner import text_cleaner
 from backend.app.models.sentiment import sentiment_model
 from backend.app.models.sarcasm import sarcasm_model
 from backend.app.fusion.engine import fusion_engine
+from backend.app.core.inference.resource_guard import inference_guard
 
-# Bounded inference concurrency (max 4 concurrent model evaluations)
-_INFERENCE_SEMAPHORE = threading.BoundedSemaphore(4)
 MAX_REVIEW_LENGTH = 2000
 
+
 class ReviewValidator:
-    def validate(self, rating: int, review_text: str) -> Dict[str, Any]:
+    def _run_model_validation(self, rating: int, cleaned: str) -> Dict[str, Any]:
+        # 1. Run sarcasm model
+        sarcasm_res = sarcasm_model.predict(cleaned)
+        sarcasm_prob = sarcasm_res.get("sarcasm_probability", 0.0)
+
+        # 2. Run sentiment model
+        sentiment_res = sentiment_model.predict(cleaned)
+
+        # 3. Fusion Engine
+        fusion_res = fusion_engine.fuse(sentiment_res, sarcasm_prob)
+        predicted_sentiment = fusion_res["prediction"].upper()  # POSITIVE, NEUTRAL, NEGATIVE
+        fused_probs = fusion_res["probabilities"]
+        confidence = float(fused_probs.get(predicted_sentiment.lower(), 0.5))
+        is_sarcastic = fusion_res["debug"].get("sarcasm_activated", False)
+
+        # 4. Consistency Check against Rating
+        rating_consistent, warnings = self._check_rating_consistency(
+            rating=rating,
+            sentiment=predicted_sentiment,
+            confidence=confidence,
+            is_sarcastic=is_sarcastic,
+        )
+
+        return {
+            "sentiment": predicted_sentiment.capitalize(),
+            "confidence": round(confidence, 4),
+            "rating_consistent": rating_consistent,
+            "is_sarcastic": is_sarcastic,
+            "warnings": warnings,
+            "probabilities": fused_probs,
+        }
+
+    def validate(self, rating: int, review_text: str, business_id: str | None = None) -> Dict[str, Any]:
         """
         Runs the review text through the existing sentiment and sarcasm fusion engine,
         then evaluates consistency against the user's star rating.
-        Protected by bounded concurrency and payload size limits.
+        Protected by bounded concurrency, bounded waiting queue, real execution timeout,
+        payload size limits, and 30-second context-scoped duplicate-inference caching.
+        Raises InferenceOverloadError or InferenceTimeoutError if capacity/deadline exceeded.
         """
         text = review_text.strip() if review_text else ""
         if not text:
@@ -28,60 +63,23 @@ class ReviewValidator:
                 "confidence": 0.0,
                 "rating_consistent": False,
                 "is_sarcastic": False,
-                "warnings": ["Review text is empty."]
+                "warnings": ["Review text is empty."],
             }
 
-        # Payload size bounds
         if len(text) > MAX_REVIEW_LENGTH:
             text = text[:MAX_REVIEW_LENGTH]
 
         cleaned = text_cleaner.clean(text)
+        scope_id = business_id or "default"
+        cache_key = inference_guard.make_cache_key("validate", scope_id, rating, cleaned)
 
-        acquired = _INFERENCE_SEMAPHORE.acquire(timeout=5.0)
-        if not acquired:
-            # Graceful overload response under peak concurrent load
-            return {
-                "sentiment": "Positive" if rating >= 4 else "Neutral",
-                "confidence": 0.5,
-                "rating_consistent": True,
-                "is_sarcastic": False,
-                "warnings": ["Inference busy; graceful fallback applied."],
-                "probabilities": {"positive": 0.5, "neutral": 0.5, "negative": 0.0}
-            }
-
-        try:
-            # 1. Run sarcasm model
-            sarcasm_res = sarcasm_model.predict(cleaned)
-            sarcasm_prob = sarcasm_res.get("sarcasm_probability", 0.0)
-
-            # 2. Run sentiment model
-            sentiment_res = sentiment_model.predict(cleaned)
-
-            # 3. Fusion Engine
-            fusion_res = fusion_engine.fuse(sentiment_res, sarcasm_prob)
-            predicted_sentiment = fusion_res["prediction"].upper() # POSITIVE, NEUTRAL, NEGATIVE
-            fused_probs = fusion_res["probabilities"]
-            confidence = float(fused_probs.get(predicted_sentiment.lower(), 0.5))
-            is_sarcastic = fusion_res["debug"].get("sarcasm_activated", False)
-
-            # 4. Consistency Check against Rating
-            rating_consistent, warnings = self._check_rating_consistency(
-                rating=rating,
-                sentiment=predicted_sentiment,
-                confidence=confidence,
-                is_sarcastic=is_sarcastic
-            )
-
-            return {
-                "sentiment": predicted_sentiment.capitalize(),
-                "confidence": round(confidence, 4),
-                "rating_consistent": rating_consistent,
-                "is_sarcastic": is_sarcastic,
-                "warnings": warnings,
-                "probabilities": fused_probs
-            }
-        finally:
-            _INFERENCE_SEMAPHORE.release()
+        return inference_guard.run_guarded(
+            self._run_model_validation,
+            rating,
+            cleaned,
+            cache_key=cache_key,
+            cache_ttl_seconds=30.0,
+        )
 
     def _check_rating_consistency(
         self, rating: int, sentiment: str, confidence: float, is_sarcastic: bool
@@ -113,5 +111,6 @@ class ReviewValidator:
                 warnings.append("Sarcastic tone detected in a balanced review.")
 
         return consistent, warnings
+
 
 review_validator = ReviewValidator()

@@ -33,7 +33,7 @@ template_router = APIRouter()
 
 # ─── 1. PUBLIC ENDPOINTS (Fast, Sanitized, Version-Aware) ───────────────────
 @template_router.get("/public/businesses/{business_id}/config", response_model=PublicBusinessConfigResponse)
-async def get_public_business_config(business_id: str):
+async def get_public_business_config(business_id: str, request: Request, response: Response):
     """
     Returns the complete, version-aware sanitized customer review configuration.
     Includes exact pinned template version, theme colors, layout presets, and review topics.
@@ -42,9 +42,12 @@ async def get_public_business_config(business_id: str):
     Read-only configuration endpoint: Does NOT issue or silently renew customer sessions.
     Customer sessions are authoritatively issued via POST /api/reviews/session.
     """
+    from backend.app.api.routes import _enforce_customer_rate_limit
+    _enforce_customer_rate_limit("public_config", request, business_id=business_id)
     store = get_store()
     try:
         config = store.template_repo.get_public_business_config(business_id)
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
         return config
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -55,24 +58,25 @@ async def get_public_business_config(business_id: str):
 
 # ─── 2. PLATFORM ADMIN TEMPLATE CATALOG ENDPOINTS ────────────────────────────
 @template_router.get("/platform/industries", response_model=List[IndustryResponse])
-async def list_industries():
-    """List all available platform industries."""
+async def list_industries(admin: TenantContext = Depends(require_platform_admin)):
+    """List all available platform industries (Platform Admin only)."""
     store = get_store()
     return store.template_repo.list_industries()
 
 
 @template_router.get("/platform/templates", response_model=List[TemplateResponse])
 async def list_templates(
-    industry: Optional[str] = Query(None, description="Optional industry slug filter (e.g. restaurant)")
+    industry: Optional[str] = Query(None, description="Optional industry slug filter (e.g. restaurant)"),
+    admin: TenantContext = Depends(require_platform_admin),
 ):
-    """List active templates with their active published configurations and industry metadata."""
+    """List active templates with their active published configurations (Platform Admin only)."""
     store = get_store()
     return store.template_repo.list_templates(industry_slug=industry)
 
 
 @template_router.get("/platform/templates/{template_id}", response_model=TemplateResponse)
-async def get_template(template_id: str):
-    """Get single template definition by its ID."""
+async def get_template(template_id: str, admin: TenantContext = Depends(require_platform_admin)):
+    """Get single template definition by its ID (Platform Admin only)."""
     store = get_store()
     tpl = store.template_repo.get_template_by_id(template_id)
     if not tpl:

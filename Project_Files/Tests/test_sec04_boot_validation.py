@@ -48,8 +48,31 @@ def test_valid_production_configuration_passes(monkeypatch):
     monkeypatch.setenv("CORS_ORIGINS", "https://app.nastaghar.com")
     monkeypatch.setenv("REVIEW_DB_PATH", "/data/prod/reviews.sqlite3")
     monkeypatch.setenv("BUSINESS_LINKS_PATH", "/data/prod/links.json")
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "prod-customer-session-key-at-least-64-chars-random-secret-key-0001")
 
     validate_environment_config("production")
+
+
+def test_production_missing_customer_session_secret_rejected(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("OWNER_SESSION_SECRET", "production-session-key-at-least-32-characters-long")
+    monkeypatch.setenv("REDIS_URL", "rediss://prod-valkey-cluster.internal:6379/0")
+    monkeypatch.setenv("SECURITY_HMAC_SECRET", "production-hmac-secret-at-least-32-characters-long")
+    monkeypatch.setenv("REDIS_FAILURE_POLICY", "fail_closed")
+    monkeypatch.setenv("TURNSTILE_ENABLED", "true")
+    monkeypatch.setenv("TURNSTILE_SITE_KEY", "0x4AAAAAAAValidProdSiteKey")
+    monkeypatch.setenv("TURNSTILE_SECRET_KEY", "0x4AAAAAAAValidProdSecretKey")
+    monkeypatch.setenv("TURNSTILE_ALLOWED_HOSTNAMES", "app.nastaghar.com")
+    monkeypatch.setenv("TURNSTILE_VERIFY_URL", "https://challenges.cloudflare.com/turnstile/v0/siteverify")
+    monkeypatch.setenv("OWNER_PASSWORD", "SuperSecureLongProductionPassword123!")
+    monkeypatch.setenv("CORS_ORIGINS", "https://app.nastaghar.com")
+    monkeypatch.setenv("REVIEW_DB_PATH", "/data/prod/reviews.sqlite3")
+    monkeypatch.setenv("BUSINESS_LINKS_PATH", "/data/prod/links.json")
+    monkeypatch.delenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", raising=False)
+    monkeypatch.delenv("CUSTOMER_SESSION_SECRET", raising=False)
+
+    with pytest.raises(RuntimeError, match="PRODUCT_A_CUSTOMER_SESSION_SECRET"):
+        validate_environment_config("production")
 
 
 def test_staging_missing_session_secret(monkeypatch):
