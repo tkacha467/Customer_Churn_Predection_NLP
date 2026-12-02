@@ -1,11 +1,11 @@
 # VRAJA AI — PRODUCT A: REVIEW SYSTEM
 ## Master Technical & Functional Documentation
 
-**Document Version:** 2.0.0 (Post Phase 4.1 Correction Patch)  
+**Document Version:** 3.0.0 (Post CSTO & AQRM Closure — Branch `feat/product-a-aqrm-adaptive-queue` @ `abd6d10`)  
 **System:** Product A — Multi-Tenant AI Review Acceleration & Feedback Platform  
 **Target Codebase:** `Customer_Churn_Predection_NLP`  
 **Classification:** Confidential & Proprietary — VRAJA AI Platform Team  
-**Last Audit Date:** November 16, 2026  
+**Last Audit Date:** December 2, 2026  
 
 ---
 
@@ -407,8 +407,66 @@ Total: 41 passed, 1 skipped, 0 failed in 31.66s.
 
 ---
 
-## 9. Next Development Phase: Phase 4.2 Preview
+## 9. Next Development Phase: Phase 4.2 Preview (Historical — Superseded by Sections 10–11)
 
 With Phase 4.1 and all audit corrections complete, Product A is architecturally primed for **Phase 4.2: Customer-Facing Dynamic Template Rendering**:
 - Injecting the visual tokens (`theme`), typography, and layout variants (`layout`) resolved from `/api/public/businesses/{id}/config` into `CustomerReview.jsx`.
 - Rendering the 4 approved distinct restaurant compositions (`Classic Bistro`, `Modern Urban`, `Luxury Dining`, `Café & Playful`) using dynamic CSS classes without altering the underlying review engine.
+
+---
+
+## 10. Product A Security & Resource Protection (Completed CSTO & AQRM Architecture)
+
+Following completion of the 30-template dynamic system and Product C QR integration (`Stage 2A–2C`), Product A completed two dedicated runtime protection modules before closing the current development milestone:
+
+### 10.1 Branch & Baseline State
+- **Preserved Branch:** `feat/product-a-aqrm-adaptive-queue` (Phase 11 accepted commit `abd6d10`; baseline implementation `fba30e0`).
+- **Base Integration (`main`):** `e5a57b6` (merged CSTO `feat/product-a-csto-session-security` @ `b63662e`).
+- **Release Gate Classification:** **`DEVELOPMENT COMPLETE WITH DOCUMENTED INFRASTRUCTURE GATES`** (unmerged to `main`, unpushed, and undeployed pending explicit authorization and execution of remaining infrastructure gates).
+- **Authoritative Gate Reports:** [CSTO_FINAL_RELEASE_GATE_REPORT.md](../../CSTO_FINAL_RELEASE_GATE_REPORT.md) and [AQRM_FINAL_RELEASE_GATE_REPORT.md](../../AQRM_FINAL_RELEASE_GATE_REPORT.md).
+
+### 10.2 Customer Session & Traffic Optimization (CSTO)
+- **Dedicated Cryptographic Secret & Header Transport:** Uses `PRODUCT_A_CUSTOMER_SESSION_SECRET` (completely isolated from `OWNER_SESSION_SECRET`) via `X-Customer-Session` request headers (zero shared cookies or `Authorization: Bearer` fallback).
+- **Strict 240-Second Session Lifecycle:** Enforces canonical UUIDv4 `jti` and exact `exp - iat == 240.0s` without grace periods. Client `CustomerReview.jsx` uses server-relative elapsed timers (`wall` + `performance.now()`) and StrictMode shared-promise bootstrap, rendering a minimal refresh-only screen (`"Tap to refresh"`) with zero automatic renewal on expiration.
+- **Layered Rate Limiting & Production Enforcement:** Tier-isolated `BoundedLayeredRateLimiter` (`global`, `tenant`, `business`, `ip`, `session`) protects endpoints; production deployments fail closed if configured for multi-worker execution (`WEB_CONCURRENCY=1` / `--workers 1`) while process-local buckets remain active.
+
+### 10.3 Adaptive Queue & Resource Management (AQRM) & CSTO Integration
+- **Independent Resource Monitoring (`backend/app/core/inference/resource_monitor.py`):** Single background daemon (`aqrm-resource-monitor`) tracks host/cgroup v1 & v2 CPU and memory metrics independently. Missing/corrupt/stale RAM fails closed (`available_ram_mb = -1.0` -> `CRITICAL`, zero local inference admissions), whereas CPU-only monitoring failures with healthy RAM degrade conservatively to `ELEVATED` (`concurrency = 1`).
+- **Threshold Configuration & Adaptive Concurrency (`backend/app/core/inference/aqrm_config.py`, `pressure_controller.py`):**
+  - `80%` CPU (sustained `5.0s`) or `80%` RAM (immediate) activates `QUEUE_MODE`.
+  - Adaptive concurrency ladder: `NORMAL = 2` (max ceiling `4`), `ELEVATED = 1` (`>= 60%`), `HIGH_PRESSURE = 0` (`>= 90%` or available RAM `< 256 MB`), `CRITICAL = 0` (`>= 95%` or available RAM `< 128 MB`, fast `HTTP 503 RESOURCE_PRESSURE_CRITICAL`).
+- **Bounded Queues & External LLM Isolation (`backend/app/core/inference/scheduler.py`, `resource_guard.py`, `service.py`):**
+  - **Bounded Local Inference Queue:** Global cap `16`, per-tenant cap `4`, per-session pending cap `1` (`enforced before` coalescing to prevent same-session bypass), `8.0s` execution deadline, single logical admission inside `generate_review()`.
+  - **Bounded External LLM Queue:** Separate bounded concurrency (`8`) and pending queue depth (`16`) for `CloudLLMProvider` HTTPS calls (`service.py`), isolated from local PyTorch CPU worker slots.
+- **Tenant-Aware Scheduling & Session-Aware Cancellation:**
+  - `TenantFairQueue` enforces FIFO ordering within each canonical `tenant_id` and round-robin dispatch across competing tenants (including `__owner_admin__`).
+  - CSTO `240s` expiry overrides queued/overload banners in UI and cancels waiting work before execution (`HTTP 401 CUSTOMER_SESSION_EXPIRED`, zero inference). Per-waiter `waiter_expiries` and cooperative disconnect monitoring (`_run_inference_off_loop`) ensure one expiring consumer never cancels a coalesced computation needed by another active valid consumer, while zero inference executes if all waiters expire.
+- **Automatic Recovery Dispatch:** Dropping below `70%` CPU and `75%` RAM enters `RECOVERY`, allowing safe `concurrency = 1` dispatch during the `10.0s` stabilization window before restoring `NORMAL`.
+- **Internal Observability:** `GET /api/platform/security-shield/aqrm/metrics` is restricted strictly to platform administrators (`401` anonymous/customer, `403` ordinary owners, `200` sanitized metrics for platform admin).
+- **Non-Claims & Memory Constraints:** AQRM **does NOT improve raw inference throughput** and **does NOT guarantee successful processing of every incoming request** under overload. Measured peak Windows RSS with local PyTorch models is **`1506.34 MB`** (`1397.88–1398.61 MB` idle loaded); a **`1 GB` server capacity remains unverified on Linux and insufficient for the measured Windows model configuration** (`>= 2.5–4 GB` RAM or external inference offload recommended).
+
+### 10.4 Verification & Benchmark Evidence Summary
+- **Total Reported Automated Test Passes:** **`213 passed, 0 failed`** across post-edit regression runs:
+  - **`96 passed, 0 failed`** core compatibility suite (`test_aqrm_phase11_acceptance.py` including `test_task3_exact_ram_threshold_boundaries_independent_of_cpu`, `test_task3_cpu_boundaries_and_observation_period_caps_unsafe_concurrency`, and `test_task8_aqrm_metrics_rejects_anon_customer_and_ordinary_owner_allows_platform_admin`; plus `test_aqrm_adaptive_queue.py`, CSTO suites, `Digital_Card` flows, 30-template verification, and two-tenant E2E).
+  - **`117 passed, 0 failed`** additional regression suite (`test_review_assistant.py`, `test_multi_tenant_auth.py`, `test_platform_admin_entitlements.py`, `test_hostile_security_scenarios.py`, `test_phase_a6_security_shield.py`, `test_multi_client_isolation.py`, `test_stage2c_qr_integration.py`).
+- **Browser Acceptance & Production Builds:** **`10 / 10` Chrome browser acceptance checks passed** (`0` failures); both **`NastaGhar/frontend`** and **`Digital_Card/frontend`** production builds exited `0`.
+- **Controlled Real-Model Benchmark (`3` trials @ `c=2` + `30`-request overload wave):**
+  - CSTO average throughput: **`31.24 RPS`** (`[33.25, 27.65, 32.82]`).
+  - AQRM average throughput: **`~30.59 RPS`** (`[32.30, 31.67, 27.79]`).
+  - `30`-request overload test: **`22` successful, `8` controlled rejections, `0` timeouts** (`max_active = 1`, peak Windows RSS **`1506.34 MB`**).
+- **Preservation Invariants Verified:** Zero diffs across `Digital_Card/**` (Product B), `backend/app/api/qr_routes.py` & `backend/app/core/qr/**` (Product C / QR), and `NastaGhar/frontend/src/templates/**` (30 templates); production DB `Project_Files/Data/nasta-ghar/reviews.sqlite3` SHA-256 unchanged at `4FE916F1CBD308844E753C7BEEFAE5D9A4ADA520C0CC7654C93CE2C0C094E744`.
+
+### 10.5 Outstanding Infrastructure Gates (Unexecuted Locally)
+1. **Linux CI Valkey SEC-04 Verification:** Blocked locally (no Docker/Valkey/WSL on Windows host; remote push not authorized).
+2. **POSIX Symlink Security Test (`test_backup_restore_symlink_rejection`):** Skipped on Windows due to OS symlink privilege limitations; must pass on POSIX Linux CI.
+3. **Physical Mobile Locked-Phone Verification:** Pending manual wake/refresh confirmation on iOS/Android against the active LAN staging URL (`http://10.219.107.213:5173/b/test_cafe/review`).
+4. **CPU-Only Linux Deployment Memory Benchmark:** Must be measured in the target CPU-only Linux container image before finalizing production VM memory sizing.
+
+---
+
+## 11. Next Feature Readiness & Handover Baseline
+
+The repository context is clean, synchronized, and ready for the next feature specification on `feat/product-a-aqrm-adaptive-queue` (or a new branch created from it / `main` once authorized):
+- **Active Staging Servers:** Loopback backend (`127.0.0.1:8000`), Product A LAN frontend (`http://10.219.107.213:5173`), and Product B frontend (`127.0.0.1:5174`) remain running for manual mobile testing.
+- **Architectural Guardrails for Next Work:** Preserve CSTO (`240s` `X-Customer-Session`), AQRM resource bounds (`80%` activation / tenant fairness / external LLM bounds), Product A 30 templates, Product B (`Digital_Card/**`), Product C QR workflows, and production SQLite integrity (`reviews.sqlite3`).
+- **Status:** Awaiting explicit user requirements before initiating any new feature implementation, merge, push, or deployment.
