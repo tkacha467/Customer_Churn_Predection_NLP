@@ -339,7 +339,7 @@ class ReviewService:
         session_expires_at: Optional[float] = None,
         is_disconnected: Optional[Callable[[], bool]] = None,
     ) -> ReviewIdeasResponse:
-        """Generates 3-5 distinct, customer-grounded review candidate ideas in native script."""
+        """Generates 3 distinct, customer-grounded review candidate ideas in native script (AHRE hybrid aware)."""
         resolved_name = resolved_business_name or self.resolve_business_name(
             req.business_id,
             client_name=getattr(req, "business_name", None),
@@ -363,8 +363,32 @@ class ReviewService:
             (req.user_note or "").strip()[:200],
             norm_lang,
         )
+        dict_ideas_cache_key = f"dict:{ideas_cache_key}"
 
-        def _exec_ideas() -> List[Dict[str, str]]:
+        def _exec_dict_ideas() -> Dict[str, Any]:
+            from backend.app.core.dictionary.engine import compose_dictionary_ideas, normalize_language_with_status
+            _, supported_lang = normalize_language_with_status(req.language or "english")
+            raw_items = compose_dictionary_ideas(
+                rating=req.rating,
+                aspects=req.aspects or [],
+                user_note=req.user_note or "",
+                business_name=resolved_name,
+                language=req.language or "english",
+                category=req.category,
+                industry_id=resolved_industry,
+                effective_topics=effective_topics,
+            )
+            cleaned_items = [{"id": it["id"], "focus": it["focus"], "text": it["text"]} for it in raw_items]
+            return {
+                "ideas": cleaned_items,
+                "generation_mode": "dictionary",
+                "generation_provider": "ahre-dictionary-engine",
+                "language_fallback": not supported_lang,
+            }
+
+        def _exec_ai_ideas() -> Dict[str, Any]:
+            from backend.app.core.dictionary.engine import normalize_language_with_status
+            _, supported_lang = normalize_language_with_status(req.language or "english")
             raw_ideas = review_generator.generate_ideas(
                 rating=req.rating,
                 aspects=req.aspects or [],
@@ -386,52 +410,113 @@ class ReviewService:
                         user_note=req.user_note or "",
                         business_name=resolved_name,
                         language=req.language or "english",
-                        category=req.category
+                        category=req.category,
+                        industry_id=resolved_industry,
                     )
                     match = next((f for f in fallback_items if f["id"] == item.get("id")), fallback_items[0] if fallback_items else item)
                     item["text"] = match["text"]
                     item["focus"] = match.get("focus", item.get("focus"))
                 out.append(item)
-            return out
+            return {
+                "ideas": out,
+                "generation_mode": "ai",
+                "generation_provider": "hospitality_engine",
+                "language_fallback": not supported_lang,
+            }
 
-        from backend.app.api.llm_provider import CloudLLMProvider
-        if isinstance(review_generator.provider, CloudLLMProvider):
-            hit, cached = inference_guard._cache_get(ideas_cache_key)
-            if hit:
-                validated_ideas = cached
+        _, h_dec = inference_guard.evaluate_hybrid_mode()
+        if inference_guard.ahre_config.enabled and h_dec.critical_pressure and not h_dec.use_dictionary:
+            from backend.app.core.inference.scheduler import InferenceOverloadError
+            with inference_guard._lock:
+                inference_guard._total_overloads += 1
+            raise InferenceOverloadError(
+                "Service is temporarily under critical load. Please try again shortly.",
+                error_code="RESOURCE_PRESSURE_CRITICAL",
+            )
+        if inference_guard.ahre_config.enabled and h_dec.use_dictionary:
+            if inference_guard.ahre_config.fallback_for_eligible_waiting_requests:
+                inference_guard.migrate_eligible_waiting_ops()
+            res_bundle = inference_guard.run_dictionary_guarded(
+                _exec_dict_ideas,
+                cache_key=dict_ideas_cache_key,
+                cache_ttl_seconds=30.0,
+                session_expires_at=session_expires_at,
+                is_disconnected=is_disconnected,
+                trigger_reason="resource",
+                critical_pressure=h_dec.critical_pressure,
+            )
+        else:
+            from backend.app.api.llm_provider import CloudLLMProvider
+            if isinstance(review_generator.provider, CloudLLMProvider):
+                hit, cached = inference_guard._cache_get(ideas_cache_key)
+                if hit and isinstance(cached, dict) and "ideas" in cached:
+                    res_bundle = cached
+                elif hit and isinstance(cached, list):
+                    res_bundle = {"ideas": cached, "generation_mode": "ai", "generation_provider": "hospitality_engine", "language_fallback": False}
+                else:
+                    overall_dl = time.monotonic() + inference_guard.execution_timeout
+                    try:
+                        res_bundle = inference_guard.run_external_llm_call(
+                            _exec_ai_ideas,
+                            overall_deadline_monotonic=overall_dl,
+                            session_jti=session_jti,
+                            session_expires_at=session_expires_at,
+                            is_disconnected=is_disconnected,
+                        )
+                        inference_guard._cache_set(ideas_cache_key, res_bundle, 30.0)
+                    except Exception as exc:
+                        from backend.app.core.inference.scheduler import InferenceOverloadError, InferenceTimeoutError
+                        if (
+                            inference_guard.ahre_config.enabled
+                            and inference_guard.ahre_config.fallback_on_external_llm_overload
+                            and isinstance(exc, (InferenceOverloadError, InferenceTimeoutError))
+                        ):
+                            res_bundle = inference_guard.run_dictionary_guarded(
+                                _exec_dict_ideas,
+                                cache_key=dict_ideas_cache_key,
+                                cache_ttl_seconds=30.0,
+                                session_expires_at=session_expires_at,
+                                is_disconnected=is_disconnected,
+                                trigger_reason="external_llm",
+                                critical_pressure=h_dec.critical_pressure,
+                            )
+                        else:
+                            raise
             else:
-                overall_dl = time.monotonic() + inference_guard.execution_timeout
-                validated_ideas = inference_guard.run_external_llm_call(
-                    _exec_ideas,
-                    overall_deadline_monotonic=overall_dl,
+                res_raw = inference_guard.run_guarded(
+                    _exec_ai_ideas,
+                    cache_key=ideas_cache_key,
+                    cache_ttl_seconds=30.0,
+                    tenant_id=canonical_tenant,
+                    business_id=req.business_id,
                     session_jti=session_jti,
                     session_expires_at=session_expires_at,
+                    operation_type="ideas",
                     is_disconnected=is_disconnected,
+                    fallback_fn=_exec_dict_ideas,
                 )
-                inference_guard._cache_set(ideas_cache_key, validated_ideas, 30.0)
-        else:
-            validated_ideas = inference_guard.run_guarded(
-                _exec_ideas,
-                cache_key=ideas_cache_key,
-                cache_ttl_seconds=30.0,
-                tenant_id=canonical_tenant,
-                business_id=req.business_id,
-                session_jti=session_jti,
-                session_expires_at=session_expires_at,
-                operation_type="ideas",
-                is_disconnected=is_disconnected,
-            )
+                res_bundle = (
+                    res_raw
+                    if isinstance(res_raw, dict) and "ideas" in res_raw
+                    else {"ideas": res_raw, "generation_mode": "ai", "generation_provider": "hospitality_engine", "language_fallback": False}
+                )
 
-        ideas = [ReviewIdeaItem(**item) for item in validated_ideas]
+        ideas = [ReviewIdeaItem(**item) for item in res_bundle["ideas"]]
         self.record_event("review_ideas_generated", metadata={
             "business_id": req.business_id,
             "rating": req.rating,
             "aspects": req.aspects or [],
             "has_note": bool(req.user_note),
             "language": req.language or "english",
-            "industry_id": resolved_industry
+            "industry_id": resolved_industry,
+            "generation_mode": res_bundle.get("generation_mode", "ai"),
         })
-        return ReviewIdeasResponse(ideas=ideas)
+        return ReviewIdeasResponse(
+            ideas=ideas,
+            generation_mode=res_bundle.get("generation_mode", "ai"),
+            generation_provider=res_bundle.get("generation_provider", "hospitality_engine"),
+            language_fallback=bool(res_bundle.get("language_fallback", False)),
+        )
 
 
     def generate_review(
@@ -534,7 +619,49 @@ class ReviewService:
             return draft_text, prov
 
         from backend.app.api.llm_provider import CloudLLMProvider
+        from backend.app.core.inference.scheduler import InferenceOverloadError, InferenceTimeoutError
         is_external_llm = isinstance(review_generator.provider, CloudLLMProvider)
+        dict_logical_cache_key = f"dict:{logical_cache_key}"
+
+        def _exec_dict_generate() -> Dict[str, Any]:
+            from backend.app.core.dictionary.engine import (
+                compose_dictionary_review,
+                validate_dictionary_composition,
+            )
+            dict_res = compose_dictionary_review(
+                rating=req.rating,
+                aspects=req.aspects or [],
+                user_note=req.user_note or "",
+                selected_idea=req.selected_idea,
+                tone=req.tone or "natural",
+                length=req.length or "medium",
+                dining_type=req.dining_type or "dine_in",
+                emoji_preference=req.emoji_preference or "light",
+                business_name=resolved_name,
+                language=req.language or "english",
+                category=req.category,
+                industry_id=resolved_industry,
+                effective_topics=effective_topics,
+            )
+            det_val = validate_dictionary_composition(
+                rating=req.rating,
+                review_text=dict_res["review"],
+                language=req.language or "english",
+                aspects=req.aspects or [],
+                user_note=req.user_note or "",
+                industry_id=dict_res.get("industry_id"),
+                conflict_warning=dict_res.get("conflict_warning"),
+            )
+            return {
+                "draft": dict_res["review"],
+                "val": det_val,
+                "provider": dict_res.get("provider", "ahre-dictionary-engine"),
+                "generation_mode": "dictionary",
+                "validation_mode": det_val.get("validation_mode", "deterministic_dictionary"),
+                "language_fallback": bool(dict_res.get("language_fallback", False)),
+                "attempt": 1,
+                "regenerated_attempts": [],
+            }
 
         def _run_logical_generate_workflow(initial_draft: Optional[tuple[str, str]] = None) -> Dict[str, Any]:
             best_draft = ""
@@ -545,7 +672,6 @@ class ReviewService:
 
             while attempt < max_attempts:
                 if time.monotonic() >= overall_deadline:
-                    from backend.app.core.inference.scheduler import InferenceTimeoutError
                     raise InferenceTimeoutError(
                         "Review generation exceeded overall request deadline.",
                         error_code="QUEUE_WAIT_TIMEOUT",
@@ -565,11 +691,19 @@ class ReviewService:
                     draft, provider = _synthesize_draft()
 
                 # Direct NLP validation inside the single logical AQRM worker slot (never nested run_guarded)
-                val_res = review_validator.validate_direct(
-                    rating=req.rating,
-                    review_text=draft,
-                    business_id=req.business_id,
-                )
+                try:
+                    val_res = review_validator.validate_direct(
+                        rating=req.rating,
+                        review_text=draft,
+                        business_id=req.business_id,
+                    )
+                except Exception:
+                    if (
+                        inference_guard.ahre_config.enabled
+                        and inference_guard.ahre_config.fallback_on_model_unavailable
+                    ):
+                        return _exec_dict_generate()
+                    raise
                 best_draft = draft
                 best_val = val_res
                 if val_res.get("rating_consistent"):
@@ -580,37 +714,79 @@ class ReviewService:
                 "draft": best_draft,
                 "val": best_val,
                 "provider": provider,
+                "generation_mode": "ai",
+                "validation_mode": "nlp_fusion",
+                "language_fallback": False,
                 "attempt": attempt,
                 "regenerated_attempts": regenerated_attempts,
             }
 
-        if is_external_llm:
+        _, h_dec = inference_guard.evaluate_hybrid_mode()
+        if inference_guard.ahre_config.enabled and h_dec.critical_pressure and not h_dec.use_dictionary:
+            from backend.app.core.inference.scheduler import InferenceOverloadError
+            with inference_guard._lock:
+                inference_guard._total_overloads += 1
+            raise InferenceOverloadError(
+                "Service is temporarily under critical load. Please try again shortly.",
+                error_code="RESOURCE_PRESSURE_CRITICAL",
+            )
+        if inference_guard.ahre_config.enabled and h_dec.use_dictionary:
+            if inference_guard.ahre_config.fallback_for_eligible_waiting_requests:
+                inference_guard.migrate_eligible_waiting_ops()
+            wf_result = inference_guard.run_dictionary_guarded(
+                _exec_dict_generate,
+                cache_key=dict_logical_cache_key,
+                cache_ttl_seconds=3.0,
+                session_expires_at=session_expires_at,
+                is_disconnected=is_disconnected,
+                trigger_reason="resource",
+                critical_pressure=h_dec.critical_pressure,
+            )
+        elif is_external_llm:
             hit, cached_wf = inference_guard._cache_get(logical_cache_key)
             if hit:
                 wf_result = cached_wf
             else:
                 # Execute external CloudLLM HTTPS call outside the CPU inference slot first
-                first_draft = inference_guard.run_external_llm_call(
-                    _synthesize_draft,
-                    overall_deadline_monotonic=overall_deadline,
-                    session_jti=session_jti,
-                    session_expires_at=session_expires_at,
-                    is_disconnected=is_disconnected,
-                )
-                remaining = max(0.2, overall_deadline - time.monotonic())
-                wf_result = inference_guard.run_guarded(
-                    _run_logical_generate_workflow,
-                    first_draft,
-                    cache_key=logical_cache_key,
-                    cache_ttl_seconds=3.0,
-                    timeout_seconds=remaining,
-                    tenant_id=canonical_tenant,
-                    business_id=req.business_id,
-                    session_jti=session_jti,
-                    session_expires_at=session_expires_at,
-                    operation_type="generate",
-                    is_disconnected=is_disconnected,
-                )
+                try:
+                    first_draft = inference_guard.run_external_llm_call(
+                        _synthesize_draft,
+                        overall_deadline_monotonic=overall_deadline,
+                        session_jti=session_jti,
+                        session_expires_at=session_expires_at,
+                        is_disconnected=is_disconnected,
+                    )
+                    remaining = max(0.2, overall_deadline - time.monotonic())
+                    wf_result = inference_guard.run_guarded(
+                        _run_logical_generate_workflow,
+                        first_draft,
+                        cache_key=logical_cache_key,
+                        cache_ttl_seconds=3.0,
+                        timeout_seconds=remaining,
+                        tenant_id=canonical_tenant,
+                        business_id=req.business_id,
+                        session_jti=session_jti,
+                        session_expires_at=session_expires_at,
+                        operation_type="generate",
+                        is_disconnected=is_disconnected,
+                        fallback_fn=_exec_dict_generate,
+                    )
+                except (InferenceOverloadError, InferenceTimeoutError):
+                    if (
+                        inference_guard.ahre_config.enabled
+                        and inference_guard.ahre_config.fallback_on_external_llm_overload
+                    ):
+                        wf_result = inference_guard.run_dictionary_guarded(
+                            _exec_dict_generate,
+                            cache_key=dict_logical_cache_key,
+                            cache_ttl_seconds=3.0,
+                            session_expires_at=session_expires_at,
+                            is_disconnected=is_disconnected,
+                            trigger_reason="external_llm",
+                            critical_pressure=h_dec.critical_pressure,
+                        )
+                    else:
+                        raise
         else:
             wf_result = inference_guard.run_guarded(
                 _run_logical_generate_workflow,
@@ -624,11 +800,15 @@ class ReviewService:
                 session_expires_at=session_expires_at,
                 operation_type="generate",
                 is_disconnected=is_disconnected,
+                fallback_fn=_exec_dict_generate,
             )
 
         best_draft = wf_result["draft"]
         best_val = wf_result["val"]
         provider = wf_result["provider"]
+        generation_mode = wf_result.get("generation_mode", "ai")
+        validation_mode = wf_result.get("validation_mode", "nlp_fusion")
+        language_fallback = bool(wf_result.get("language_fallback", False))
         attempt = wf_result["attempt"]
 
         for regen_att in wf_result.get("regenerated_attempts", []):
@@ -648,11 +828,13 @@ class ReviewService:
             "rating_consistent": is_consistent,
             "table_number": req.table_number,
             "provider": provider,
+            "generation_mode": generation_mode,
+            "validation_mode": validation_mode,
             "language": req.language or "english"
         })
 
         warnings = list(best_val.get("warnings", []))
-        if not is_consistent and attempt >= max_attempts:
+        if not is_consistent and attempt >= max_attempts and generation_mode == "ai":
             warnings.append(
                 "Please verify your draft or provide additional notes to match your intended rating."
             )
@@ -666,7 +848,10 @@ class ReviewService:
             aspects_covered=req.aspects or [],
             dining_type=req.dining_type or "dine_in",
             table_number=req.table_number,
-            generation_provider=provider
+            generation_provider=provider,
+            generation_mode=generation_mode,
+            validation_mode=validation_mode,
+            language_fallback=language_fallback,
         )
 
     def validate_review(

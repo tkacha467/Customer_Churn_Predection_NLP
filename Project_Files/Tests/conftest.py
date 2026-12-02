@@ -35,6 +35,12 @@ def _reset_auth_rate_limits_per_test():
     except Exception:
         pass
     try:
+        from backend.app.core.inference.resource_guard import inference_guard
+        inference_guard.start()
+        inference_guard.hybrid_controller.reset_for_tests()
+    except Exception:
+        pass
+    try:
         import asyncio
         from backend.app.core.auth.security_store import SecurityStore
         asyncio.run(SecurityStore.clear_all_security_keys())
@@ -49,6 +55,12 @@ def _reset_auth_rate_limits_per_test():
     try:
         from backend.app.api.service import review_service
         review_service._rate_limits.clear()
+    except Exception:
+        pass
+    try:
+        from backend.app.core.inference.resource_guard import inference_guard
+        inference_guard.start()
+        inference_guard.hybrid_controller.reset_for_tests()
     except Exception:
         pass
     try:

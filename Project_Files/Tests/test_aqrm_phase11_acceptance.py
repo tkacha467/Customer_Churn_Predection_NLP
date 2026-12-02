@@ -71,11 +71,13 @@ def _clean_phase11_state():
     inference_guard.pressure_controller._state = PressureState.NORMAL
     inference_guard.pressure_controller._recovery_since = None
     inference_guard.pressure_controller._cpu_high_since = None
+    inference_guard.hybrid_controller.reset_for_tests()
     yield
     inference_guard.monitor.set_simulated_snapshot(None)
     inference_guard.pressure_controller._state = PressureState.NORMAL
     inference_guard.pressure_controller._recovery_since = None
     inference_guard.pressure_controller._cpu_high_since = None
+    inference_guard.hybrid_controller.reset_for_tests()
     review_service._rate_limits.clear()
     inference_guard.clear_cache()
 

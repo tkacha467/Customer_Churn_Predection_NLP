@@ -1,7 +1,7 @@
 # VRAJA AI — PRODUCT A: REVIEW SYSTEM
 ## Master Technical & Functional Documentation
 
-**Document Version:** 3.0.0 (Post CSTO & AQRM Closure — Branch `feat/product-a-aqrm-adaptive-queue` @ `abd6d10`)  
+**Document Version:** 3.1.0 (Post CSTO, AQRM & AHRE Integration — Branch `feat/product-a-ahre-adaptive-dictionary-fallback`)  
 **System:** Product A — Multi-Tenant AI Review Acceleration & Feedback Platform  
 **Target Codebase:** `Customer_Churn_Predection_NLP`  
 **Classification:** Confidential & Proprietary — VRAJA AI Platform Team  
@@ -423,7 +423,13 @@ Following completion of the 30-template dynamic system and Product C QR integrat
 - **Preserved Branch:** `feat/product-a-aqrm-adaptive-queue` (Phase 11 accepted commit `abd6d10`; baseline implementation `fba30e0`).
 - **Base Integration (`main`):** `e5a57b6` (merged CSTO `feat/product-a-csto-session-security` @ `b63662e`).
 - **Release Gate Classification:** **`DEVELOPMENT COMPLETE WITH DOCUMENTED INFRASTRUCTURE GATES`** (unmerged to `main`, unpushed, and undeployed pending explicit authorization and execution of remaining infrastructure gates).
-- **Authoritative Gate Reports:** [CSTO_FINAL_RELEASE_GATE_REPORT.md](../../CSTO_FINAL_RELEASE_GATE_REPORT.md) and [AQRM_FINAL_RELEASE_GATE_REPORT.md](../../AQRM_FINAL_RELEASE_GATE_REPORT.md).
+- **Authoritative Gate Reports:** [CSTO_FINAL_RELEASE_GATE_REPORT.md](../../CSTO_FINAL_RELEASE_GATE_REPORT.md), [AQRM_FINAL_RELEASE_GATE_REPORT.md](../../AQRM_FINAL_RELEASE_GATE_REPORT.md), and [AHRE_FINAL_RELEASE_GATE_REPORT.md](../../AHRE_FINAL_RELEASE_GATE_REPORT.md).
+
+### 10.6 Adaptive Hybrid Review Engine (AHRE — `feat/product-a-ahre-adaptive-dictionary-fallback`)
+- **Global >70% Switching (`backend/app/core/inference/ahre_config.py`, `hybrid_controller.py`):** Evaluates CPU (`> 70%`) and RAM (`> 70%`) strictly independently over the centralized `ResourceMonitor` snapshot (no 5s CPU delay), transitioning across `AI_MODE`, `DICTIONARY_MODE`, `RECOVERY_MODE` (both `< 60%` for `10.0s`), and `CRITICAL_MODE` (`>= 95%` or `< 128 MB` -> `503 RESOURCE_PRESSURE_CRITICAL`).
+- **Unified Multi-Industry Dictionary Engine (`backend/app/core/dictionary/phrases.py`, `engine.py`, `prompts.py`):** Extends `prompts.py` across all 11 canonical industries & subcategories, ratings `1–5`, native EN/HI/GU scripts, unsupported locale fallback, multi-variation regeneration, zero fabrication, and honest deterministic validation (`validation_mode = "deterministic_dictionary"`, `sentiment_confidence = 0.0`), invoking zero PyTorch/Transformers/Cloud LLM calls.
+- **AQRM Queue Migration & Integrity:** Waiting eligible operations (`ideas`, `generate`) migrate atomically out of `TenantFairQueue` on `>70%` activation (`migrate_eligible_waiting_ops()`), while running AI slots finish cleanly and non-eligible NLP checks (`/api/reviews/validate`, `/api/predict`) remain AQRM-protected.
+- **AHRE Verification Summary:** `389 passed, 1 skipped` (Windows symlink privilege), `0 failed` across 3 suites (including `32` tests in `test_ahre_hybrid_engine.py`); `9 / 9` Chrome Playwright scenarios passed; real-PyTorch benchmark verified `0` ML calls across `c=10..500` dictionary runs while confirming `>= 1,452–1,724 MB` baseline RSS when models are resident (`1 GB` VM capacity remains insufficient/unverified on Linux).
 
 ### 10.2 Customer Session & Traffic Optimization (CSTO)
 - **Dedicated Cryptographic Secret & Header Transport:** Uses `PRODUCT_A_CUSTOMER_SESSION_SECRET` (completely isolated from `OWNER_SESSION_SECRET`) via `X-Customer-Session` request headers (zero shared cookies or `Authorization: Bearer` fallback).

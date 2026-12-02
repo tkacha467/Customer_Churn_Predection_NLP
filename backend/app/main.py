@@ -300,12 +300,14 @@ def validate_environment_config(env: str | None = None) -> None:
                 "CSTO rate limiter uses process-local counters; deploy with WEB_CONCURRENCY=1 / --workers 1"
             )
 
-        # 10. Validate AQRM adaptive queue & resource configuration invariants
+        # 10. Validate AQRM & AHRE adaptive queue and hybrid resource configuration invariants
         from backend.app.core.inference.aqrm_config import load_aqrm_config
+        from backend.app.core.inference.ahre_config import load_ahre_config
         try:
             load_aqrm_config()
+            load_ahre_config()
         except ValueError as exc:
-            raise RuntimeError(f"Invalid AQRM configuration in '{_env}': {exc}") from exc
+            raise RuntimeError(f"Invalid AQRM/AHRE configuration in '{_env}': {exc}") from exc
 
 
 if _environment in ("production", "staging"):

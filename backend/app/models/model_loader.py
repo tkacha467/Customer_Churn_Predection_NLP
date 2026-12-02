@@ -14,20 +14,36 @@ warnings.filterwarnings("ignore", message=".*HF_TOKEN.*")
 warnings.filterwarnings("ignore", message=".*unauthenticated requests.*")
 warnings.filterwarnings("ignore", message=".*RobertaForSequenceClassification.*")
 
-import torch
-from transformers import pipeline, logging as hf_logging
-hf_logging.set_verbosity_error()
-hf_logging.disable_progress_bar()
-
-try:
-    from huggingface_hub.utils import disable_progress_bars, logging as hub_logging
-    disable_progress_bars()
-    hub_logging.set_verbosity_error()
-except ImportError:
-    pass
 import time
 import threading
 from backend.app.config.settings import settings
+
+_torch = None
+_hf_pipeline = None
+_ml_import_lock = threading.Lock()
+
+
+def _ensure_ml_imports():
+    """Lazily imports PyTorch & Transformers only when real ML inference is actually requested."""
+    global _torch, _hf_pipeline
+    if _torch is not None and _hf_pipeline is not None:
+        return _torch, _hf_pipeline
+    with _ml_import_lock:
+        if _torch is not None and _hf_pipeline is not None:
+            return _torch, _hf_pipeline
+        import torch
+        from transformers import pipeline, logging as hf_logging
+        hf_logging.set_verbosity_error()
+        hf_logging.disable_progress_bar()
+        try:
+            from huggingface_hub.utils import disable_progress_bars, logging as hub_logging
+            disable_progress_bars()
+            hub_logging.set_verbosity_error()
+        except ImportError:
+            pass
+        _torch = torch
+        _hf_pipeline = pipeline
+        return _torch, _hf_pipeline
 
 class ModelLoader:
     def __init__(self):
@@ -46,7 +62,8 @@ class ModelLoader:
                     local_model = _repo_root / "models" / "distilbert"
 
                 try:
-                    self._sentiment_model = pipeline(
+                    _, hf_pipeline = _ensure_ml_imports()
+                    self._sentiment_model = hf_pipeline(
                         'text-classification', 
                         model=settings.models.sentiment_model, 
                         framework="pt",
@@ -57,7 +74,8 @@ class ModelLoader:
                     # Fallback to local model if remote pipeline had issues
                     if (local_model / "model.safetensors").exists():
                         print(f"Falling back to local DistilBERT model due to: {e}")
-                        self._sentiment_model = pipeline(
+                        _, hf_pipeline = _ensure_ml_imports()
+                        self._sentiment_model = hf_pipeline(
                             'text-classification', 
                             model=str(local_model), 
                             framework="pt",
@@ -74,7 +92,8 @@ class ModelLoader:
             if self._sarcasm_model is None:
                 t0 = time.time()
                 try:
-                    self._sarcasm_model = pipeline(
+                    _, hf_pipeline = _ensure_ml_imports()
+                    self._sarcasm_model = hf_pipeline(
                         'text-classification', 
                         model=settings.models.sarcasm_model, 
                         framework="pt",
@@ -99,6 +118,7 @@ def no_grad_inference(model, text):
     """
     Helper function to run inference efficiently on CPU without gradient overhead.
     """
-    with torch.no_grad():
+    torch_mod, _ = _ensure_ml_imports()
+    with torch_mod.no_grad():
         return model(text)
 

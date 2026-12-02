@@ -76,6 +76,8 @@ class InferenceOperationRecord:
     args: Tuple[Any, ...]
     kwargs: Dict[str, Any]
     cache_ttl_seconds: float = 0.0
+    fallback_fn: Optional[Callable[[], Any]] = None
+    migrated_to_fallback: bool = False
 
     state: OperationState = OperationState.RECEIVED
     cancelled_event: threading.Event = field(default_factory=threading.Event)
@@ -264,6 +266,32 @@ class TenantFairQueue:
             return op
         return None
 
+    def pop_eligible_fallback_ops(self) -> List[InferenceOperationRecord]:
+        """Atomically pops all queued operations that define a lightweight AHRE fallback function."""
+        eligible: List[InferenceOperationRecord] = []
+        for tid in list(self._queues.keys()):
+            tq = self._queues.get(tid)
+            if not tq:
+                self._queues.pop(tid, None)
+                continue
+            kept: Deque[InferenceOperationRecord] = deque()
+            while tq:
+                op = tq.popleft()
+                if op.fallback_fn is not None and op.state == OperationState.QUEUED:
+                    self._total_queued = max(0, self._total_queued - 1)
+                    eligible.append(op)
+                else:
+                    kept.append(op)
+            if kept:
+                self._queues[tid] = kept
+            else:
+                self._queues.pop(tid, None)
+                try:
+                    self._rr_order.remove(tid)
+                except ValueError:
+                    pass
+        return eligible
+
     def clear(self) -> List[InferenceOperationRecord]:
         removed: List[InferenceOperationRecord] = []
         for tq in self._queues.values():
@@ -288,6 +316,7 @@ def create_operation_record(
     session_expires_at: Optional[float],
     dedup_key: Optional[str],
     cache_ttl_seconds: float,
+    fallback_fn: Optional[Callable[[], Any]] = None,
 ) -> InferenceOperationRecord:
     return InferenceOperationRecord(
         operation_id=uuid.uuid4().hex[:16],
@@ -304,5 +333,6 @@ def create_operation_record(
         args=args,
         kwargs=kwargs,
         cache_ttl_seconds=cache_ttl_seconds,
+        fallback_fn=fallback_fn,
         state=OperationState.VALIDATED,
     )

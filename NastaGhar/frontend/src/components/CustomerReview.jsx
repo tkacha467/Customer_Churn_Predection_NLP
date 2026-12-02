@@ -465,7 +465,7 @@ const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', aspects 
     topicGu = 'સ્વાદિષ્ટ વાનગીઓ';
   } else if (hasService) {
     topicEn = 'service';
-    topicHi = 'સર્વિસ';
+    topicHi = 'सर्विस';
     topicGu = 'સર્વિસ';
   } else if (hasAmbience) {
     topicEn = 'atmosphere';
@@ -723,8 +723,21 @@ export default function CustomerReview({
 
   // Editor
   const [draftReview, setDraftReview] = useState(() => initialDraft?.draftReview || '');
+  const [draftWarnings, setDraftWarnings] = useState([]);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [generateOverloaded, setGenerateOverloaded] = useState(false);
+  const [showQueueWaitBanner, setShowQueueWaitBanner] = useState(false);
+
+  useEffect(() => {
+    if (!loadingIdeas && !isRegenerating) {
+      setShowQueueWaitBanner(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (!isSessionExpiredRef.current) setShowQueueWaitBanner(true);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [loadingIdeas, isRegenerating]);
 
   // Customer Session & CSTO (240-second absolute TTL & in-memory token)
   const [isSessionExpired, setIsSessionExpired] = useState(false);
@@ -1432,6 +1445,7 @@ export default function CustomerReview({
       if (data.review) {
         setGenerateOverloaded(false);
         setDraftReview(data.review);
+        setDraftWarnings(Array.isArray(data.warnings) ? data.warnings : []);
         saveDraft(businessId, { draftReview: data.review });
       }
     } catch { /* keep current */ }
@@ -1763,8 +1777,8 @@ export default function CustomerReview({
 
         <TemplateRenderer templateData={templateData} journeyState={journeyState} />
 
-        {/* AQRM non-intrusive localized queue / overload status */}
-        {(loadingIdeas || isRegenerating || ideasOverloaded || generateOverloaded) && (
+        {/* AQRM/AHRE non-intrusive localized queue / overload status (instant dictionary responses skip queue UI) */}
+        {(showQueueWaitBanner || ideasOverloaded || generateOverloaded) && (
           <div
             className="vt-aqrm-status-banner"
             role={ideasOverloaded || generateOverloaded ? 'alert' : 'status'}
@@ -2148,7 +2162,7 @@ export default function CustomerReview({
                 <div className="ng-ideas-header">
                   <h2 className="ng-section-title">{t.reviewIdeas}</h2>
                   <p className="ng-section-sub">{t.tapFavourite}</p>
-                  {loadingIdeas && (
+                  {showQueueWaitBanner && (
                     <div className="ng-updating-badge" role="status" aria-live="polite">
                       <span>✨</span>
                       <span>{t.preparingQueue}</span>
@@ -2235,6 +2249,7 @@ export default function CustomerReview({
                     onChange={(e) => {
                       const val = e.target.value;
                       setDraftReview(val);
+                      if (draftWarnings.length > 0) setDraftWarnings([]);
                       saveDraft(businessId, { draftReview: val });
                     }}
                     placeholder={t.feedbackPlaceholder}
@@ -2243,6 +2258,15 @@ export default function CustomerReview({
                   />
                 </div>
 
+                {draftWarnings.length > 0 && (
+                  <div className="ng-ideas-error-banner" role="status" style={{ marginBottom: '12px' }}>
+                    <div className="ng-ideas-error-content">
+                      <span className="ng-ideas-error-icon">ℹ️</span>
+                      <span className="ng-ideas-error-text">{draftWarnings[0]}</span>
+                    </div>
+                  </div>
+                )}
+
                 <div className="ng-editor-tools">
                   <button
                     type="button"
@@ -2250,7 +2274,7 @@ export default function CustomerReview({
                     onClick={handleMakeNatural}
                     disabled={isRegenerating || !draftReview.trim()}
                   >
-                    {isRegenerating ? t.preparingQueue : t.makeNatural}
+                    {showQueueWaitBanner ? t.preparingQueue : (isRegenerating ? t.refiningNatural : t.makeNatural)}
                   </button>
                   <button
                     type="button"

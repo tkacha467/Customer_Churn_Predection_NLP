@@ -20,6 +20,9 @@ class ReviewIdeasRequest(BaseModel):
 
 class ReviewIdeasResponse(BaseModel):
     ideas: List[ReviewIdeaItem]
+    generation_mode: str = "ai"
+    generation_provider: str = "hospitality_engine"
+    language_fallback: bool = False
 
 class ReviewGenerateRequest(BaseModel):
     business_id: str = Field(default="default_business", min_length=1, max_length=100, description="Unique cafe/restaurant identifier")
@@ -47,6 +50,9 @@ class ReviewGenerateResponse(BaseModel):
     dining_type: str = "dine_in"
     table_number: Optional[str] = None
     generation_provider: str = "hospitality_engine"
+    generation_mode: str = "ai"
+    validation_mode: str = "nlp_fusion"
+    language_fallback: bool = False
 
 class ReviewValidateRequest(BaseModel):
     rating: int = Field(..., ge=1, le=5, description="Star rating to compare against")
@@ -58,6 +64,7 @@ class ReviewValidateResponse(BaseModel):
     rating_consistent: bool
     warnings: List[str] = Field(default_factory=list)
     is_sarcastic: bool = False
+    validation_mode: str = "nlp_fusion"
 
 class TerminologySchema(BaseModel):
     customer_noun_singular: str

@@ -23,7 +23,13 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, Optional, Tuple, TypeVar
 
+from backend.app.core.inference.ahre_config import AHREConfig, load_ahre_config
 from backend.app.core.inference.aqrm_config import AQRMConfig, load_aqrm_config
+from backend.app.core.inference.hybrid_controller import (
+    GlobalHybridModeController,
+    HybridDecision,
+    HybridMode,
+)
 from backend.app.core.inference.pressure_controller import AdaptivePressureController, AdmissionDecision, PressureState
 from backend.app.core.inference.resource_monitor import ResourceMonitor, ResourceSnapshot
 from backend.app.core.inference.scheduler import (
@@ -53,8 +59,10 @@ class InferenceResourceGuard:
         max_cache_entries: int = 512,
         aqrm_config: Optional[AQRMConfig] = None,
         resource_monitor: Optional[ResourceMonitor] = None,
+        ahre_config: Optional[AHREConfig] = None,
     ):
         base_cfg = aqrm_config or load_aqrm_config()
+        self.ahre_config = ahre_config or load_ahre_config()
 
         # Respect explicit constructor overrides cleanly (e.g. saturation tests)
         resolved_max = max_concurrency if max_concurrency is not None else base_cfg.max_concurrency
@@ -103,6 +111,7 @@ class InferenceResourceGuard:
             staleness_threshold_seconds=self.config.metric_staleness_seconds,
         )
         self.pressure_controller = AdaptivePressureController(self.config)
+        self.hybrid_controller = GlobalHybridModeController(self.ahre_config, self.config)
         self._queue = TenantFairQueue(
             max_total_depth=self.config.max_queue_depth,
             max_tenant_depth=self.config.max_tenant_queue_depth,
@@ -116,7 +125,9 @@ class InferenceResourceGuard:
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
         self._ext_cond = threading.Condition(threading.Lock())
+        self._dict_lock = threading.Lock()
         self._active_workers = 0
+        self._active_dictionary = 0
         self._active_external_llm = 0
         self._queued_external_llm = 0
         self._external_llm_overloads = 0
@@ -138,6 +149,19 @@ class InferenceResourceGuard:
         self._wait_samples = 0
         self._exec_ms_sum = 0.0
         self._exec_samples = 0
+
+        # AHRE telemetry aggregates
+        self._ai_mode_requests = 0
+        self._dictionary_mode_requests = 0
+        self._resource_triggered_fallbacks = 0
+        self._queue_saturation_fallbacks = 0
+        self._external_llm_fallbacks = 0
+        self._migrated_waiting_ops = 0
+        self._avoided_expensive_inferences = 0
+        self._failed_fallbacks = 0
+        self._expired_before_fallback = 0
+        self._dict_ms_sum = 0.0
+        self._dict_samples = 0
 
         self._shutting_down = False
         self._pump_thread: Optional[threading.Thread] = None
@@ -176,6 +200,206 @@ class InferenceResourceGuard:
         snap = self.monitor.get_snapshot()
         decision = self.pressure_controller.evaluate(snap)
         return snap, decision
+
+    def evaluate_hybrid_mode(self) -> Tuple[ResourceSnapshot, HybridDecision]:
+        snap = self.monitor.get_snapshot()
+        h_dec = self.hybrid_controller.evaluate(snap)
+        return snap, h_dec
+
+    def migrate_eligible_waiting_ops(self) -> int:
+        """
+        Atomically migrates queued operations with `fallback_fn` out of the expensive AI waiting
+        queue into immediate lightweight dictionary execution, leaving running AI ops untouched
+        and strictly enforcing CSTO expiration before delivering any result.
+        """
+        if not (self.ahre_config.enabled and self.ahre_config.fallback_for_eligible_waiting_requests):
+            return 0
+
+        with self._lock:
+            now_mono = time.monotonic()
+            now_epoch = time.time()
+            swept = self._queue.sweep_stale(now_mono, now_epoch)
+            for op, st, err in swept:
+                self._finalize_swept_op_locked(op, st, err)
+
+            eligible = self._queue.pop_eligible_fallback_ops()
+            for op in eligible:
+                op.migrated_to_fallback = True
+                op.state = OperationState.RUNNING
+
+        if not eligible:
+            return 0
+
+        migrated_count = 0
+        for op in eligible:
+            now_ep = time.time()
+            now_mo = time.monotonic()
+            if op.cancelled_event.is_set() or op.active_waiters <= 0:
+                with self._lock:
+                    self._finalize_swept_op_locked(
+                        op,
+                        OperationState.CANCELLED,
+                        InferenceTimeoutError("Request cancelled prior to fallback migration.", error_code="CANCELLED"),
+                    )
+                continue
+            if op.is_session_expired(now_ep):
+                with self._lock:
+                    self._expired_before_fallback += 1
+                    self._finalize_swept_op_locked(op, OperationState.EXPIRED, SessionExpiredWhileQueuedError())
+                continue
+            if op.is_timed_out(now_mo):
+                with self._lock:
+                    self._finalize_swept_op_locked(
+                        op,
+                        OperationState.TIMED_OUT,
+                        InferenceTimeoutError("Request timed out before fallback migration.", error_code="QUEUE_WAIT_TIMEOUT"),
+                    )
+                continue
+
+            t0 = time.monotonic()
+            try:
+                res = op.fallback_fn() if op.fallback_fn is not None else None
+                dt_ms = max(0.0, (time.monotonic() - t0) * 1000.0)
+                with self._lock:
+                    if op.cancelled_event.is_set() or op.active_waiters <= 0:
+                        self._finalize_swept_op_locked(
+                            op,
+                            OperationState.CANCELLED,
+                            InferenceTimeoutError("Request cancelled during fallback migration.", error_code="CANCELLED"),
+                        )
+                        continue
+                    if op.is_session_expired(time.time()):
+                        self._expired_before_fallback += 1
+                        self._finalize_swept_op_locked(op, OperationState.EXPIRED, SessionExpiredWhileQueuedError())
+                        continue
+                    op.result = res
+                    op.state = OperationState.COMPLETED
+                    op.completed_at_monotonic = time.monotonic()
+                    self._queue.decrement_session_pending(op.session_jti)
+                    if op.dedup_key and self._inflight_by_dedup.get(op.dedup_key) is op:
+                        self._inflight_by_dedup.pop(op.dedup_key, None)
+                    self._migrated_waiting_ops += 1
+                    self._dictionary_mode_requests += 1
+                    self._resource_triggered_fallbacks += 1
+                    self._avoided_expensive_inferences += 1
+                    self._dict_ms_sum += dt_ms
+                    self._dict_samples += 1
+                    if op.queued_at_monotonic is not None:
+                        self._wait_ms_sum += max(0.0, (op.completed_at_monotonic - op.queued_at_monotonic) * 1000.0)
+                        self._wait_samples += 1
+                    op.done_event.set()
+                    self._cond.notify_all()
+                migrated_count += 1
+            except BaseException as exc:
+                with self._lock:
+                    self._failed_fallbacks += 1
+                    op.error = exc
+                    op.state = OperationState.FAILED
+                    op.completed_at_monotonic = time.monotonic()
+                    self._queue.decrement_session_pending(op.session_jti)
+                    if op.dedup_key and self._inflight_by_dedup.get(op.dedup_key) is op:
+                        self._inflight_by_dedup.pop(op.dedup_key, None)
+                    op.done_event.set()
+                    self._cond.notify_all()
+        return migrated_count
+
+    def run_dictionary_guarded(
+        self,
+        fn: Callable[..., T],
+        *args: Any,
+        cache_key: Optional[str] = None,
+        cache_ttl_seconds: float = 0.0,
+        session_expires_at: Optional[float] = None,
+        is_disconnected: Optional[Callable[[], bool]] = None,
+        trigger_reason: str = "resource",
+        critical_pressure: bool = False,
+        **kwargs: Any,
+    ) -> T:
+        """
+        Bounded lightweight execution path for AHRE dictionary operations.
+        Never submits to the local AI ThreadPoolExecutor or AQRM waiting queue,
+        while enforcing CSTO expiration, disconnect checks, and critical concurrency bounds.
+        """
+        if session_expires_at is not None and time.time() >= session_expires_at:
+            with self._lock:
+                self._expired_before_fallback += 1
+                self._total_expired += 1
+            raise SessionExpiredWhileQueuedError()
+
+        if is_disconnected is not None:
+            try:
+                if is_disconnected():
+                    raise InferenceTimeoutError("Client disconnected.", error_code="CANCELLED")
+            except InferenceTimeoutError:
+                raise
+            except Exception:
+                pass
+
+        if cache_key and cache_ttl_seconds > 0:
+            hit, cached_val = self._cache_get(cache_key)
+            if hit:
+                with self._lock:
+                    self._dictionary_mode_requests += 1
+                    self._avoided_expensive_inferences += 1
+                    if trigger_reason == "resource":
+                        self._resource_triggered_fallbacks += 1
+                    elif trigger_reason == "queue_saturation":
+                        self._queue_saturation_fallbacks += 1
+                    elif trigger_reason == "external_llm":
+                        self._external_llm_fallbacks += 1
+                return cached_val
+
+        cap = (
+            self.ahre_config.critical_dictionary_max_concurrency
+            if critical_pressure
+            else self.ahre_config.dictionary_max_concurrency
+        )
+        with self._dict_lock:
+            if self._active_dictionary >= cap:
+                with self._lock:
+                    self._total_overloads += 1
+                raise InferenceOverloadError(
+                    "Service is busy. Please try again shortly.",
+                    error_code="RESOURCE_PRESSURE_CRITICAL" if critical_pressure else "INFERENCE_OVERLOADED",
+                )
+            self._active_dictionary += 1
+
+        t0 = time.monotonic()
+        try:
+            if session_expires_at is not None and time.time() >= session_expires_at:
+                with self._lock:
+                    self._expired_before_fallback += 1
+                    self._total_expired += 1
+                raise SessionExpiredWhileQueuedError()
+
+            res = fn(*args, **kwargs)
+            dt_ms = max(0.0, (time.monotonic() - t0) * 1000.0)
+            if cache_key and cache_ttl_seconds > 0:
+                self._cache_set(cache_key, res, cache_ttl_seconds)
+
+            with self._lock:
+                self._dictionary_mode_requests += 1
+                self._avoided_expensive_inferences += 1
+                self._dict_ms_sum += dt_ms
+                self._dict_samples += 1
+                if trigger_reason == "resource":
+                    self._resource_triggered_fallbacks += 1
+                elif trigger_reason == "queue_saturation":
+                    self._queue_saturation_fallbacks += 1
+                elif trigger_reason == "external_llm":
+                    self._external_llm_fallbacks += 1
+            return res
+        except SessionExpiredWhileQueuedError:
+            raise
+        except InferenceTimeoutError:
+            raise
+        except Exception:
+            with self._lock:
+                self._failed_fallbacks += 1
+            raise
+        finally:
+            with self._dict_lock:
+                self._active_dictionary = max(0, self._active_dictionary - 1)
 
     def clear_cache(self) -> None:
         with self._lock:
@@ -237,9 +461,18 @@ class InferenceResourceGuard:
         op.done_event.set()
 
     def _dispatch_ready_work(self) -> None:
-        """Evaluates pressure outside the scheduler lock, sweeps stale ops, and dispatches up to allowance."""
+        """Evaluates pressure outside the scheduler lock, migrates eligible AHRE ops when >70%, sweeps stale ops, and dispatches up to allowance."""
         while True:
-            _, decision = self._evaluate_pressure()
+            snap, decision = self._evaluate_pressure()
+            h_dec = self.hybrid_controller.evaluate(snap)
+            if (
+                not self._shutting_down
+                and self.ahre_config.enabled
+                and self.ahre_config.fallback_for_eligible_waiting_requests
+                and h_dec.use_dictionary
+            ):
+                self.migrate_eligible_waiting_ops()
+
             dispatched_one = False
             with self._lock:
                 now_mono = time.monotonic()
@@ -351,6 +584,7 @@ class InferenceResourceGuard:
                             self._cache.popitem(last=False)
                 with self._lock:
                     self._total_executed += 1
+                    self._ai_mode_requests += 1
                     self._exec_ms_sum += max(0.0, (time.monotonic() - start_run) * 1000.0)
                     self._exec_samples += 1
             except SessionExpiredWhileQueuedError as exc:
@@ -518,6 +752,7 @@ class InferenceResourceGuard:
         session_expires_at: Optional[float] = None,
         operation_type: str = "inference",
         is_disconnected: Optional[Callable[[], bool]] = None,
+        fallback_fn: Optional[Callable[[], Any]] = None,
         **kwargs: Any,
     ) -> T:
         """
@@ -544,12 +779,35 @@ class InferenceResourceGuard:
                 deadline = now_mono + session_rem
                 capped_by_session = True
 
-        _, decision = self._evaluate_pressure()
+        snap, decision = self._evaluate_pressure()
+        h_dec = self.hybrid_controller.evaluate(snap)
+        if self.ahre_config.enabled and h_dec.critical_pressure and not h_dec.use_dictionary:
+            with self._lock:
+                self._total_overloads += 1
+            raise InferenceOverloadError(
+                "Service is temporarily under critical load. Please try again shortly.",
+                error_code="RESOURCE_PRESSURE_CRITICAL",
+            )
+        if (
+            self.ahre_config.enabled
+            and h_dec.use_dictionary
+            and fallback_fn is not None
+        ):
+            if self.ahre_config.fallback_for_eligible_waiting_requests:
+                self.migrate_eligible_waiting_ops()
+            return self.run_dictionary_guarded(
+                fallback_fn,
+                session_expires_at=session_expires_at,
+                is_disconnected=is_disconnected,
+                trigger_reason="resource",
+                critical_pressure=h_dec.critical_pressure,
+            )
 
         joined_existing = False
         waiter_id = uuid.uuid4().hex[:12]
         waiter_session_reserved = False
         op: Optional[InferenceOperationRecord] = None
+        saturation_fallback = False
 
         with self._lock:
             if self._shutting_down:
@@ -578,53 +836,80 @@ class InferenceResourceGuard:
 
             if op is None:
                 if decision.reject_critical:
-                    self._total_overloads += 1
-                    raise InferenceOverloadError(
-                        "AI service is temporarily under critical load. Please try again shortly.",
-                        error_code="RESOURCE_PRESSURE_CRITICAL",
+                    if (
+                        self.ahre_config.enabled
+                        and self.ahre_config.fallback_on_queue_saturation
+                        and fallback_fn is not None
+                    ):
+                        saturation_fallback = True
+                    else:
+                        self._total_overloads += 1
+                        raise InferenceOverloadError(
+                            "AI service is temporarily under critical load. Please try again shortly.",
+                            error_code="RESOURCE_PRESSURE_CRITICAL",
+                        )
+
+                if not saturation_fallback:
+                    op = create_operation_record(
+                        fn=fn,
+                        args=args,
+                        kwargs=kwargs,
+                        tenant_id=tenant_id or "__default__",
+                        business_id=business_id or tenant_id or "__default__",
+                        session_jti=session_jti,
+                        operation_type=operation_type,
+                        deadline_monotonic=now_mono + timeout,
+                        session_expires_at=session_expires_at,
+                        dedup_key=cache_key,
+                        cache_ttl_seconds=cache_ttl_seconds,
+                        fallback_fn=fallback_fn,
+                    )
+                    op.register_waiter(waiter_id, session_expires_at)
+
+                    effective_cap = min(self.max_concurrency, max(0, decision.effective_concurrency))
+                    can_run_immediately = (
+                        not decision.should_queue_on_arrival
+                        and effective_cap > 0
+                        and self._active_workers < effective_cap
+                        and self._queue.total_queued == 0
                     )
 
-                op = create_operation_record(
-                    fn=fn,
-                    args=args,
-                    kwargs=kwargs,
-                    tenant_id=tenant_id or "__default__",
-                    business_id=business_id or tenant_id or "__default__",
-                    session_jti=session_jti,
-                    operation_type=operation_type,
-                    deadline_monotonic=now_mono + timeout,
-                    session_expires_at=session_expires_at,
-                    dedup_key=cache_key,
-                    cache_ttl_seconds=cache_ttl_seconds,
-                )
-                op.register_waiter(waiter_id, session_expires_at)
+                    if can_run_immediately:
+                        self._total_admitted += 1
+                        self._queue.increment_session_pending(session_jti)
+                        if cache_key:
+                            self._inflight_by_dedup[cache_key] = op
+                        self._submit_to_executor_locked(op, now_mono)
+                    else:
+                        try:
+                            self._queue.enqueue(op, now_mono)
+                        except InferenceOverloadError:
+                            if (
+                                self.ahre_config.enabled
+                                and self.ahre_config.fallback_on_queue_saturation
+                                and fallback_fn is not None
+                            ):
+                                saturation_fallback = True
+                            else:
+                                self._total_overloads += 1
+                                raise
+                        if not saturation_fallback:
+                            self._total_admitted += 1
+                            self._total_queued += 1
+                            self._queue.increment_session_pending(session_jti)
+                            if cache_key:
+                                self._inflight_by_dedup[cache_key] = op
+                            self._cond.notify_all()
 
-                effective_cap = min(self.max_concurrency, max(0, decision.effective_concurrency))
-                can_run_immediately = (
-                    not decision.should_queue_on_arrival
-                    and effective_cap > 0
-                    and self._active_workers < effective_cap
-                    and self._queue.total_queued == 0
-                )
-
-                if can_run_immediately:
-                    self._total_admitted += 1
-                    self._queue.increment_session_pending(session_jti)
-                    if cache_key:
-                        self._inflight_by_dedup[cache_key] = op
-                    self._submit_to_executor_locked(op, now_mono)
-                else:
-                    try:
-                        self._queue.enqueue(op, now_mono)
-                    except InferenceOverloadError:
-                        self._total_overloads += 1
-                        raise
-                    self._total_admitted += 1
-                    self._total_queued += 1
-                    self._queue.increment_session_pending(session_jti)
-                    if cache_key:
-                        self._inflight_by_dedup[cache_key] = op
-                    self._cond.notify_all()
+        if saturation_fallback:
+            assert fallback_fn is not None
+            return self.run_dictionary_guarded(
+                fallback_fn,
+                session_expires_at=session_expires_at,
+                is_disconnected=is_disconnected,
+                trigger_reason="queue_saturation",
+                critical_pressure=decision.reject_critical,
+            )
 
         assert op is not None
         # Wait for operation completion while respecting caller deadline, session expiry, and client disconnect
@@ -726,13 +1011,18 @@ class InferenceResourceGuard:
 
     def get_metrics(self) -> Dict[str, Any]:
         snap, decision = self._evaluate_pressure()
+        h_dec = self.hybrid_controller.evaluate(snap)
+        hm = self.hybrid_controller.get_metrics()
         pm = self.pressure_controller.get_metrics()
+        with self._dict_lock:
+            active_dict = self._active_dictionary
         with self._lock:
             now_mono = time.monotonic()
             queued = self._queue.total_queued
             active = self._active_workers
             avg_wait = round(self._wait_ms_sum / self._wait_samples, 2) if self._wait_samples else 0.0
             avg_exec = round(self._exec_ms_sum / self._exec_samples, 2) if self._exec_samples else 0.0
+            avg_dict = round(self._dict_ms_sum / self._dict_samples, 2) if self._dict_samples else 0.0
             return {
                 "aqrm_enabled": self.config.enabled,
                 "max_concurrency": self.max_concurrency,
@@ -767,6 +1057,33 @@ class InferenceResourceGuard:
                 "max_external_llm_queue_depth": self.config.external_llm_max_queue_depth,
                 "external_llm_overloads": self._external_llm_overloads,
                 "external_llm_timeouts": self._external_llm_timeouts,
+                "ahre": {
+                    "ahre_enabled": self.ahre_config.enabled,
+                    "current_mode": h_dec.mode.value,
+                    "mode_reason": h_dec.reason,
+                    "cpu_dictionary_threshold": self.ahre_config.cpu_dictionary_threshold,
+                    "ram_dictionary_threshold": self.ahre_config.ram_dictionary_threshold,
+                    "cpu_ai_recovery_threshold": self.ahre_config.cpu_ai_recovery_threshold,
+                    "ram_ai_recovery_threshold": self.ahre_config.ram_ai_recovery_threshold,
+                    "recovery_duration_seconds": self.ahre_config.recovery_duration_seconds,
+                    "cpu_utilization_percent": round(snap.effective_cpu_percent, 2),
+                    "ram_utilization_percent": round(snap.effective_ram_percent, 2),
+                    "ai_mode_requests": self._ai_mode_requests,
+                    "dictionary_mode_requests": self._dictionary_mode_requests,
+                    "resource_triggered_fallbacks": self._resource_triggered_fallbacks,
+                    "queue_saturation_fallbacks": self._queue_saturation_fallbacks,
+                    "external_llm_fallbacks": self._external_llm_fallbacks,
+                    "migrated_waiting_ops": self._migrated_waiting_ops,
+                    "mode_transition_count": hm["mode_transition_count"],
+                    "ai_mode_duration_s": hm["ai_mode_duration_s"],
+                    "dictionary_mode_duration_s": hm["dictionary_mode_duration_s"],
+                    "dictionary_generation_latency_ms": avg_dict,
+                    "ai_generation_latency_ms": avg_exec,
+                    "failed_fallbacks": self._failed_fallbacks,
+                    "expired_before_fallback": self._expired_before_fallback,
+                    "avoided_expensive_inferences": self._avoided_expensive_inferences,
+                    "active_dictionary_workers": active_dict,
+                },
                 "resource": snap.to_metrics_dict(),
             }
 
