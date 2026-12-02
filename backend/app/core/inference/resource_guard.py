@@ -18,6 +18,7 @@ import hashlib
 import os
 import threading
 import time
+import uuid
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, Optional, Tuple, TypeVar
@@ -83,6 +84,7 @@ class InferenceResourceGuard:
             max_tenant_queue_depth=resolved_tenant_queue,
             max_session_pending=base_cfg.max_session_pending,
             external_llm_max_concurrency=base_cfg.external_llm_max_concurrency,
+            external_llm_max_queue_depth=base_cfg.external_llm_max_queue_depth,
             execution_timeout_seconds=resolved_timeout,
             queue_wait_timeout_seconds=min(base_cfg.queue_wait_timeout_seconds, resolved_timeout),
             min_available_mb=base_cfg.min_available_mb,
@@ -111,11 +113,14 @@ class InferenceResourceGuard:
             max_workers=self.max_concurrency,
             thread_name_prefix="aqrm-inference",
         )
-        self._external_llm_sem = threading.BoundedSemaphore(self.config.external_llm_max_concurrency)
-
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
+        self._ext_cond = threading.Condition(threading.Lock())
         self._active_workers = 0
+        self._active_external_llm = 0
+        self._queued_external_llm = 0
+        self._external_llm_overloads = 0
+        self._external_llm_timeouts = 0
         self._inflight_by_dedup: Dict[str, InferenceOperationRecord] = {}
         self._cache: "OrderedDict[str, Tuple[float, Any]]" = OrderedDict()
 
@@ -394,31 +399,111 @@ class InferenceResourceGuard:
         fn: Callable[..., T],
         *args: Any,
         overall_deadline_monotonic: Optional[float] = None,
+        session_jti: Optional[str] = None,
         session_expires_at: Optional[float] = None,
+        is_disconnected: Optional[Callable[[], bool]] = None,
         **kwargs: Any,
     ) -> T:
         """
         Executes a bounded external LLM HTTPS call without holding a local CPU PyTorch inference slot.
-        Enforces overall request deadline and CSTO session expiration.
+        Enforces bounded active concurrency + bounded pending queue depth, per-session limit,
+        cooperative disconnect/expiry checks, and the overall request deadline.
         """
         if session_expires_at is not None and time.time() >= session_expires_at:
             raise SessionExpiredWhileQueuedError()
 
-        wait_budget = max(0.05, (overall_deadline_monotonic - time.monotonic()) if overall_deadline_monotonic is not None else self.execution_timeout)
-        acquired = self._external_llm_sem.acquire(timeout=min(wait_budget, self.config.queue_wait_timeout_seconds))
-        if not acquired:
-            raise InferenceOverloadError(
-                "External AI generation slots are currently busy. Please retry shortly.",
-                error_code="QUEUE_CAPACITY_REACHED",
-            )
+        max_active = self.config.external_llm_max_concurrency
+        max_pending = self.config.external_llm_max_queue_depth
+        deadline = (
+            overall_deadline_monotonic
+            if overall_deadline_monotonic is not None
+            else (time.monotonic() + self.execution_timeout)
+        )
+        if session_expires_at is not None:
+            deadline = min(deadline, time.monotonic() + max(0.01, session_expires_at - time.time()))
+
+        session_reserved = False
+        if session_jti:
+            with self._lock:
+                if not self._queue.can_admit_session(session_jti):
+                    self._total_overloads += 1
+                    raise InferenceOverloadError(
+                        "Your previous request is still finishing. Please wait a moment.",
+                        error_code="INFERENCE_OVERLOADED",
+                        retry_after=2,
+                    )
+                self._queue.increment_session_pending(session_jti)
+                session_reserved = True
+
+        acquired_slot = False
+        queued = False
         try:
+            with self._ext_cond:
+                if self._active_external_llm + self._queued_external_llm >= max_active + max_pending:
+                    self._external_llm_overloads += 1
+                    with self._lock:
+                        self._total_overloads += 1
+                    raise InferenceOverloadError(
+                        "External AI generation queue is full. Please try again shortly.",
+                        error_code="QUEUE_CAPACITY_REACHED",
+                    )
+                if self._active_external_llm < max_active and self._queued_external_llm == 0:
+                    self._active_external_llm += 1
+                    acquired_slot = True
+                else:
+                    self._queued_external_llm += 1
+                    queued = True
+                    while self._active_external_llm >= max_active:
+                        rem = deadline - time.monotonic()
+                        if rem <= 0:
+                            break
+                        self._ext_cond.wait(timeout=min(0.1, rem))
+                        if session_expires_at is not None and time.time() >= session_expires_at:
+                            raise SessionExpiredWhileQueuedError()
+                        if is_disconnected is not None:
+                            try:
+                                if is_disconnected():
+                                    raise InferenceTimeoutError("Client disconnected.", error_code="CANCELLED")
+                            except InferenceTimeoutError:
+                                raise
+                            except Exception:
+                                pass
+                        if self._shutting_down:
+                            raise InferenceOverloadError("Service shutting down.", error_code="INFERENCE_OVERLOADED")
+                    if self._active_external_llm < max_active:
+                        self._queued_external_llm = max(0, self._queued_external_llm - 1)
+                        queued = False
+                        self._active_external_llm += 1
+                        acquired_slot = True
+                    else:
+                        self._queued_external_llm = max(0, self._queued_external_llm - 1)
+                        queued = False
+                        self._external_llm_timeouts += 1
+                        if session_expires_at is not None and time.time() >= session_expires_at:
+                            raise SessionExpiredWhileQueuedError()
+                        raise InferenceTimeoutError(
+                            "External AI generation timed out waiting for network capacity.",
+                            error_code="QUEUE_WAIT_TIMEOUT",
+                        )
+
             if session_expires_at is not None and time.time() >= session_expires_at:
                 raise SessionExpiredWhileQueuedError()
-            if overall_deadline_monotonic is not None and time.monotonic() >= overall_deadline_monotonic:
+            if time.monotonic() >= deadline:
+                with self._ext_cond:
+                    self._external_llm_timeouts += 1
                 raise InferenceTimeoutError("Inference request deadline exceeded before LLM call.", error_code="QUEUE_WAIT_TIMEOUT")
             return fn(*args, **kwargs)
         finally:
-            self._external_llm_sem.release()
+            if queued or acquired_slot:
+                with self._ext_cond:
+                    if queued:
+                        self._queued_external_llm = max(0, self._queued_external_llm - 1)
+                    if acquired_slot:
+                        self._active_external_llm = max(0, self._active_external_llm - 1)
+                    self._ext_cond.notify_all()
+            if session_reserved and session_jti:
+                with self._lock:
+                    self._queue.decrement_session_pending(session_jti)
 
     def run_guarded(
         self,
@@ -462,6 +547,8 @@ class InferenceResourceGuard:
         _, decision = self._evaluate_pressure()
 
         joined_existing = False
+        waiter_id = uuid.uuid4().hex[:12]
+        waiter_session_reserved = False
         op: Optional[InferenceOperationRecord] = None
 
         with self._lock:
@@ -469,11 +556,23 @@ class InferenceResourceGuard:
                 self._total_overloads += 1
                 raise InferenceOverloadError("Service is restarting. Please retry shortly.", error_code="INFERENCE_OVERLOADED")
 
-            # Coalesce identical active/queued requests if cache_key matches
+            # Enforce per-session pending ceiling BEFORE coalescing so sessions cannot bypass max_session_pending=1
+            if not self._queue.can_admit_session(session_jti):
+                self._total_overloads += 1
+                raise InferenceOverloadError(
+                    "Your previous request is still finishing. Please wait a moment.",
+                    error_code="INFERENCE_OVERLOADED",
+                    retry_after=2,
+                )
+
+            # Coalesce identical active/queued requests from another valid consumer if cache_key matches
             if cache_key and cache_key in self._inflight_by_dedup:
                 existing = self._inflight_by_dedup[cache_key]
                 if not existing.done_event.is_set() and not existing.cancelled_event.is_set():
-                    existing.active_waiters += 1
+                    existing.register_waiter(waiter_id, session_expires_at)
+                    existing.deadline_monotonic = max(existing.deadline_monotonic, now_mono + timeout)
+                    self._queue.increment_session_pending(session_jti)
+                    waiter_session_reserved = bool(session_jti)
                     op = existing
                     joined_existing = True
 
@@ -485,14 +584,6 @@ class InferenceResourceGuard:
                         error_code="RESOURCE_PRESSURE_CRITICAL",
                     )
 
-                if not self._queue.can_admit_session(session_jti):
-                    self._total_overloads += 1
-                    raise InferenceOverloadError(
-                        "Your previous request is still finishing. Please wait a moment.",
-                        error_code="INFERENCE_OVERLOADED",
-                        retry_after=2,
-                    )
-
                 op = create_operation_record(
                     fn=fn,
                     args=args,
@@ -501,11 +592,12 @@ class InferenceResourceGuard:
                     business_id=business_id or tenant_id or "__default__",
                     session_jti=session_jti,
                     operation_type=operation_type,
-                    deadline_monotonic=deadline,
+                    deadline_monotonic=now_mono + timeout,
                     session_expires_at=session_expires_at,
                     dedup_key=cache_key,
                     cache_ttl_seconds=cache_ttl_seconds,
                 )
+                op.register_waiter(waiter_id, session_expires_at)
 
                 effective_cap = min(self.max_concurrency, max(0, decision.effective_concurrency))
                 can_run_immediately = (
@@ -536,70 +628,85 @@ class InferenceResourceGuard:
 
         assert op is not None
         # Wait for operation completion while respecting caller deadline, session expiry, and client disconnect
-        while True:
-            rem = deadline - time.monotonic()
-            if rem <= 0 or op.done_event.wait(timeout=min(0.15, rem)):
-                break
+        try:
+            while True:
+                rem = deadline - time.monotonic()
+                if rem <= 0 or op.done_event.wait(timeout=min(0.15, rem)):
+                    break
 
-            now_ep = time.time()
-            if session_expires_at is not None and now_ep >= session_expires_at:
-                self._caller_abort_waiter(op, is_expiry=True)
-                raise SessionExpiredWhileQueuedError()
+                now_ep = time.time()
+                if session_expires_at is not None and now_ep >= session_expires_at:
+                    self._caller_abort_waiter(op, is_expiry=True, waiter_id=waiter_id)
+                    raise SessionExpiredWhileQueuedError()
 
-            if is_disconnected is not None:
-                try:
-                    if is_disconnected():
-                        self._caller_abort_waiter(op, is_expiry=False)
-                        raise InferenceTimeoutError("Client disconnected.", error_code="CANCELLED")
-                except InferenceTimeoutError:
-                    raise
-                except Exception:
-                    pass
+                if is_disconnected is not None:
+                    try:
+                        if is_disconnected():
+                            self._caller_abort_waiter(op, is_expiry=False, waiter_id=waiter_id)
+                            raise InferenceTimeoutError("Client disconnected.", error_code="CANCELLED")
+                    except InferenceTimeoutError:
+                        raise
+                    except Exception:
+                        pass
 
-            if time.monotonic() >= deadline:
-                break
+                if time.monotonic() >= deadline:
+                    break
 
-        if not op.done_event.is_set():
-            is_exp = capped_by_session or (session_expires_at is not None and time.time() >= session_expires_at)
-            self._caller_abort_waiter(op, is_expiry=is_exp)
-            if is_exp:
-                raise SessionExpiredWhileQueuedError()
-            raise InferenceTimeoutError(
-                f"Inference exceeded execution deadline of {timeout:.1f}s.",
-                error_code="QUEUE_WAIT_TIMEOUT",
-            )
-
-        if session_expires_at is not None and time.time() >= session_expires_at:
-            raise SessionExpiredWhileQueuedError()
-
-        if op.error is not None:
-            if isinstance(op.error, SessionExpiredWhileQueuedError) and session_jti != op.session_jti:
-                # An unrelated coalesced session expired; do not poison this still-valid caller.
-                return self.run_guarded(
-                    fn,
-                    *args,
-                    cache_key=cache_key,
-                    cache_ttl_seconds=cache_ttl_seconds,
-                    timeout_seconds=max(0.2, deadline - time.monotonic()),
-                    tenant_id=tenant_id,
-                    business_id=business_id,
-                    session_jti=session_jti,
-                    session_expires_at=session_expires_at,
-                    operation_type=operation_type,
-                    is_disconnected=is_disconnected,
-                    **kwargs,
+            if not op.done_event.is_set():
+                is_exp = capped_by_session or (session_expires_at is not None and time.time() >= session_expires_at)
+                self._caller_abort_waiter(op, is_expiry=is_exp, waiter_id=waiter_id)
+                if is_exp:
+                    raise SessionExpiredWhileQueuedError()
+                raise InferenceTimeoutError(
+                    f"Inference exceeded execution deadline of {timeout:.1f}s.",
+                    error_code="QUEUE_WAIT_TIMEOUT",
                 )
-            raise op.error
 
-        if joined_existing:
-            with self._lock:
-                self._total_cache_hits += 1
-        return op.result
+            if session_expires_at is not None and time.time() >= session_expires_at:
+                self._caller_abort_waiter(op, is_expiry=True, waiter_id=waiter_id)
+                raise SessionExpiredWhileQueuedError()
 
-    def _caller_abort_waiter(self, op: InferenceOperationRecord, is_expiry: bool) -> None:
+            if op.error is not None:
+                if isinstance(op.error, SessionExpiredWhileQueuedError) and session_jti != op.session_jti:
+                    return self.run_guarded(
+                        fn,
+                        *args,
+                        cache_key=cache_key,
+                        cache_ttl_seconds=cache_ttl_seconds,
+                        timeout_seconds=max(0.2, deadline - time.monotonic()),
+                        tenant_id=tenant_id,
+                        business_id=business_id,
+                        session_jti=session_jti,
+                        session_expires_at=session_expires_at,
+                        operation_type=operation_type,
+                        is_disconnected=is_disconnected,
+                        **kwargs,
+                    )
+                raise op.error
+
+            if joined_existing:
+                with self._lock:
+                    self._total_cache_hits += 1
+            return op.result
+        finally:
+            if waiter_session_reserved and session_jti:
+                with self._lock:
+                    self._queue.decrement_session_pending(session_jti)
+
+    def _caller_abort_waiter(
+        self,
+        op: InferenceOperationRecord,
+        is_expiry: bool,
+        waiter_id: Optional[str] = None,
+    ) -> None:
         with self._lock:
-            op.active_waiters = max(0, op.active_waiters - 1)
-            if op.active_waiters == 0 and op.state == OperationState.QUEUED:
+            if waiter_id is not None:
+                remaining_waiters = op.remove_waiter(waiter_id)
+            else:
+                op.active_waiters = max(0, op.active_waiters - 1)
+                remaining_waiters = op.active_waiters
+
+            if remaining_waiters == 0 and op.state == OperationState.QUEUED:
                 op.cancelled_event.set()
                 removed = self._queue.remove(op)
                 if removed:
@@ -611,8 +718,7 @@ class InferenceResourceGuard:
                             OperationState.TIMED_OUT,
                             InferenceTimeoutError("Inference timed out or client disconnected while queued.", error_code="QUEUE_WAIT_TIMEOUT"),
                         )
-            elif op.state == OperationState.RUNNING:
-                # Cannot kill active C/PyTorch call; keep slot accounted until worker exits, track caller timeout
+            elif op.state == OperationState.RUNNING or remaining_waiters > 0:
                 if is_expiry:
                     self._total_expired += 1
                 else:
@@ -655,6 +761,12 @@ class InferenceResourceGuard:
                 "avg_inference_ms": avg_exec,
                 "cache_size": len(self._cache),
                 "monitoring_failures": self.monitor.monitoring_failures,
+                "active_external_llm": self._active_external_llm,
+                "queued_external_llm": self._queued_external_llm,
+                "max_external_llm_concurrency": self.config.external_llm_max_concurrency,
+                "max_external_llm_queue_depth": self.config.external_llm_max_queue_depth,
+                "external_llm_overloads": self._external_llm_overloads,
+                "external_llm_timeouts": self._external_llm_timeouts,
                 "resource": snap.to_metrics_dict(),
             }
 

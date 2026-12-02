@@ -62,8 +62,14 @@ def _snap(
 def _clean_csto_aqrm_state():
     review_service._rate_limits.clear()
     inference_guard.clear_cache()
+    inference_guard.pressure_controller._state = PressureState.NORMAL
+    inference_guard.pressure_controller._recovery_since = None
+    inference_guard.pressure_controller._cpu_high_since = None
     yield
     inference_guard.monitor.set_simulated_snapshot(None)
+    inference_guard.pressure_controller._state = PressureState.NORMAL
+    inference_guard.pressure_controller._recovery_since = None
+    inference_guard.pressure_controller._cpu_high_since = None
     review_service._rate_limits.clear()
     inference_guard.clear_cache()
 
@@ -136,13 +142,36 @@ def test_aqrm_monitor_failure_and_staleness_never_report_zero(monkeypatch):
     assert snap.is_stale is True
     assert snap.effective_cpu_percent >= 60.0  # Conservative non-zero fallback
     assert snap.effective_ram_percent >= 60.0
+    assert snap.ram_metrics_available is False
     assert mon.monitoring_failures >= 1
 
-    # Controller evaluates degraded snapshot conservatively (ELEVATED, never unbounded NORMAL)
+    # When memory safety cannot be established, controller MUST fail closed (CRITICAL, 0 admissions)
     ctrl = AdaptivePressureController(AQRMConfig())
     dec = ctrl.evaluate(snap, now_monotonic=100.0)
-    assert dec.state == PressureState.ELEVATED
-    assert dec.effective_concurrency == 1
+    assert dec.state == PressureState.CRITICAL
+    assert dec.effective_concurrency == 0
+    assert dec.reject_critical is True
+
+    # CPU-only degradation with verified healthy memory -> conservative ELEVATED cap (1)
+    cpu_only_fail = ResourceSnapshot(
+        sampled_at_monotonic=100.0,
+        sampled_at_epoch=1700000000.0,
+        host_cpu_percent=65.0,
+        effective_cpu_percent=65.0,
+        cpu_quota_cores=None,
+        host_ram_percent=40.0,
+        effective_ram_percent=40.0,
+        available_ram_mb=2048.0,
+        total_effective_ram_mb=4096.0,
+        process_rss_mb=350.0,
+        cpu_metrics_available=False,
+        ram_metrics_available=True,
+        monitoring_healthy=False,
+        is_stale=False,
+    )
+    dec_cpu = AdaptivePressureController(AQRMConfig()).evaluate(cpu_only_fail, now_monotonic=101.0)
+    assert dec_cpu.state == PressureState.ELEVATED
+    assert dec_cpu.effective_concurrency == 1
 
 
 # ─── 2. ADAPTIVE CONTROLLER & HYSTERESIS TESTS ───────────────────────────────

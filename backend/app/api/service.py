@@ -404,7 +404,9 @@ class ReviewService:
                 validated_ideas = inference_guard.run_external_llm_call(
                     _exec_ideas,
                     overall_deadline_monotonic=overall_dl,
+                    session_jti=session_jti,
                     session_expires_at=session_expires_at,
+                    is_disconnected=is_disconnected,
                 )
                 inference_guard._cache_set(ideas_cache_key, validated_ideas, 30.0)
         else:
@@ -557,6 +559,7 @@ class ReviewService:
                         _synthesize_draft,
                         overall_deadline_monotonic=overall_deadline,
                         session_expires_at=session_expires_at,
+                        is_disconnected=is_disconnected,
                     )
                 else:
                     draft, provider = _synthesize_draft()
@@ -590,7 +593,9 @@ class ReviewService:
                 first_draft = inference_guard.run_external_llm_call(
                     _synthesize_draft,
                     overall_deadline_monotonic=overall_deadline,
+                    session_jti=session_jti,
                     session_expires_at=session_expires_at,
+                    is_disconnected=is_disconnected,
                 )
                 remaining = max(0.2, overall_deadline - time.monotonic())
                 wf_result = inference_guard.run_guarded(

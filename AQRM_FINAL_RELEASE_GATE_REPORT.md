@@ -3,7 +3,7 @@
 **Feature Branch:** `feat/product-a-aqrm-adaptive-queue`  
 **Verified Baseline:** `e5a57b6` (`main`, merged CSTO `feat/product-a-csto-session-security` @ `b63662e`)  
 **Report Date:** 2026-12-02  
-**Release-Readiness Verdict:** **STAGING & CHROME VERIFIED — CONDITIONAL RELEASE GATE (`READY FOR MERGE WITH DOCUMENTED INFRASTRUCTURE GATES`)** *(Production deploy unauthorized; pending Linux CI + CPU-only Linux RAM verification + physical mobile locked-phone test)*
+**Release-Readiness Verdict:** **COMPLETE WITH DOCUMENTED INFRASTRUCTURE GATES** *(Phase 11 accepted on `feat/product-a-aqrm-adaptive-queue`; staging & Chrome verified; production deployment assessed separately; pending Linux CI Valkey tests + CPU-only Linux RAM measurement + POSIX symlink check + physical mobile locked-phone test)*
 
 ---
 
@@ -198,3 +198,39 @@ Models loaded cleanly (`1,398.61 MB` RSS after model warm load, `1,457.78 MB` fi
 - **Memory Reality:** Both real RoBERTa/DistilBERT models consume **~`1,398.6 MB` RSS** idle and **~`1,457.8 MB` RSS** under test concurrency on Windows. **Do NOT deploy the complete AI backend co-located onto a 1 GB Oracle Cloud server**; provisioning requires `>= 2.5–4 GB` RAM (or external inference offload) plus Linux CPU-only container RSS benchmarking.
 - **Process-Local Queue Scope:** In-process queue is not shared across multiple containers and is non-durable across worker restarts (acceptable for short 8s interactive review requests). Single-worker enforcement (`WEB_CONCURRENCY=1` / `--workers 1`) remains active.
 - **Clean Rollback Procedure:** `git checkout feat/product-a-aqrm-adaptive-queue && git revert --no-commit e5a57b6..HEAD` (restoring exact CSTO `e5a57b6` baseline cleanly without DB migration rollback), followed by frontend rebuild + service restart.
+
+---
+
+## 18. AQRM Phase 11 — Final Acceptance & Module Closure
+
+### 18.1 Phase 11 Hardening Summary (`backend/app/core/inference/` & `backend/app/api/service.py`)
+1. **Deadline vs Sustained Pressure & Recovery Compatibility (Task 1):** Verified `request_timeout_seconds = 8.0s`, `cpu_high_sustained_seconds = 5.0s`, and `recovery_stable_seconds = 10.0s`. During `RECOVERY` (`< 70%` CPU & `< 75%` RAM), bounded `effective_concurrency = 1` dispatch allows queued requests to execute safely before their `8.0s` deadline rather than holding them blocked for the full `10.0s` stabilization window.
+2. **Independent CPU vs RAM Sensor Failure Isolation (Task 2):** Split CPU and RAM sampling into independent `try/except` blocks in `resource_monitor.py` (`cpu_metrics_available`, `ram_metrics_available`), added corrupt cgroup value rejection (negative/`NaN`/usage > `2x` limit), and removed the unsafe fallback that reported healthy RAM on failure (`available_ram_mb = -1.0`). In `pressure_controller.py`, unknown/missing/stale RAM fails closed (`PressureState.CRITICAL`, `effective_concurrency = 0`, `reject_critical = True`, `reason="memory_safety_unknown_fail_closed"`), while CPU-only failure with verified healthy RAM degrades conservatively to `PressureState.ELEVATED` (`effective_concurrency = 1`). `set_simulated_snapshot(None)` refreshes a live snapshot synchronously.
+3. **Exact Threshold Boundary Verification & Bounded Recovery Observation (Task 3):** Verified exact `79%`, `80%`, `81%`, `90%`, `95%` boundaries independently for CPU and RAM, and verified bounded dispatch (`concurrency = 1`) during the `RECOVERY` observation window.
+4. **External Cloud LLM Queue Bound & Per-Session Isolation (Task 4):** Added `external_llm_max_queue_depth = 16` (`AQRM_EXTERNAL_LLM_MAX_QUEUE_DEPTH`) alongside `external_llm_max_concurrency = 8` in `aqrm_config.py`, and replaced the raw `BoundedSemaphore` in `resource_guard.py` `run_external_llm_call()` with condition-bounded active/queued tracking (`_active_external_llm`, `_queued_external_llm`, `_external_llm_overloads`, `_external_llm_timeouts`), per-session pending limit enforcement, disconnect/expiry polling, and telemetry counters passed from `service.py` (`session_jti`, `is_disconnected`).
+5. **Coalescing Anti-Bypass & Independent Expiry / Disconnect Isolation (Tasks 5–6):** Moved `can_admit_session(session_jti)` BEFORE single-flight coalescing so a single customer session cannot bypass `max_session_pending = 1`. Added per-waiter `waiter_expiries` (`register_waiter()`, `remove_waiter()`, `is_session_expired()`) and kept `op.deadline_monotonic` independent so an expired or disconnected first customer never cancels a coalesced operation required by a second valid customer; if all waiters expire before execution, zero inference executes.
+6. **Clean Async Disconnect Watcher Cancellation (Task 7):** Verified `_run_inference_off_loop` cancels and cleans up its disconnect watcher task with zero leaked `asyncio` tasks across repeated disconnects/completions.
+7. **Admin Telemetry Endpoint Security (Task 8):** Verified `GET /api/platform/security-shield/aqrm/metrics` rejects anonymous (`401`), customer tokens (`401`), and regular tenant owners (`403`), permitting only authenticated platform admins (`200`) with sanitized operational metrics.
+
+### 18.2 Phase 11 Verification & Benchmark Results
+- **AQRM Phase 11 & Core Compatibility Suite (`96 passed, 0 failed` in `14.96s`):** Executed `pytest` across `test_aqrm_phase11_acceptance.py` (13 test items), `test_aqrm_adaptive_queue.py`, `test_csto_session_lifecycle.py`, `test_csto_phase6_8_security.py`, `test_digital_card_frontend_flows.py`, `test_30_distinct_templates_verification.py`, `test_dynamic_templates.py`, and `test_two_tenant_e2e_workflow.py`.
+- **Platform, Auth, Shield & QR Regression Suite (`117 passed, 0 failed` in `29.29s`):** Executed `pytest` across `test_review_assistant.py`, `test_multi_tenant_auth.py`, `test_platform_admin_entitlements.py`, `test_hostile_security_scenarios.py`, `test_phase_a6_security_shield.py`, `test_multi_client_isolation.py`, and `test_stage2c_qr_integration.py`.
+- **Frontend Production Builds:** `NastaGhar/frontend` (`vite build` in `336ms`) and `Digital_Card/frontend` (`vite build` in `259ms`) succeeded cleanly after all changes.
+- **Chrome Browser E2E Acceptance (`10 / 10 passed`):** Verified live staging (`127.0.0.1:8000` + `192.168.1.5:5173` + `127.0.0.1:5174`) across normal flow, queue activation (`HTTP 503`/`202` queued banner), auto-recovery dispatch, multi-tenant fairness, overload banner + manual retry without retry storm, manual retry recovery, CSTO `240s` expiry overriding queue banner with `"Tap to refresh"`, Product B (`Digital_Card`) intact, and localized Hindi (`hi-IN`) & Gujarati (`gu-IN`) queue/overload UI.
+- **Real-Model Reproducibility & Sustained Overload Benchmark (PyTorch DistilBERT/RoBERTa + live `/healthz`):**
+  - **3-Trial Reproducibility (`c=2`, local CPU):** CSTO baseline `[33.25, 27.65, 32.82]` RPS (`p50 = [59.82, 64.86, 57.54] ms`) vs AQRM `[32.30, 31.67, 27.79]` RPS (`p50 = [59.09, 60.30, 64.47] ms`) — confirms unchanged normal-load speed (no artificial speedup claims).
+  - **Sustained `30`-Request Multi-Tenant Overload Wave (`84%` CPU -> `< 70%` recovery over `1.984s` across 4 tenants):** `22` succeeded, `8` fast bounded overload rejections, `0` timeouts, `p50 = 1196.23 ms`, `p95 = 1273.66 ms`, `p99 = 1282.77 ms`, `max_active_inference_observed = 1`, `avg_queue_wait_ms = 1001.36 ms`, `peak_rss_mb = 1506.34 MB`, `recovered_pressure_state = "RECOVERY"`.
+  - **Live `/healthz` under load (`15` samples):** `p50 = 15.73 ms`, `p95 = 58.62 ms`, `max = 58.62 ms`.
+- **Preservation & Integrity:** `git diff e5a57b6..HEAD --stat -- Digital_Card/ backend/app/api/qr_routes.py backend/app/core/qr/ NastaGhar/frontend/src/templates/` returned zero diff; `Project_Files/Data/nasta-ghar/reviews.sqlite3` SHA-256 verified unchanged at `4FE916F1CBD308844E753C7BEEFAE5D9A4ADA520C0CC7654C93CE2C0C094E744`.
+
+### 18.3 Documented Open Infrastructure Gates (Not Marked Passed)
+| Gate | Status | Reason / Exact Blocker |
+| --- | --- | --- |
+| Linux CI Valkey SEC-04 Distributed Tests | **BLOCKED** | Local Windows host has no Docker/Valkey/WSL; remote push awaits authorization. |
+| POSIX `test_backup_restore_symlink_rejection` | **SKIPPED** | Windows host lacks POSIX/admin symlink permissions in standard test user context. |
+| Physical Mobile Locked-Phone Test (`http://192.168.1.5:5173/b/test_cafe/review`) | **PENDING** | Awaiting physical mobile device lock/unlock & wake-from-sleep verification by project owner (staging daemons kept running). |
+| CPU-Only Linux Container RSS Measurement | **IMPLEMENTED / UNVERIFIED** | Verified Windows peak RSS (`1506.34 MB`); target CPU-only Linux container RSS must be measured on Linux CI/staging before sizing low-RAM VMs. |
+
+### 18.4 Final Closure & Merge Readiness
+- **Module Status:** **`COMPLETE WITH DOCUMENTED INFRASTRUCTURE GATES`** on `feat/product-a-aqrm-adaptive-queue`.
+- **Merge Readiness:** Code, tests, and local staging verification are complete and clean for review/merge onto `main` after the four open infrastructure gates above are executed in Linux CI / physical device testing. Production deployment remains **unstarted and assessed separately** (minimum `2.5–4 GB` RAM recommended when co-locating local Transformer models).

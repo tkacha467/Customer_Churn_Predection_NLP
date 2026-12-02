@@ -110,9 +110,12 @@ class AdaptivePressureController:
         avail_mb = snapshot.available_ram_mb
 
         with self._lock:
-            # 1. CRITICAL safety checks (immediate, bypass sustained timers)
+            # 1. CRITICAL safety checks (immediate, bypass sustained timers).
+            # Fail closed on local inference if memory safety cannot be established.
             if (
-                cpu >= self._cfg.critical_threshold
+                not snapshot.ram_metrics_available
+                or avail_mb < 0
+                or cpu >= self._cfg.critical_threshold
                 or ram >= self._cfg.critical_threshold
                 or avail_mb < self._cfg.critical_available_mb
             ):
@@ -124,11 +127,15 @@ class AdaptivePressureController:
                     effective_concurrency=0,
                     should_queue_on_arrival=False,
                     reject_critical=True,
-                    reason="critical_resource_or_memory_headroom",
+                    reason=(
+                        "memory_safety_unknown_fail_closed"
+                        if (not snapshot.ram_metrics_available or avail_mb < 0)
+                        else "critical_resource_or_memory_headroom"
+                    ),
                 )
 
-            # 2. Conservative fallback when monitoring is degraded or stale
-            if not snapshot.monitoring_healthy or snapshot.is_stale:
+            # 2. Conservative fallback when CPU monitoring or staleness degrades (with verified RAM headroom)
+            if not snapshot.monitoring_healthy or not snapshot.cpu_metrics_available or snapshot.is_stale:
                 self._recovery_since = None
                 # Even during monitoring failure, honor hard RAM/CPU safety above; cap concurrency tightly.
                 target = (

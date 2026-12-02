@@ -65,6 +65,7 @@ class AQRMConfig:
     max_tenant_queue_depth: int = 4
     max_session_pending: int = 1
     external_llm_max_concurrency: int = 8
+    external_llm_max_queue_depth: int = 16
 
     execution_timeout_seconds: float = 8.0
     queue_wait_timeout_seconds: float = 6.0
@@ -149,6 +150,7 @@ def load_aqrm_config() -> AQRMConfig:
         max_tenant_queue_depth=min(max_q, _env_int("AQRM_MAX_TENANT_QUEUE_DEPTH", 4, minimum=1)),
         max_session_pending=_env_int("AQRM_MAX_SESSION_PENDING", 1, minimum=1),
         external_llm_max_concurrency=_env_int("AQRM_EXTERNAL_LLM_MAX_CONCURRENCY", 8, minimum=1),
+        external_llm_max_queue_depth=_env_int("AQRM_EXTERNAL_LLM_MAX_QUEUE_DEPTH", 16, minimum=1),
         execution_timeout_seconds=timeout_s,
         queue_wait_timeout_seconds=_env_float("AQRM_QUEUE_WAIT_TIMEOUT_SECONDS", min(6.0, timeout_s), minimum=0.2),
         min_available_mb=_env_float("AQRM_MIN_AVAILABLE_MB", 256.0, minimum=64.0),

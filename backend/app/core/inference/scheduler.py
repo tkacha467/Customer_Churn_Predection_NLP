@@ -81,15 +81,32 @@ class InferenceOperationRecord:
     cancelled_event: threading.Event = field(default_factory=threading.Event)
     done_event: threading.Event = field(default_factory=threading.Event)
     active_waiters: int = 1
+    waiter_expiries: Dict[str, Optional[float]] = field(default_factory=dict)
     result: Any = None
     error: Optional[BaseException] = None
     started_at_monotonic: Optional[float] = None
     completed_at_monotonic: Optional[float] = None
 
+    def register_waiter(self, waiter_id: str, session_expires_at: Optional[float]) -> None:
+        self.waiter_expiries[waiter_id] = session_expires_at
+        self.active_waiters = max(self.active_waiters, len(self.waiter_expiries))
+
+    def remove_waiter(self, waiter_id: str) -> int:
+        if waiter_id in self.waiter_expiries:
+            self.waiter_expiries.pop(waiter_id, None)
+            self.active_waiters = len(self.waiter_expiries)
+        else:
+            self.active_waiters = max(0, self.active_waiters - 1)
+        return self.active_waiters
+
     def is_session_expired(self, now_epoch: Optional[float] = None) -> bool:
+        now_ep = now_epoch if now_epoch is not None else time.time()
+        if self.waiter_expiries:
+            # Stay alive as long as ANY active consumer remains valid (not expired).
+            return all(exp is not None and now_ep >= exp for exp in self.waiter_expiries.values())
         if self.session_expires_at is None:
             return False
-        return (now_epoch if now_epoch is not None else time.time()) >= self.session_expires_at
+        return now_ep >= self.session_expires_at
 
     def is_timed_out(self, now_mono: Optional[float] = None) -> bool:
         return (now_mono if now_mono is not None else time.monotonic()) >= self.deadline_monotonic
