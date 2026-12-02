@@ -177,6 +177,8 @@ export const UI_STRINGS = {
     thankYou: 'Thank you!',
     feedbackSentMsg: 'Your message has been sent directly to the team.',
     errorRefresh: 'Could not refresh live suggestions. You can retry or write your own review.',
+    preparingQueue: 'Preparing your review... This may take a moment.',
+    overloadMsg: "We're receiving more requests than usual. Please try again.",
     retry: '🔄 Retry',
     retrying: 'Retrying...',
     cookieMsg: 'Your review is copied when you choose it. Paste it into Google and submit it yourself.',
@@ -226,6 +228,8 @@ export const UI_STRINGS = {
     thankYou: 'धन्यवाद!',
     feedbackSentMsg: 'आपका संदेश सीधे टीम तक पहुँच गया है।',
     errorRefresh: 'लाइव सुझाव लोड नहीं हो सके। दोबारा कोशिश करें या अपनी समीक्षा लिखें।',
+    preparingQueue: 'आपकी समीक्षा तैयार हो रही है... कृपया थोड़ा इंतजार करें।',
+    overloadMsg: 'अभी सामान्य से अधिक अनुरोध आ रहे हैं। कृपया पुनः प्रयास करें।',
     retry: '🔄 दोबारा कोशिश करें',
     retrying: 'प्रयास जारी है...',
     cookieMsg: 'समीक्षा चुनने पर क्लिपबोर्ड पर कॉपी हो जाएगी। गूगल पर पेस्ट करके सबमिट करें।',
@@ -275,6 +279,8 @@ export const UI_STRINGS = {
     thankYou: 'આભાર!',
     feedbackSentMsg: 'તમારો સંદેશો સીધો ટીમ સુધી પહોંચી ગયો છે.',
     errorRefresh: 'લાઇવ સૂચનો લોડ થઈ શક્યા નથી. ફરી પ્રયાસ કરો અથવા તમારી પોતાની સમીક્ષા લખો.',
+    preparingQueue: 'તમારી સમીક્ષા તૈયાર થઈ રહી છે... કૃપા કરીને થોડી રાહ જુઓ.',
+    overloadMsg: 'હાલ સામાન્ય કરતાં વધુ વિનંતીઓ આવી રહી છે. કૃપા કરીને ફરી પ્રયાસ કરો.',
     retry: '🔄 ફરી પ્રયાસ કરો',
     retrying: 'પ્રયાસ ચાલુ છે...',
     cookieMsg: 'સમીક્ષા પસંદ કરતાં જ ક્લિપબોર્ડ પર કૉપિ થઈ જશે. ગૂગલ પર પેસ્ટ કરીને સબમિટ કરો.',
@@ -710,6 +716,7 @@ export default function CustomerReview({
   ));
   const [loadingIdeas, setLoadingIdeas] = useState(false);
   const [ideasError, setIdeasError] = useState(false);
+  const [ideasOverloaded, setIdeasOverloaded] = useState(false);
   const isFetchingIdeasRef = useRef(false);
   const [selectedIdeaId, setSelectedIdeaId] = useState(() => initialDraft?.selectedIdeaId || null);
   const fetchIdeasDebounceRef = useRef(null);
@@ -717,6 +724,7 @@ export default function CustomerReview({
   // Editor
   const [draftReview, setDraftReview] = useState(() => initialDraft?.draftReview || '');
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [generateOverloaded, setGenerateOverloaded] = useState(false);
 
   // Customer Session & CSTO (240-second absolute TTL & in-memory token)
   const [isSessionExpired, setIsSessionExpired] = useState(false);
@@ -782,7 +790,9 @@ export default function CustomerReview({
       feedbackAbortRef.current = null;
     }
     setLoadingIdeas(false);
+    setIdeasOverloaded(false);
     setIsRegenerating(false);
+    setGenerateOverloaded(false);
     setIsSubmittingPrivate(false);
     setIsSessionExpired(true);
   };
@@ -1224,6 +1234,7 @@ export default function CustomerReview({
     if (isFetchingIdeasRef.current) return;
     isFetchingIdeasRef.current = true;
     setLoadingIdeas(true);
+    setIdeasOverloaded(false);
     if (isManualRetry) setIdeasError(false);
 
     if (ideasAbortRef.current) {
@@ -1265,6 +1276,7 @@ export default function CustomerReview({
         if (data.ideas && Array.isArray(data.ideas) && data.ideas.length > 0) {
           setIdeas(data.ideas.slice(0, 3));
           setIdeasError(false);
+          setIdeasOverloaded(false);
         } else {
           setIdeasError(true);
         }
@@ -1275,6 +1287,9 @@ export default function CustomerReview({
             triggerSessionExpiry();
             return;
           }
+        }
+        if (res.status === 503) {
+          setIdeasOverloaded(true);
         }
         setIdeasError(true);
       }
@@ -1363,8 +1378,9 @@ export default function CustomerReview({
       triggerSessionExpiry();
       return;
     }
-    if (!customerSessionToken) return;
+    if (!customerSessionToken || isRegenerating) return;
     setIsRegenerating(true);
+    setGenerateOverloaded(false);
     if (generateAbortRef.current) {
       generateAbortRef.current.abort();
     }
@@ -1402,13 +1418,19 @@ export default function CustomerReview({
           return;
         }
       }
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (res.status === 503) {
+          setGenerateOverloaded(true);
+        }
+        return;
+      }
       const data = await res.json();
       if (isSessionExpiredRef.current || isDeadlineReached()) {
         triggerSessionExpiry();
         return;
       }
       if (data.review) {
+        setGenerateOverloaded(false);
         setDraftReview(data.review);
         saveDraft(businessId, { draftReview: data.review });
       }
@@ -1740,6 +1762,54 @@ export default function CustomerReview({
         )}
 
         <TemplateRenderer templateData={templateData} journeyState={journeyState} />
+
+        {/* AQRM non-intrusive localized queue / overload status */}
+        {(loadingIdeas || isRegenerating || ideasOverloaded || generateOverloaded) && (
+          <div
+            className="vt-aqrm-status-banner"
+            role={ideasOverloaded || generateOverloaded ? 'alert' : 'status'}
+            aria-live="polite"
+            style={{
+              position: 'fixed',
+              bottom: '16px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 45,
+              maxWidth: '420px',
+              width: 'calc(100% - 32px)',
+              background: 'rgba(15, 23, 42, 0.94)',
+              color: '#f8fafc',
+              border: '1px solid rgba(148, 163, 184, 0.25)',
+              borderRadius: '12px',
+              padding: '10px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              fontSize: '0.85rem',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.22)',
+            }}
+          >
+            <span>
+              {ideasOverloaded || generateOverloaded
+                ? t.overloadMsg
+                : t.preparingQueue}
+            </span>
+            {(ideasOverloaded || generateOverloaded) && (
+              <button
+                type="button"
+                className="ng-btn-retry-ideas"
+                disabled={loadingIdeas || isRegenerating}
+                onClick={() => {
+                  if (generateOverloaded) handleMakeNatural();
+                  else fetchAiIdeas(true);
+                }}
+              >
+                {loadingIdeas || isRegenerating ? t.retrying : t.retry}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Private Feedback Modal Overlay */}
         {showPrivate && (
@@ -2079,9 +2149,9 @@ export default function CustomerReview({
                   <h2 className="ng-section-title">{t.reviewIdeas}</h2>
                   <p className="ng-section-sub">{t.tapFavourite}</p>
                   {loadingIdeas && (
-                    <div className="ng-updating-badge">
+                    <div className="ng-updating-badge" role="status" aria-live="polite">
                       <span>✨</span>
-                      <span>{t.refiningIdeas}</span>
+                      <span>{t.preparingQueue}</span>
                     </div>
                   )}
                 </div>
@@ -2090,7 +2160,7 @@ export default function CustomerReview({
                   <div className="ng-ideas-error-banner" role="alert">
                     <div className="ng-ideas-error-content">
                       <span className="ng-ideas-error-icon">⚠️</span>
-                      <span className="ng-ideas-error-text">{t.errorRefresh}</span>
+                      <span className="ng-ideas-error-text">{ideasOverloaded ? t.overloadMsg : t.errorRefresh}</span>
                     </div>
                     <button
                       type="button"
@@ -2180,7 +2250,7 @@ export default function CustomerReview({
                     onClick={handleMakeNatural}
                     disabled={isRegenerating || !draftReview.trim()}
                   >
-                    {isRegenerating ? t.refiningNatural : t.makeNatural}
+                    {isRegenerating ? t.preparingQueue : t.makeNatural}
                   </button>
                   <button
                     type="button"
@@ -2190,6 +2260,23 @@ export default function CustomerReview({
                     {t.backToIdeas}
                   </button>
                 </div>
+
+                {generateOverloaded && !isRegenerating && (
+                  <div className="ng-ideas-error-banner" role="alert" style={{ marginBottom: '12px' }}>
+                    <div className="ng-ideas-error-content">
+                      <span className="ng-ideas-error-icon">⚠️</span>
+                      <span className="ng-ideas-error-text">{t.overloadMsg}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="ng-btn-retry-ideas"
+                      onClick={handleMakeNatural}
+                      disabled={isRegenerating}
+                    >
+                      {t.retry}
+                    </button>
+                  </div>
+                )}
 
                 <div className="ng-google-notice">
                   {t.googleNotice}

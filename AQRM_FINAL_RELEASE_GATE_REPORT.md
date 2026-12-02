@@ -1,0 +1,200 @@
+# AQRM Final Release Gate Report
+**Product A — Adaptive Queue & Resource Management (AQRM)**  
+**Feature Branch:** `feat/product-a-aqrm-adaptive-queue`  
+**Verified Baseline:** `e5a57b6` (`main`, merged CSTO `feat/product-a-csto-session-security` @ `b63662e`)  
+**Report Date:** 2026-12-02  
+**Release-Readiness Verdict:** **STAGING & CHROME VERIFIED — CONDITIONAL RELEASE GATE (`READY FOR MERGE WITH DOCUMENTED INFRASTRUCTURE GATES`)** *(Production deploy unauthorized; pending Linux CI + CPU-only Linux RAM verification + physical mobile locked-phone test)*
+
+---
+
+## 1. Executive Summary
+AQRM extends the completed Product A CSTO session and security architecture with centralized CPU/RAM/cgroup monitoring, a hysteresis-stabilized 6-state adaptive pressure controller, a single authoritative tenant-fair bounded scheduler integrated into `InferenceResourceGuard`, single logical request admission for multi-stage review generation (`generate_review()`), cooperative client-disconnect cancellation, live session-expiry enforcement across waiting queues, and non-intrusive localized frontend queue/overload messaging across all 30 Product A review templates.
+
+All Product B (`Digital_Card/**`), Product C (`qr_routes.py`, `core/qr/**`), dynamic template designs, QR codes, admin/owner dashboards, and production database records (`reviews.sqlite3`) remain untouched.
+
+---
+
+## 2. Verified Git Baseline & Repository Status
+- **Baseline:** `e5a57b6` (`Merge branch 'feat/product-a-csto-session-security'`, incorporating `b63662e`).
+- **AQRM Branch:** `feat/product-a-aqrm-adaptive-queue`.
+- **Merged / Pushed / Deployed:** **NO** (`main` untouched at `e5a57b6`; zero remote pushes or production deployments).
+
+---
+
+## 3. Final Architecture Diagram
+```mermaid
+flowchart TD
+    A[Customer scans QR] --> B[Public /config & /session outside queue]
+    B --> C[Customer requests AI operation]
+    C --> D[CSTO require_customer_session + 240s expiry check]
+    D --> E[BoundedLayeredRateLimiter + tenant match 403]
+    E --> F[ResourceMonitor + AdaptivePressureController]
+    F --> G{Critical / Headroom Unsafe?}
+    G -->|Yes| H[HTTP 503 RESOURCE_PRESSURE_CRITICAL]
+    G -->|No| I{CPU/RAM < 80% & Capacity Available?}
+    I -->|Yes| J[Dispatch to ThreadPoolExecutor Slot]
+    I -->|No| K[TenantFairQueue FIFO per tenant / RR across tenants]
+    K --> L{Queue Full / Session Cap=1 / Tenant Cap=4?}
+    L -->|Yes| M[HTTP 503 QUEUE_CAPACITY_REACHED / INFERENCE_OVERLOADED]
+    L -->|No| N[Wait for Capacity + Watch Session Expiry & Disconnect]
+    N --> O{Session Expired / Timed Out / Disconnected?}
+    O -->|Expired| P[EXPIRED -> HTTP 401 CUSTOMER_SESSION_EXPIRED, 0 Inference]
+    O -->|Timeout/Abort| Q[CANCELLED/TIMED_OUT -> HTTP 503, 0 Inference]
+    O -->|Valid & Ready| J
+    J --> R[Local PyTorch Validation / Bounded External LLM Semaphore]
+    R --> S[COMPLETED / Terminal Cleanup & Prompt Release]
+```
+
+---
+
+## 4. Centralized Resource Monitoring (`backend/app/core/inference/resource_monitor.py`)
+- **Single Background Daemon:** `ResourceMonitor` (`aqrm-resource-monitor` thread, started idempotently on FastAPI startup and stopped cleanly on shutdown; zero per-customer threads or browser polling).
+- **Metrics Sampled:**
+  - Host CPU utilization smoothed over a rolling `5s` window (`AQRM_CPU_SMOOTHING_WINDOW_SECONDS=5`), sampled every `1s` (`AQRM_RESOURCE_SAMPLE_INTERVAL_SECONDS=1`).
+  - Host RAM % and available MB (`psutil.virtual_memory().available`).
+  - Process RSS MB (`psutil.Process(os.getpid()).memory_info().rss`).
+  - **Linux Container Cgroup v1 & v2 Support (`CgroupReader`):** Reads `memory.current`/`memory.max`/`memory.stat` (`inactive_file`, `slab_reclaimable`) & `cpu.max`/`cpu.stat` (`usage_usec`) for cgroup v2, and `memory.usage_in_bytes`/`memory.limit_in_bytes`/`memory.stat` (`total_inactive_file`) & `cpu.cfs_quota_us`/`cpu.cfs_period_us`/`cpuacct.usage` for cgroup v1, applying `effective_cpu_percent` and `effective_ram_percent` against container limits rather than only host totals.
+- **Degraded / Stale Fallback:** Never reports `0%` when `psutil` fails or cached samples exceed `AQRM_METRIC_STALENESS_SECONDS` (`5.0s`); degrades to `monitoring_healthy=False, is_stale=True` with conservative `65%` floor (`ELEVATED` concurrency cap).
+
+---
+
+## 5. CPU & RAM Threshold Configuration (`backend/app/core/inference/aqrm_config.py`)
+| Setting | Default | Purpose |
+|---|---|---|
+| `AQRM_ENABLED` | `true` | Enable adaptive controller & queue (CSTO hard bounds remain active even if `false`) |
+| `AQRM_ELEVATED_THRESHOLD` | `60.0` | Cap concurrency at `elevated_concurrency` (1) |
+| `AQRM_CPU_QUEUE_THRESHOLD` | `80.0` | Activate `QUEUE_MODE` after `5s` sustained CPU pressure |
+| `AQRM_RAM_QUEUE_THRESHOLD` | `80.0` | Activate `QUEUE_MODE` immediately on RAM pressure |
+| `AQRM_RECOVERY_THRESHOLD` | `70.0` | Begin `RECOVERY` only when both CPU & RAM drop below 70% |
+| `AQRM_HIGH_PRESSURE_THRESHOLD` | `90.0` | Pause new inference dispatches immediately |
+| `AQRM_CRITICAL_THRESHOLD` | `95.0` | Reject new expensive admissions (`RESOURCE_PRESSURE_CRITICAL`) |
+| `AQRM_MIN_AVAILABLE_MB` | `256.0` | Low-memory headroom trigger (`HIGH_PRESSURE`) |
+| `AQRM_CRITICAL_AVAILABLE_MB` | `128.0` | Critical memory headroom rejection (`CRITICAL`) |
+| `AQRM_NORMAL_CONCURRENCY` / `MAX` / `ELEVATED` | `2` / `4` / `1` | Bounded concurrency ladder inside single worker |
+| `AQRM_MAX_QUEUE_DEPTH` / `TENANT` / `SESSION` | `16` / `4` / `1` | Total, per-tenant, and per-session pending limits |
+
+Contradictory settings (e.g., `recovery >= cpu_queue`, `normal > max`, `max_tenant > max_queue`) raise `RuntimeError` during `validate_environment_config()`.
+
+---
+
+## 6. Pressure State Machine (`backend/app/core/inference/pressure_controller.py`)
+- **States:** `NORMAL`, `ELEVATED`, `QUEUE_MODE`, `HIGH_PRESSURE`, `CRITICAL`, `RECOVERY`.
+- **Independent Evaluation:** CPU and RAM are never averaged; crossing threshold in either triggers protection.
+- **Hysteresis:**
+  - CPU `>= 80%` caps concurrency (`ELEVATED`) during the `5s` observation window and enters `QUEUE_MODE` at `>= 5s`.
+  - RAM `>= 80%` or `available_ram_mb < min_available_mb` enters `QUEUE_MODE`/`HIGH_PRESSURE` immediately.
+  - Dips in the `70%–79.9%` band maintain queue protection without oscillating back to `NORMAL`.
+  - Below `70%` enters `RECOVERY` (`elevated_concurrency=1`, staggered 1-by-1 dispatch) for `10s` before restoring `NORMAL` (`normal_concurrency=2`).
+
+---
+
+## 7. Queue Scheduling Algorithm & Lifecycle (`backend/app/core/inference/scheduler.py`)
+- **States (`OperationState`):** `RECEIVED`, `VALIDATED`, `QUEUED`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`, `EXPIRED`, `TIMED_OUT`, `REJECTED`.
+- **Single Queue Architecture:** `ThreadPoolExecutor` only receives work explicitly dispatched by `InferenceResourceGuard._dispatch_ready_work()` (eliminating hidden double buffering).
+- **Bounded Memory & Privacy:** `InferenceOperationRecord` stores operation ID, canonical tenant/business ID, session `jti`, timestamps, state, and `dedup_key` (no raw session tokens or sensitive review text retained after completion; swept terminal records are immediately dereferenced).
+
+---
+
+## 8. Tenant Fairness Implementation
+- `TenantFairQueue` (`scheduler.py:92-238`) enforces FIFO within each canonical `tenant_id` (`OrderedDict[str, Deque]`) and round-robin (`_rr_order`) across competing tenants, capped at `max_tenant_queue_depth=4` per tenant, `max_session_pending=1` per `jti`, and `max_total_depth=16` globally.
+- Owner/admin inference endpoints (`/api/predict`, `/api/debug`) share the bounded scheduler under canonical `"__owner_admin__"` so neither customer spikes nor owner batch predictions can starve the other.
+
+---
+
+## 9. Logical Review-Generation Admission Design (`backend/app/api/service.py`, `backend/app/api/validator.py`)
+- Resolved the CSTO multi-acquisition risk (`generate_review()` calling `run_guarded()` up to 4 times):
+  - Added `ReviewValidator.validate_direct()` (`validator.py:51-76`) sharing the short-TTL dedup cache without re-entering `run_guarded()`.
+  - `ReviewService.generate_review()` (`service.py:415-580`) computes ONE shared `overall_deadline` (`min(execution_timeout, session_remaining)`), admits ONCE (`operation_type="generate"`), runs internal retries (`max_attempts=2`) against that single deadline, and isolates `CloudLLMProvider` HTTPS calls onto `run_external_llm_call` (`AQRM_EXTERNAL_LLM_MAX_CONCURRENCY=8`) so CPU PyTorch worker slots are never held idle waiting on external network I/O.
+
+---
+
+## 10. Inference Resource-Guard & Event-Loop Isolation (`backend/app/core/inference/resource_guard.py`, `backend/app/api/routes.py`)
+- All heavy customer FastAPI `async def` routes (`/api/reviews/ideas`, `/api/reviews/generate`, `/api/reviews/validate`) execute via `_run_inference_off_loop()` (`anyio.to_thread.run_sync` + `0.15s` `request.is_disconnected()` watcher), preventing Uvicorn's asyncio loop from blocking lightweight traffic during inference queue saturation.
+- Timed-out running workers retain their `_active_workers` slot until underlying computation finishes; queued stale/expired requests never invoke `fn()`.
+
+---
+
+## 11. Session Expiration & Cancellation Integration
+- `CustomerSessionContext` (`session_expires_at` / `session_id`) is validated by `require_customer_session` **before** queue admission, continuously monitored during queue waiting, swept proactively before dispatch, and re-verified inside `_worker()` immediately prior to executing `fn()`.
+- Expired waiting ops transition to `EXPIRED` and return HTTP `401 CUSTOMER_SESSION_EXPIRED` (zero inference executed, zero auto-renewal).
+- Disconnected clients decrement `op.active_waiters` cooperatively; coalesced shared computations (`_inflight_by_dedup`) stay alive if another authorized customer waiter remains active.
+
+---
+
+## 12. API Security & Observability Verification
+- Unauthorized, expired, tampered, cross-tenant (`403`), and rate-limited (`429`) requests fail **before** AQRM queue admission.
+- Internal observability is strictly isolated behind `require_platform_admin` at `GET /api/platform/security-shield/aqrm/metrics` (`security_routes.py:264-269`); public `503` responses return machine-readable codes (`INFERENCE_OVERLOADED`, `QUEUE_CAPACITY_REACHED`, `QUEUE_WAIT_TIMEOUT`, `RESOURCE_PRESSURE_CRITICAL`) and `Retry-After` headers without exposing CPU%, RAM%, or other tenants' metadata.
+
+---
+
+## 13. Frontend Queue & Overload UX (`NastaGhar/frontend/src/components/CustomerReview.jsx`)
+- Added localized EN/HI/GU strings (`preparingQueue`: `"Preparing your review... This may take a moment."`; `overloadMsg`: `"We're receiving more requests than usual. Please try again."`).
+- Preserved all 30 dynamic templates (`NastaGhar/frontend/src/templates/**` diff = 0), legacy canvas styling, CSTO `240s` deadline, and exact `"Tap to refresh"` expiry screen (which clears loading/overload banners immediately on expiry). Duplicate clicks are prevented (`disabled={isRegenerating || loadingIdeas}`), with manual retry only (zero auto-retry storms).
+
+---
+
+## 14. Files Created & Modified
+- **Created:**
+  - `backend/app/core/inference/aqrm_config.py`
+  - `backend/app/core/inference/resource_monitor.py`
+  - `backend/app/core/inference/pressure_controller.py`
+  - `backend/app/core/inference/scheduler.py`
+  - `Project_Files/Tests/test_aqrm_adaptive_queue.py`
+  - `AQRM_FINAL_RELEASE_GATE_REPORT.md`
+- **Modified:**
+  - `requirements.txt` (added `psutil>=5.9.0,<7.0.0`)
+  - `backend/app/core/inference/__init__.py`
+  - `backend/app/core/inference/resource_guard.py`
+  - `backend/app/api/validator.py`
+  - `backend/app/api/service.py`
+  - `backend/app/api/routes.py`
+  - `backend/app/api/security_routes.py`
+  - `backend/app/main.py`
+  - `NastaGhar/frontend/src/components/CustomerReview.jsx`
+
+---
+
+## 15. Verification & Regression Results (`VERIFIED` Unless Marked Otherwise)
+- **AQRM + Core Regression Suite (`test_aqrm_adaptive_queue.py`, `test_csto_session_lifecycle.py`, `test_csto_phase6_8_security.py`, `test_digital_card_frontend_flows.py`, `test_30_distinct_templates_verification.py`, `test_dynamic_templates.py`, `test_two_tenant_e2e_workflow.py`):** **83 passed, 0 failed** (*VERIFIED*).
+- **Review Assistant, Auth, Admin, Security Shield & Product C Suite (`test_review_assistant.py`, `test_multi_tenant_auth.py`, `test_platform_admin_entitlements.py`, `test_hostile_security_scenarios.py`, `test_phase_a6_security_shield.py`, `test_multi_client_isolation.py`, `test_stage2c_qr_integration.py`):** **117 passed, 0 failed** (*VERIFIED*).
+- **Frontend Production Builds:** `NastaGhar/frontend` (`84 modules`, `exit 0`) & `Digital_Card/frontend` (`22 modules`, `exit 0`) (*VERIFIED*).
+- **Headless Chrome Browser E2E (`scratch/verify_aqrm_browser_e2e.py` Scenarios A–G):** **8 / 8 checks passed (`exit 0`)** (*VERIFIED*):
+  - `scenario_a_normal_operation`, `scenario_b_queue_activated_lightweight_responsive`, `scenario_c_auto_recovery_dispatched`, `scenario_d_multi_tenant_fairness`, `scenario_f_overload_banner_and_manual_retry`, `scenario_f_manual_retry_recovers`, `scenario_e_expiry_overrides_queue_and_reloads`, `scenario_g_product_b_intact`.
+- **Preservation Verification (`e5a57b6..HEAD`):**
+  - `Digital_Card/**`: **0 files modified** (*VERIFIED*).
+  - Product C (`backend/app/api/qr_routes.py`, `backend/app/core/qr/**`): **0 files modified** (*VERIFIED*).
+  - Dynamic Templates (`NastaGhar/frontend/src/templates/**`): **0 files modified** (*VERIFIED*).
+  - Production DB (`Project_Files/Data/nasta-ghar/reviews.sqlite3`) SHA-256: **`4FE916F1CBD308844E753C7BEEFAE5D9A4ADA520C0CC7654C93CE2C0C094E744`** (unchanged) (*VERIFIED*).
+- **Blocked / Pending External Checks:**
+  - Linux CI Valkey SEC-04 & POSIX symlink test: **BLOCKED locally** (Windows host without Docker/Valkey/WSL; remote push disabled until explicit authorization).
+  - Physical mobile locked-phone test (`http://192.168.1.5:5173/b/test_cafe/review`): **PENDING** owner test result.
+  - CPU-only Linux container RAM measurement: **IMPLEMENTED BUT UNVERIFIED** locally (`ubuntu-latest` / container benchmark outstanding).
+
+---
+
+## 16. Controlled Performance Benchmark Comparison (`scratch/benchmark_aqrm_staging.py`)
+**Host Environment:** `Windows-11-10.0.26200-SP0` (`AMD64`, `20` logical CPUs, `24,299.87 MB` total RAM, `8,262.60 MB` available at start, Python `3.12.7`, `1` worker).
+
+### Track A — Real PyTorch DistilBERT + RoBERTa In-Process Benchmark (`NO MockLoader`)
+Models loaded cleanly (`1,398.61 MB` RSS after model warm load, `1,457.78 MB` final RSS):
+
+| Workload | Baseline CSTO (`concurrency=4`, AQRM off) | CSTO + AQRM (`normal=2, max=4`, low pressure) |
+|---|---|---|
+| `c=1` (`3 reqs`) | `21.14 RPS`, `p50=47.54ms`, `p95=50.38ms`, `0 err`, `peak=1403.88 MB` | `18.33 RPS`, `p50=53.27ms`, `p95=57.69ms`, `0 err`, `peak=1435.63 MB` |
+| `c=2` (`6 reqs`) | `27.83 RPS`, `p50=66.30ms`, `p95=80.56ms`, `0 err`, `peak=1413.97 MB` | `30.05 RPS`, `p50=63.91ms`, `p95=69.29ms`, `0 err`, `peak=1444.59 MB` |
+| `c=4` (`12 reqs`) | `32.84 RPS`, `p50=110.86ms`, `p95=137.63ms`, `0 err`, `peak=1433.07 MB` | `29.40 RPS`, `p50=128.98ms`, `p95=138.60ms`, `0 err`, `peak=1446.34 MB` |
+| **84% CPU Overload -> 45% Recovery** | N/A (executes immediately into CPU pressure) | **`queued=4` during `84%` pressure, auto-dispatched `4/4` on recovery (`avg_queue_wait=550.5ms`, `avg_inf=55.0ms`, `0 err`)** |
+
+### Track B — Live Staging HTTP Server Concurrency (`127.0.0.1:8000`, `MockLoader`, Controlled Delay)
+- **Lightweight `/api/public/businesses/test_cafe/config`:**
+  - `c=10`: `10/10 200` (`338.99 RPS`, `p50=11.71ms`) | `c=25`: `25/25 200` (`331.28 RPS`, `p50=29.21ms`) | `c=50`: `50/50 200` (`283.34 RPS`, `p50=78.30ms`) | `c=100`: `35x 200, 65x 429` (IP 120/min limit enforced cleanly) | `c=250`: `250x 429` (`1160.0 RPS`).
+- **AI Validation `/api/reviews/validate` (`0.15s` simulated inference across `test_cafe` & `default_business`):**
+  - `c=10`: `9x 200, 1x 503` (`12.9 RPS`, `p50=323.64ms`) | `c=25`: `19x 200, 6x 503` (`32.34 RPS`, `p50=22.75ms`, `9` cache hits) | `c=50`: `25/25` bootstrapped (`25` session `429`), `25/25 200` (`52.97 RPS`, `p50=28.17ms`, `avg_wait=334.35ms`).
+- **Lightweight `/healthz` During Saturated 85% AI Queue (`0.5s` slow inference burst):** `10/10 HTTP 200`, **`p50=2.12ms`, `max=24.15ms`** (asyncio event loop unaffected).
+
+---
+
+## 17. Low-Memory Sizing, Risks & Rollback Procedure
+- **Memory Reality:** Both real RoBERTa/DistilBERT models consume **~`1,398.6 MB` RSS** idle and **~`1,457.8 MB` RSS** under test concurrency on Windows. **Do NOT deploy the complete AI backend co-located onto a 1 GB Oracle Cloud server**; provisioning requires `>= 2.5–4 GB` RAM (or external inference offload) plus Linux CPU-only container RSS benchmarking.
+- **Process-Local Queue Scope:** In-process queue is not shared across multiple containers and is non-durable across worker restarts (acceptable for short 8s interactive review requests). Single-worker enforcement (`WEB_CONCURRENCY=1` / `--workers 1`) remains active.
+- **Clean Rollback Procedure:** `git checkout feat/product-a-aqrm-adaptive-queue && git revert --no-commit e5a57b6..HEAD` (restoring exact CSTO `e5a57b6` baseline cleanly without DB migration rollback), followed by frontend rebuild + service restart.

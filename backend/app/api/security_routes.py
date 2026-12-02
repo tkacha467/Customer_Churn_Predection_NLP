@@ -259,3 +259,12 @@ async def check_database_integrity(
         },
         "target_alert_recipient": DEFAULT_ALERT_EMAIL,
     }
+
+
+@security_router.get("/aqrm/metrics")
+async def get_aqrm_metrics(
+    admin: TenantContext = Depends(require_platform_admin),
+):
+    """Platform-admin-only internal AQRM pressure, queue fairness, and resource telemetry."""
+    from backend.app.core.inference.resource_guard import inference_guard
+    return inference_guard.get_metrics()

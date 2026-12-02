@@ -7,7 +7,7 @@ sentiment validation, session tracking, and simplified restaurant owner analytic
 import os
 import time
 import uuid
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Callable
 from collections import defaultdict
 from datetime import datetime
 import zoneinfo
@@ -333,13 +333,20 @@ class ReviewService:
         req: ReviewIdeasRequest,
         resolved_industry: Optional[str] = None,
         resolved_business_name: Optional[str] = None,
-        effective_topics: Optional[List[str]] = None
+        effective_topics: Optional[List[str]] = None,
+        tenant_id: Optional[str] = None,
+        session_jti: Optional[str] = None,
+        session_expires_at: Optional[float] = None,
+        is_disconnected: Optional[Callable[[], bool]] = None,
     ) -> ReviewIdeasResponse:
         """Generates 3-5 distinct, customer-grounded review candidate ideas in native script."""
         resolved_name = resolved_business_name or self.resolve_business_name(
             req.business_id,
             client_name=getattr(req, "business_name", None),
             language=req.language or "english"
+        )
+        canonical_tenant = tenant_id or (
+            "default_business" if req.business_id in ("default_business", "nasta_ghar", "nasta-ghar") else req.business_id
         )
         norm_lang = (req.language or "english").lower().strip()
         sorted_aspects = sorted([a.strip() for a in (req.aspects or []) if a.strip()])
@@ -387,11 +394,31 @@ class ReviewService:
                 out.append(item)
             return out
 
-        validated_ideas = inference_guard.run_guarded(
-            _exec_ideas,
-            cache_key=ideas_cache_key,
-            cache_ttl_seconds=30.0,
-        )
+        from backend.app.api.llm_provider import CloudLLMProvider
+        if isinstance(review_generator.provider, CloudLLMProvider):
+            hit, cached = inference_guard._cache_get(ideas_cache_key)
+            if hit:
+                validated_ideas = cached
+            else:
+                overall_dl = time.monotonic() + inference_guard.execution_timeout
+                validated_ideas = inference_guard.run_external_llm_call(
+                    _exec_ideas,
+                    overall_deadline_monotonic=overall_dl,
+                    session_expires_at=session_expires_at,
+                )
+                inference_guard._cache_set(ideas_cache_key, validated_ideas, 30.0)
+        else:
+            validated_ideas = inference_guard.run_guarded(
+                _exec_ideas,
+                cache_key=ideas_cache_key,
+                cache_ttl_seconds=30.0,
+                tenant_id=canonical_tenant,
+                business_id=req.business_id,
+                session_jti=session_jti,
+                session_expires_at=session_expires_at,
+                operation_type="ideas",
+                is_disconnected=is_disconnected,
+            )
 
         ideas = [ReviewIdeaItem(**item) for item in validated_ideas]
         self.record_event("review_ideas_generated", metadata={
@@ -411,10 +438,17 @@ class ReviewService:
         client_key: str = "default_client",
         resolved_industry: Optional[str] = None,
         resolved_business_name: Optional[str] = None,
-        effective_topics: Optional[List[str]] = None
+        effective_topics: Optional[List[str]] = None,
+        tenant_id: Optional[str] = None,
+        session_jti: Optional[str] = None,
+        session_expires_at: Optional[float] = None,
+        is_disconnected: Optional[Callable[[], bool]] = None,
     ) -> ReviewGenerateResponse:
-        session_id = req.session_id or str(uuid.uuid4())
-        
+        session_id = req.session_id or session_jti or str(uuid.uuid4())
+        canonical_tenant = tenant_id or (
+            "default_business" if req.business_id in ("default_business", "nasta_ghar", "nasta-ghar") else req.business_id
+        )
+
         self.record_event("review_generation_started", session_id, {
             "business_id": req.business_id,
             "rating": req.rating,
@@ -428,41 +462,39 @@ class ReviewService:
             "industry_id": resolved_industry
         })
 
-        max_attempts = 2
-        attempt = 0
-        best_draft = ""
-        best_val: Dict[str, Any] = {}
-        provider = "engine"
-
         resolved_name = resolved_business_name or self.resolve_business_name(
             req.business_id,
             client_name=getattr(req, "business_name", None),
             language=req.language or "english"
         )
+        topics_key = ",".join(str(t) for t in (effective_topics or []))
+        logical_cache_key = inference_guard.make_cache_key(
+            "gen_logical",
+            canonical_tenant,
+            req.business_id,
+            resolved_name,
+            req.category or "",
+            resolved_industry or "",
+            topics_key,
+            req.rating,
+            ",".join(sorted(req.aspects or [])),
+            (req.user_note or "").strip()[:200],
+            (req.selected_idea or "").strip()[:200],
+            req.tone or "natural",
+            req.length or "medium",
+            req.dining_type or "dine_in",
+            req.emoji_preference or "light",
+            req.language or "english",
+        )
 
-        while attempt < max_attempts:
-            attempt += 1
-            topics_key = ",".join(str(t) for t in (effective_topics or []))
-            gen_key = inference_guard.make_cache_key(
-                "gen",
-                req.business_id,
-                resolved_name,
-                req.category or "",
-                resolved_industry or "",
-                topics_key,
-                req.rating,
-                ",".join(sorted(req.aspects or [])),
-                (req.user_note or "").strip()[:200],
-                (req.selected_idea or "").strip()[:200],
-                req.tone or "natural",
-                req.length or "medium",
-                req.dining_type or "dine_in",
-                req.emoji_preference or "light",
-                req.language or "english",
-                attempt,
-            )
-            gen_res = inference_guard.run_guarded(
-                review_generator.generate,
+        max_attempts = 2
+        budget_seconds = inference_guard.execution_timeout
+        if session_expires_at is not None:
+            budget_seconds = min(budget_seconds, max(0.05, session_expires_at - time.time()))
+        overall_deadline = time.monotonic() + budget_seconds
+
+        def _synthesize_draft() -> tuple[str, str]:
+            gen_res = review_generator.generate(
                 rating=req.rating,
                 aspects=req.aspects or [],
                 user_note=req.user_note or "",
@@ -476,16 +508,12 @@ class ReviewService:
                 category=req.category,
                 industry_id=resolved_industry,
                 effective_topics=effective_topics,
-                cache_key=gen_key,
-                cache_ttl_seconds=3.0,
             )
-            draft = gen_res["review"]
-            provider = gen_res["provider"]
-
-            # Validate script fidelity and enforce native script if missing
-            if not self.validate_script_fidelity(draft, req.language or "english"):
+            draft_text = gen_res["review"]
+            prov = gen_res["provider"]
+            if not self.validate_script_fidelity(draft_text, req.language or "english"):
                 from backend.app.api.prompts import humanize_review_draft
-                draft = humanize_review_draft(
+                draft_text = humanize_review_draft(
                     rating=req.rating,
                     aspects=req.aspects or [],
                     user_note=req.user_note or "",
@@ -498,26 +526,116 @@ class ReviewService:
                     language=req.language or "english",
                     category=req.category,
                     industry_id=resolved_industry,
-                    effective_topics=effective_topics
+                    effective_topics=effective_topics,
                 )
-                provider = "local-script-enforced"
+                prov = "local-script-enforced"
+            return draft_text, prov
 
-            val_res = review_validator.validate(rating=req.rating, review_text=draft, business_id=req.business_id)
-            best_draft = draft
-            best_val = val_res
+        from backend.app.api.llm_provider import CloudLLMProvider
+        is_external_llm = isinstance(review_generator.provider, CloudLLMProvider)
 
-            if val_res["rating_consistent"]:
-                break
+        def _run_logical_generate_workflow(initial_draft: Optional[tuple[str, str]] = None) -> Dict[str, Any]:
+            best_draft = ""
+            best_val: Dict[str, Any] = {}
+            provider = "engine"
+            attempt = 0
+            regenerated_attempts: List[int] = []
+
+            while attempt < max_attempts:
+                if time.monotonic() >= overall_deadline:
+                    from backend.app.core.inference.scheduler import InferenceTimeoutError
+                    raise InferenceTimeoutError(
+                        "Review generation exceeded overall request deadline.",
+                        error_code="QUEUE_WAIT_TIMEOUT",
+                    )
+                attempt += 1
+                if attempt == 1 and initial_draft is not None:
+                    draft, provider = initial_draft
+                elif is_external_llm:
+                    # Bounded external retry within remaining deadline without holding CPU worker pool twice
+                    draft, provider = inference_guard.run_external_llm_call(
+                        _synthesize_draft,
+                        overall_deadline_monotonic=overall_deadline,
+                        session_expires_at=session_expires_at,
+                    )
+                else:
+                    draft, provider = _synthesize_draft()
+
+                # Direct NLP validation inside the single logical AQRM worker slot (never nested run_guarded)
+                val_res = review_validator.validate_direct(
+                    rating=req.rating,
+                    review_text=draft,
+                    business_id=req.business_id,
+                )
+                best_draft = draft
+                best_val = val_res
+                if val_res.get("rating_consistent"):
+                    break
+                regenerated_attempts.append(attempt)
+
+            return {
+                "draft": best_draft,
+                "val": best_val,
+                "provider": provider,
+                "attempt": attempt,
+                "regenerated_attempts": regenerated_attempts,
+            }
+
+        if is_external_llm:
+            hit, cached_wf = inference_guard._cache_get(logical_cache_key)
+            if hit:
+                wf_result = cached_wf
             else:
-                self.record_event("review_regenerated", session_id, {
-                    "business_id": req.business_id,
-                    "reason": "sentiment_mismatch",
-                    "attempt": attempt
-                })
+                # Execute external CloudLLM HTTPS call outside the CPU inference slot first
+                first_draft = inference_guard.run_external_llm_call(
+                    _synthesize_draft,
+                    overall_deadline_monotonic=overall_deadline,
+                    session_expires_at=session_expires_at,
+                )
+                remaining = max(0.2, overall_deadline - time.monotonic())
+                wf_result = inference_guard.run_guarded(
+                    _run_logical_generate_workflow,
+                    first_draft,
+                    cache_key=logical_cache_key,
+                    cache_ttl_seconds=3.0,
+                    timeout_seconds=remaining,
+                    tenant_id=canonical_tenant,
+                    business_id=req.business_id,
+                    session_jti=session_jti,
+                    session_expires_at=session_expires_at,
+                    operation_type="generate",
+                    is_disconnected=is_disconnected,
+                )
+        else:
+            wf_result = inference_guard.run_guarded(
+                _run_logical_generate_workflow,
+                None,
+                cache_key=logical_cache_key,
+                cache_ttl_seconds=3.0,
+                timeout_seconds=budget_seconds,
+                tenant_id=canonical_tenant,
+                business_id=req.business_id,
+                session_jti=session_jti,
+                session_expires_at=session_expires_at,
+                operation_type="generate",
+                is_disconnected=is_disconnected,
+            )
+
+        best_draft = wf_result["draft"]
+        best_val = wf_result["val"]
+        provider = wf_result["provider"]
+        attempt = wf_result["attempt"]
+
+        for regen_att in wf_result.get("regenerated_attempts", []):
+            self.record_event("review_regenerated", session_id, {
+                "business_id": req.business_id,
+                "reason": "sentiment_mismatch",
+                "attempt": regen_att,
+            })
 
         is_consistent = best_val.get("rating_consistent", True)
         sentiment = best_val.get("sentiment", "Neutral")
-        
+
         self.record_event("review_generation_completed", session_id, {
             "business_id": req.business_id,
             "rating": req.rating,
@@ -546,8 +664,25 @@ class ReviewService:
             generation_provider=provider
         )
 
-    def validate_review(self, req: ReviewValidateRequest, session_id: Optional[str] = None, business_id: Optional[str] = None) -> ReviewValidateResponse:
-        val_res = review_validator.validate(rating=req.rating, review_text=req.review, business_id=business_id)
+    def validate_review(
+        self,
+        req: ReviewValidateRequest,
+        session_id: Optional[str] = None,
+        business_id: Optional[str] = None,
+        tenant_id: Optional[str] = None,
+        session_jti: Optional[str] = None,
+        session_expires_at: Optional[float] = None,
+        is_disconnected: Optional[Callable[[], bool]] = None,
+    ) -> ReviewValidateResponse:
+        val_res = review_validator.validate(
+            rating=req.rating,
+            review_text=req.review,
+            business_id=business_id,
+            tenant_id=tenant_id,
+            session_jti=session_jti,
+            session_expires_at=session_expires_at,
+            is_disconnected=is_disconnected,
+        )
         meta = {"rating": req.rating, "business_id": business_id or "default_business"}
         if val_res["rating_consistent"]:
             self.record_event("review_validation_passed", session_id, meta)

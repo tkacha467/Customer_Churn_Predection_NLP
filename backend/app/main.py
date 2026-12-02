@@ -37,7 +37,13 @@ GENERIC_500_DETAIL = "An internal server error occurred. Please contact support 
 def _is_safe_500_detail(detail: Any) -> bool:
     """Checks if an error detail string or structured 503 overload payload is safe for client exposure."""
     if isinstance(detail, dict):
-        return detail.get("error_code") in ("INFERENCE_OVERLOADED", "INFERENCE_TIMEOUT")
+        return detail.get("error_code") in (
+            "INFERENCE_OVERLOADED",
+            "INFERENCE_TIMEOUT",
+            "QUEUE_CAPACITY_REACHED",
+            "QUEUE_WAIT_TIMEOUT",
+            "RESOURCE_PRESSURE_CRITICAL",
+        )
     if not isinstance(detail, str) or not detail.strip():
         return False
     lowered = detail.lower()
@@ -294,6 +300,13 @@ def validate_environment_config(env: str | None = None) -> None:
                 "CSTO rate limiter uses process-local counters; deploy with WEB_CONCURRENCY=1 / --workers 1"
             )
 
+        # 10. Validate AQRM adaptive queue & resource configuration invariants
+        from backend.app.core.inference.aqrm_config import load_aqrm_config
+        try:
+            load_aqrm_config()
+        except ValueError as exc:
+            raise RuntimeError(f"Invalid AQRM configuration in '{_env}': {exc}") from exc
+
 
 if _environment in ("production", "staging"):
     try:
@@ -398,6 +411,13 @@ def startup_event():
         print("Security Shield alert dispatcher worker started.")
     except Exception as e:
         print(f"Background alert dispatcher startup warning: {e}")
+
+    # Start centralized AQRM resource monitor and bounded scheduler pump
+    try:
+        inference_guard.start()
+        print("AQRM resource monitor and scheduler pump started.")
+    except Exception as e:
+        print(f"AQRM startup warning: {e}")
 
 @app.on_event("shutdown")
 async def shutdown_event():
@@ -529,12 +549,15 @@ def run_inference_pipeline(req: ReviewRequest, debug=False):
             debug,
             cache_key=cache_key,
             cache_ttl_seconds=0.0 if debug else 30.0,
+            tenant_id="__owner_admin__",
+            business_id="__owner_admin__",
+            operation_type="owner_debug" if debug else "owner_predict",
         )
     except (InferenceOverloadError, InferenceTimeoutError) as e:
         raise HTTPException(
             status_code=503,
-            detail={"error_code": "INFERENCE_OVERLOADED", "message": str(e)},
-            headers={"Retry-After": "5"},
+            detail={"error_code": getattr(e, "error_code", "INFERENCE_OVERLOADED"), "message": str(e)},
+            headers={"Retry-After": str(getattr(e, "retry_after", 5))},
         )
 
 @app.get("/api/stats")

@@ -3,6 +3,8 @@ FastAPI Routes for ChurnLens AI Hospitality & Review Platform.
 Multi-tenant identity, authentication, authorization, and review assistance.
 """
 
+import asyncio
+import threading
 import os
 import time
 import uuid
@@ -48,6 +50,7 @@ from backend.app.core.auth.customer_session import (
 from backend.app.core.inference.resource_guard import (
     InferenceOverloadError,
     InferenceTimeoutError,
+    SessionExpiredWhileQueuedError,
 )
 
 BUSINESS_ID_REGEX = re.compile(r"^[a-zA-Z0-9_-]{1,100}$")
@@ -717,6 +720,43 @@ def _enforce_customer_rate_limit(
         )
 
 
+async def _run_inference_off_loop(request: Request, sync_fn):
+    """
+    Runs blocking inference/queue wait off FastAPI's asyncio event loop so lightweight routes
+    (/healthz, /config, /session, /private-feedback) stay responsive during heavy saturation,
+    and watches client disconnect cooperatively via `request.is_disconnected()`.
+    """
+    import anyio
+    disconnect_event = threading.Event()
+    done_flag = False
+
+    async def _watch_disconnect():
+        while not done_flag:
+            try:
+                if await request.is_disconnected():
+                    disconnect_event.set()
+                    return
+            except Exception:
+                pass
+            await asyncio.sleep(0.15)
+
+    watcher = asyncio.create_task(_watch_disconnect())
+    try:
+        return await anyio.to_thread.run_sync(
+            lambda: sync_fn(disconnect_event.is_set),
+            abandon_on_cancel=True,
+        )
+    finally:
+        done_flag = True
+        watcher.cancel()
+
+
+def _session_ctx_meta(session_ctx: Optional[CustomerSessionContext]) -> tuple[Optional[str], Optional[float]]:
+    if not session_ctx or getattr(session_ctx, "token", "") == "legacy_test_bypass_token":
+        return None, None
+    return getattr(session_ctx, "session_id", None), getattr(session_ctx, "expires_at", None)
+
+
 @router.post("/reviews/ideas", response_model=ReviewIdeasResponse)
 async def get_review_ideas(
     req: ReviewIdeasRequest,
@@ -735,20 +775,38 @@ async def get_review_ideas(
             )
     _enforce_customer_rate_limit("ideas", request, business_id=req.business_id, session_ctx=session_ctx)
     info = _resolve_tenant_review_context(req.business_id, endpoint="ideas")
+    sess_jti, sess_exp = _session_ctx_meta(session_ctx)
+    canonical_tenant = (
+        getattr(session_ctx, "tenant_id", None)
+        or ("default_business" if req.business_id in ("default_business", "nasta_ghar", "nasta-ghar") else req.business_id)
+    )
     try:
-        return review_service.generate_ideas(
-            req,
-            resolved_industry=info.get("industry_id"),
-            resolved_business_name=info.get("business_name"),
-            effective_topics=info.get("topics")
+        return await _run_inference_off_loop(
+            request,
+            lambda is_disc: review_service.generate_ideas(
+                req,
+                resolved_industry=info.get("industry_id"),
+                resolved_business_name=info.get("business_name"),
+                effective_topics=info.get("topics"),
+                tenant_id=canonical_tenant,
+                session_jti=sess_jti,
+                session_expires_at=sess_exp,
+                is_disconnected=is_disc,
+            ),
         )
     except HTTPException:
         raise
+    except SessionExpiredWhileQueuedError as e:
+        raise HTTPException(
+            status_code=401,
+            detail={"error_code": e.error_code, "message": str(e)},
+            headers={"Cache-Control": "no-store"},
+        )
     except (InferenceOverloadError, InferenceTimeoutError) as e:
         raise HTTPException(
             status_code=503,
-            detail={"error_code": "INFERENCE_OVERLOADED", "message": str(e)},
-            headers={"Retry-After": "5"},
+            detail={"error_code": getattr(e, "error_code", "INFERENCE_OVERLOADED"), "message": str(e)},
+            headers={"Retry-After": str(getattr(e, "retry_after", 5))},
         )
     except Exception as e:
         print(f"[ReviewAssistant] Ideas error: {e}")
@@ -777,22 +835,39 @@ async def generate_review(
     client_ip = get_client_ip(request)
     _enforce_customer_rate_limit("generate", request, business_id=req.business_id, session_ctx=session_ctx)
     info = _resolve_tenant_review_context(req.business_id, endpoint="generate")
+    sess_jti, sess_exp = _session_ctx_meta(session_ctx)
+    canonical_tenant = (
+        getattr(session_ctx, "tenant_id", None)
+        or ("default_business" if req.business_id in ("default_business", "nasta_ghar", "nasta-ghar") else req.business_id)
+    )
     try:
-        response = review_service.generate_review(
-            req,
-            client_key=client_ip,
-            resolved_industry=info.get("industry_id"),
-            resolved_business_name=info.get("business_name"),
-            effective_topics=info.get("topics")
+        return await _run_inference_off_loop(
+            request,
+            lambda is_disc: review_service.generate_review(
+                req,
+                client_key=client_ip,
+                resolved_industry=info.get("industry_id"),
+                resolved_business_name=info.get("business_name"),
+                effective_topics=info.get("topics"),
+                tenant_id=canonical_tenant,
+                session_jti=sess_jti,
+                session_expires_at=sess_exp,
+                is_disconnected=is_disc,
+            ),
         )
-        return response
     except HTTPException:
         raise
+    except SessionExpiredWhileQueuedError as e:
+        raise HTTPException(
+            status_code=401,
+            detail={"error_code": e.error_code, "message": str(e)},
+            headers={"Cache-Control": "no-store"},
+        )
     except (InferenceOverloadError, InferenceTimeoutError) as e:
         raise HTTPException(
             status_code=503,
-            detail={"error_code": "INFERENCE_OVERLOADED", "message": str(e)},
-            headers={"Retry-After": "5"},
+            detail={"error_code": getattr(e, "error_code", "INFERENCE_OVERLOADED"), "message": str(e)},
+            headers={"Retry-After": str(getattr(e, "retry_after", 5))},
         )
     except Exception as e:
         print(f"[ReviewAssistant] Error: {e}")
@@ -809,15 +884,35 @@ async def validate_review(
     session_ctx: Optional[CustomerSessionContext] = Depends(require_customer_session)
 ):
     biz_id = getattr(session_ctx, "business_id", None) if session_ctx else None
+    sess_jti, sess_exp = _session_ctx_meta(session_ctx)
+    canonical_tenant = (
+        getattr(session_ctx, "tenant_id", None)
+        or ("default_business" if biz_id in ("default_business", "nasta_ghar", "nasta-ghar") else biz_id)
+    )
     _enforce_customer_rate_limit("validate", request, business_id=biz_id, session_ctx=session_ctx)
     try:
-        response = review_service.validate_review(req, business_id=biz_id)
-        return response
+        return await _run_inference_off_loop(
+            request,
+            lambda is_disc: review_service.validate_review(
+                req,
+                business_id=biz_id,
+                tenant_id=canonical_tenant,
+                session_jti=sess_jti,
+                session_expires_at=sess_exp,
+                is_disconnected=is_disc,
+            ),
+        )
+    except SessionExpiredWhileQueuedError as e:
+        raise HTTPException(
+            status_code=401,
+            detail={"error_code": e.error_code, "message": str(e)},
+            headers={"Cache-Control": "no-store"},
+        )
     except (InferenceOverloadError, InferenceTimeoutError) as e:
         raise HTTPException(
             status_code=503,
-            detail={"error_code": "INFERENCE_OVERLOADED", "message": str(e)},
-            headers={"Retry-After": "5"},
+            detail={"error_code": getattr(e, "error_code", "INFERENCE_OVERLOADED"), "message": str(e)},
+            headers={"Retry-After": str(getattr(e, "retry_after", 5))},
         )
     except Exception as e:
         print(f"[ReviewAssistant] Validation error: {e}")
