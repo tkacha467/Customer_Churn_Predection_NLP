@@ -435,6 +435,48 @@ class UpgradeAssignmentRequest(BaseModel):
     target_version_id: str
 
 
+class BusinessTemplateStudioDraftRequest(BaseModel):
+    """Validated tenant-owned visual configuration; no arbitrary HTML, CSS, or JavaScript."""
+    template_id: str = Field(..., min_length=3, max_length=160)
+    version_id: Optional[str] = Field(None, max_length=160)
+    business_type: str = Field(..., min_length=2, max_length=80)
+    theme: Dict[str, Any] = Field(default_factory=dict)
+    branding: Dict[str, Any] = Field(default_factory=dict)
+    experience: Dict[str, Any] = Field(default_factory=dict)
+    topics: List[Dict[str, Any]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_visual_payload(self) -> "BusinessTemplateStudioDraftRequest":
+        validate_no_injection(self.theme, "theme")
+        validate_no_injection(self.branding, "branding")
+        validate_no_injection(self.experience, "experience")
+        validate_no_injection(self.topics, "topics")
+        for key in ("primaryAccent", "secondaryAccent", "backgroundColor", "textColor"):
+            color = self.theme.get(key)
+            if color is not None and not HEX_COLOR_REGEX.match(str(color).strip()):
+                raise ValueError(f"Invalid {key} HEX color.")
+        for key in ("logo_url", "cover_image_url"):
+            asset_url = self.branding.get(key)
+            if asset_url and not str(asset_url).startswith("/api/public/businesses/"):
+                raise ValueError(f"{key} must reference an uploaded Product A asset.")
+        animation = self.experience.get("animation", "smooth")
+        if animation not in {"none", "smooth", "subtle", "dynamic"}:
+            raise ValueError("Unsupported animation preset.")
+        overlay = self.experience.get("background_overlay", 0.34)
+        try:
+            overlay_value = float(overlay)
+        except (TypeError, ValueError):
+            raise ValueError("background_overlay must be a number between 0 and 0.75.")
+        if not 0 <= overlay_value <= 0.75:
+            raise ValueError("background_overlay must be between 0 and 0.75.")
+        if len(self.topics) > 15:
+            raise ValueError("A maximum of 15 review topics is allowed.")
+        hotspots = self.experience.get("hotspots", [])
+        if not isinstance(hotspots, list) or len(hotspots) > 8:
+            raise ValueError("A maximum of 8 interactive hotspots is allowed.")
+        return self
+
+
 class UpdateBusinessConfigRequest(BaseModel):
     logo_url: Optional[str] = None
     cover_image_url: Optional[str] = None
@@ -476,6 +518,9 @@ class PublicBusinessConfigResponse(BaseModel):
     industry: Dict[str, Any]
     template: Dict[str, Any]
     theme: Dict[str, Any]
+    experience: Dict[str, Any] = Field(default_factory=dict)
+    branding: Dict[str, Any] = Field(default_factory=dict)
+    businessType: Optional[str] = None
     layout: Dict[str, Any] = Field(default_factory=dict)
     components: List[str] = Field(default_factory=list)
     topics: List[Dict[str, Any]]
