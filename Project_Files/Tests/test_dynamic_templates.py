@@ -118,3 +118,63 @@ def test_product_b_isolation_intact():
     """Product B routes continue to function normally and are unaffected by template changes."""
     res = client.get("/api/business-profile/default_business")
     assert res.status_code in (200, 404)  # Product B profile route exists and responds
+
+
+
+def test_owner_template_studio_lists_new_catalog_and_keeps_draft_unpublished():
+    """Owner can access 45 self-service designs and save a draft without changing public config."""
+    res_catalog = client.get("/api/businesses/default_business/template-studio")
+    assert res_catalog.status_code == 200
+    catalog = res_catalog.json()["templates"]
+    assert len(catalog) == 45
+
+    by_type = {}
+    for item in catalog:
+        by_type.setdefault(item["business_type"], []).append(item)
+    assert len(by_type) == 15
+    assert all(len(items) == 3 for items in by_type.values())
+
+    before = client.get("/api/public/businesses/default_business/config")
+    assert before.status_code == 200
+    before_config = before.json()
+
+    draft = {
+        "template_id": "tpl_business_restaurant_classic",
+        "version_id": "ver_business_restaurant_classic_1_0_0",
+        "business_type": "restaurant",
+        "theme": {
+            "primaryAccent": "#9A4B22",
+            "secondaryAccent": "#D8A85C",
+            "backgroundColor": "#FAF7F2",
+            "textColor": "#1E293B",
+            "fontKey": "editorial",
+            "templateStyle": "classic",
+        },
+        "branding": {},
+        "experience": {
+            "animation": "smooth",
+            "background_overlay": 0.34,
+            "welcome_title": "Welcome to Nasta Ghar",
+            "welcome_caption": "Classic Culinary Tradition & Dining",
+            "tagline": "We would love to hear about your visit.",
+            "hotspots_enabled": True,
+            "hotspots": [],
+        },
+        "topics": [
+            {"label": "Food Quality", "icon": "🍽️"},
+            {"label": "Taste", "icon": "😋"},
+            {"label": "Service", "icon": "⚡"},
+        ],
+    }
+    saved = client.put(
+        "/api/businesses/default_business/template-studio/draft",
+        json=draft,
+    )
+    assert saved.status_code == 200
+    assert saved.json()["data"]["status"] == "draft_saved"
+
+    after = client.get("/api/public/businesses/default_business/config")
+    assert after.status_code == 200
+    after_config = after.json()
+    assert after_config["template"]["slug"] == before_config["template"]["slug"]
+    assert after_config["branding"] == before_config["branding"]
