@@ -1666,14 +1666,31 @@ class TemplateRepository:
             if not template or template["status"] == "archived":
                 raise ValueError("Selected template is unavailable.")
             meta = templates_manifest.get(template["slug"]) or templates_manifest.get(template_id) or {}
-            if meta.get("deployable") is False or meta.get("preview_only") is True:
-                raise TemplateNotDeployableError("This healthcare experience is preview-only and cannot be published until compliance review is completed.")
+            catalog_item = next(
+                (item for item in BUSINESS_EXPERIENCE_TEMPLATES if item["id"] == template_id),
+                None,
+            )
+            if not catalog_item:
+                raise TemplateNotDeployableError("Only approved Product A business experience templates can be published.")
             version = db.execute(
-                "SELECT id, publication_status FROM template_versions WHERE id = ? AND template_id = ?",
+                "SELECT id, publication_status, configuration_json FROM template_versions WHERE id = ? AND template_id = ?",
                 (version_id, template_id)
             ).fetchone()
             if not version or version["publication_status"] != "published":
                 raise ValueError("Selected template version is no longer publishable.")
+            try:
+                version_config = json.loads(version["configuration_json"] or "{}")
+            except Exception:
+                raise ValueError("Selected template configuration is invalid.")
+            if (
+                not catalog_item.get("deployable", False)
+                or version_config.get("preview_only") is True
+                or meta.get("deployable") is False
+                or meta.get("preview_only") is True
+            ):
+                raise TemplateNotDeployableError(
+                    "This healthcare experience is preview-only and cannot be published until compliance review is completed."
+                )
 
             now = time.time()
             db.execute(
