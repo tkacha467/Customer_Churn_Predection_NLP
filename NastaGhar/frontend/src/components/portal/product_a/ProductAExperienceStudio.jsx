@@ -101,7 +101,7 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
           slug: item.business_type,
           name: item.business_type_name || item.business_type,
           industry: item.industry_slug || 'other',
-          icon: item.industry_icon || '🏢',
+          icon: item.business_type_icon || item.industry_icon || '🏢',
         });
       }
     });
@@ -341,8 +341,9 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
     template: { id: selectedTemplate?.id, slug: selectedTemplate?.slug },
     industry: {
       slug: selectedTemplate?.industry_slug || selectedIndustry,
-      icon: selectedTemplate?.industry_icon || '🏢',
+      icon: selectedTemplate?.business_type_icon || selectedTemplate?.industry_icon || '🏢',
     },
+    businessTypeIcon: selectedTemplate?.business_type_icon || selectedTemplate?.industry_icon || '🏢',
     theme: {
       ...(selectedTemplate?.configuration?.theme || {}),
       ...theme,
@@ -514,7 +515,7 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
                 <div className="pa-studio-topic-row" key={`${topic.label}-${index}`}>
                   <input aria-label={`Icon for ${topic.label}`} value={topic.icon || ''} disabled={!canEdit} maxLength={4} onChange={(event) => setTopics((current) => current.map((item, i) => i === index ? { ...item, icon: event.target.value } : item))} />
                   <input aria-label={`Review category ${index + 1}`} value={topic.label} disabled={!canEdit} maxLength={60} onChange={(event) => updateTopicLabel(index, event.target.value)} />
-                  <button type="button" className="pa-studio-remove" disabled={!canEdit} onClick={() => removeTopic(index)}>Remove</button>
+                  <button type="button" className="pa-studio-remove" disabled={!canEdit || topics.length <= 1} onClick={() => removeTopic(index)}>Remove</button>
                 </div>
               ))}
             </div>
