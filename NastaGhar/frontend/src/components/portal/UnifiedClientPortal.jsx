@@ -5,6 +5,7 @@ import PortalHeader from './PortalHeader';
 import SharedBusinessProfileView from './SharedBusinessProfileView';
 import { ProductADashboardOverview } from './product_a/ProductADashboardOverview';
 import { ProductAReviewSetup } from './product_a/ProductAReviewSetup';
+import { ProductAExperienceStudio } from './product_a/ProductAExperienceStudio';
 import { ProductAReviewAnalytics } from './product_a/ProductAReviewAnalytics';
 import { ProductAPrivateInbox } from './product_a/ProductAPrivateInbox';
 import { apiFetch } from '../../lib/api';
@@ -172,51 +173,31 @@ export function UnifiedClientPortal({
 
     // 3. Product A Views (Mounted in Phase 4)
     if (activeTab === 'reviews-setup') {
-      const liveReviewUrl = `/review?business_id=${encodeURIComponent(activeTenant?.id || 'default_business')}`;
       return (
-        <div className="vraja-portal-view-container" data-testid="review-setup-readonly-notice">
-          <div className="vraja-view-header">
-            <h1 className="vraja-view-title">Customer Review Experience Configuration</h1>
-            <p className="vraja-view-subtitle">
-              Centralized platform administration manages template and theme assignments.
-            </p>
-          </div>
-          <AdminCard>
-            <div style={{ padding: '24px 28px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-                <span style={{ fontSize: 28 }} aria-hidden="true">🛡️</span>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: 18, color: 'var(--vraja-deep-emerald)', fontWeight: 700 }}>
-                    Centrally Managed Template Architecture
-                  </h3>
-                  <span style={{ fontSize: 13, color: 'var(--vraja-forest-charcoal)', opacity: 0.8 }}>
-                    Dynamic Industry Template Library (Master Portal Controlled)
-                  </span>
-                </div>
-              </div>
-              <p style={{ color: 'var(--vraja-forest-charcoal)', lineHeight: 1.6, fontSize: 14 }}>
-                Review templates, styling themes, aspect keywords, and accent colors are assigned and managed centrally by VRAJA AI Platform Administrators in the Master Portal. Business owners cannot modify or override the assigned template.
-              </p>
-              <div style={{ marginTop: 20, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="vraja-btn-primary"
-                  onClick={() => onPreviewReview ? onPreviewReview(activeTenant?.id) : window.open(liveReviewUrl, '_blank')}
-                  data-testid="preview-review-experience-btn"
-                >
-                  Preview Current Review Experience
-                </button>
-                <button
-                  type="button"
-                  className="vraja-btn-secondary"
-                  onClick={() => handleSelectTab('overview')}
-                  data-testid="return-to-overview-btn"
-                >
-                  Return to Dashboard Overview
-                </button>
-              </div>
+        <div className="vraja-portal-view-container">
+          <ProductAExperienceStudio
+            businessId={activeTenant?.id}
+            onPreviewReview={onPreviewReview}
+          />
+          <details
+            style={{
+              marginTop: '22px',
+              border: '1px solid #D9E2DB',
+              borderRadius: '12px',
+              background: '#FFFFFF',
+              padding: '16px 18px',
+            }}
+          >
+            <summary style={{ cursor: 'pointer', color: '#174D3A', fontWeight: 700, fontSize: '13px' }}>
+              Advanced review settings — Google destination, industry topics and review wording
+            </summary>
+            <div style={{ marginTop: '16px' }}>
+              <ProductAReviewSetup
+                businessId={activeTenant?.id}
+                onNavigateToProfile={() => handleSelectTab('profile')}
+              />
             </div>
-          </AdminCard>
+          </details>
         </div>
       );
     }
