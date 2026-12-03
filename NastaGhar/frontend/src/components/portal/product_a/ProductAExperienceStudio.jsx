@@ -36,6 +36,35 @@ async function readResponse(response, fallback) {
   throw new Error(error.detail || fallback);
 }
 
+async function optimizeCoverImage(file) {
+  if (!file || typeof createImageBitmap !== 'function' || typeof document === 'undefined') return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDimension = 1800;
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    if (scale >= 1 && file.size <= 900 * 1024) {
+      bitmap.close?.();
+      return file;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) {
+      bitmap.close?.();
+      return file;
+    }
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (!blob) return file;
+    return new File([blob], `cover-${Date.now()}.webp`, { type: 'image/webp', lastModified: Date.now() });
+  } catch {
+    // If browser decoding or WebP encoding is unavailable, upload the original validated image.
+    return file;
+  }
+}
+
 export function ProductAExperienceStudio({ businessId: propBusinessId, onPreviewReview }) {
   const { activeTenant, user, handleSessionExpired } = usePortalSession();
   const businessId = propBusinessId || activeTenant?.id || 'default_business';
@@ -162,8 +191,9 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
     setError('');
     setNotice('');
     try {
+      const uploadFile = assetType === 'cover' ? await optimizeCoverImage(file) : file;
       const form = new FormData();
-      form.append('file', file);
+      form.append('file', uploadFile);
       form.append('asset_type', assetType);
       const response = await apiFetch(`/api/businesses/${encodeURIComponent(businessId)}/template-studio/assets`, {
         method: 'POST',
