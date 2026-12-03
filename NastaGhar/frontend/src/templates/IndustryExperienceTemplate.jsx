@@ -69,7 +69,7 @@ export default function IndustryExperienceTemplate({ templateData, journeyState 
       <section className="vt-experience-hero" style={cover ? { backgroundImage: `linear-gradient(110deg, rgba(5,11,18,.78), var(--vt-overlay)), url("${cover}")` } : undefined}>
         <div className="vt-experience-topline">
           <span className="vt-experience-mark">
-            {logo ? <img src={logo} alt={`${businessName} logo`} /> : <span aria-hidden="true">{templateData?.industry?.icon || '✦'}</span>}
+            {logo ? <img src={logo} alt={`${businessName} logo`} /> : <span aria-hidden="true">{templateData?.businessTypeIcon || templateData?.industry?.icon || '✦'}</span>}
           </span>
           <span className="vt-experience-business">{businessName}</span>
           <span className="vt-experience-badge">{theme.badgeText || 'Customer Experience'}</span>
