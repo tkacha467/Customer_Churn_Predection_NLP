@@ -68,6 +68,17 @@
 .pa-studio-phone { position:relative; width:min(100%,330px); padding:12px; border:7px solid #18231e; border-radius:38px; background:#18231e; box-shadow:0 16px 38px rgba(20,41,29,.2); }
 .pa-studio-phone-notch { position:absolute; top:5px; left:50%; transform:translateX(-50%); z-index:2; width:88px; height:14px; border-radius:0 0 10px 10px; background:#18231e; }
 .pa-studio-phone-screen { overflow:hidden; border-radius:25px; min-height:550px; background:#f8f8f6; }
+.pa-studio-phone-screen-live { height:min(760px, 76vh); min-height:520px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#aebeb3 transparent; }
+.pa-studio-phone-screen-live .vt-experience { min-height:0; padding:6px; }
+.pa-studio-phone-screen-live .vt-experience-hero { min-height:270px; border-radius:19px; padding:17px; }
+.pa-studio-phone-screen-live .vt-experience-hero-copy { padding:18px 0 30px; }
+.pa-studio-phone-screen-live .vt-experience-hero h1 { font-size:30px; }
+.pa-studio-phone-screen-live .vt-experience-content { margin-top:8px; gap:7px; }
+.pa-studio-phone-screen-live .vt-experience-panel { border-radius:14px; padding:13px; }
+.pa-studio-phone-screen-live .vt-experience-section-heading h2 { font-size:15px; }
+.pa-studio-phone-screen-live .vt-experience-stars button { font-size:31px; }
+.pa-studio-phone-screen-live .vt-experience-topic { font-size:9px; padding:7px 8px; }
+.pa-studio-phone-screen-live .vt-experience-powered { padding-bottom:6px; }
 .pa-studio-phone-hero { min-height:285px; padding:30px 18px 18px; background-position:center; background-size:cover; color:#fff; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end; gap:8px; }
 .pa-studio-phone-brand { display:flex; align-items:center; gap:8px; position:absolute; margin-top:-235px; color:white; font-size:11px; }
 .pa-studio-phone-brand img { width:29px; height:29px; object-fit:contain; background:white; border-radius:8px; padding:3px; }
