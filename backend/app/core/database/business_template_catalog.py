@@ -252,6 +252,7 @@ def build_business_experience_templates() -> List[Dict[str, Any]]:
                 "schema_version": "1.0",
                 "business_type": business["slug"],
                 "business_type_name": business["name"],
+                "business_type_icon": business["icon"],
                 "theme": {
                     "variant": slug,
                     "primaryAccent": primary,
