@@ -458,20 +458,26 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
           <section className="pa-studio-card">
             <div className="pa-studio-card-heading"><span>02</span><div><h2>Brand your experience</h2><p>Your logo and photographs belong to this business only.</p></div></div>
             <div className="pa-studio-upload-grid">
-              <label className="pa-studio-upload">
-                <strong>Business logo</strong>
-                <span>{logoUrl ? 'Replace uploaded logo' : 'Upload PNG, JPEG or WebP'}</span>
-                {logoUrl && <img src={resolveAssetUrl(logoUrl)} alt="Current business logo" />}
-                <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit || uploading === 'logo'} onChange={(event) => uploadAsset('logo', event.target.files?.[0])} />
-                {uploading === 'logo' && <small>Uploading…</small>}
-              </label>
-              <label className="pa-studio-upload">
-                <strong>Background photo</strong>
-                <span>{coverImageUrl ? 'Replace background photograph' : 'Upload a shop, interior or product photo'}</span>
-                {coverImageUrl && <img src={resolveAssetUrl(coverImageUrl)} alt="Current business background" />}
-                <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit || uploading === 'cover'} onChange={(event) => uploadAsset('cover', event.target.files?.[0])} />
-                {uploading === 'cover' && <small>Uploading…</small>}
-              </label>
+              <div className="pa-studio-upload-wrap">
+                <label className="pa-studio-upload">
+                  <strong>Business logo (optional)</strong>
+                  <span>{logoUrl ? 'Replace uploaded logo' : 'Upload PNG, JPEG or WebP'}</span>
+                  {logoUrl && <img src={resolveAssetUrl(logoUrl)} alt="Current business logo" />}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit || uploading === 'logo'} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) uploadAsset('logo', file); }} />
+                  {uploading === 'logo' && <small>Uploading…</small>}
+                </label>
+                {logoUrl && <button type="button" className="pa-studio-clear-asset" disabled={!canEdit} onClick={() => setLogoUrl('')}>Remove logo</button>}
+              </div>
+              <div className="pa-studio-upload-wrap">
+                <label className="pa-studio-upload">
+                  <strong>Background photo</strong>
+                  <span>{coverImageUrl ? 'Replace background photograph' : 'Upload a shop, interior or product photo'}</span>
+                  {coverImageUrl && <img src={resolveAssetUrl(coverImageUrl)} alt="Current business background" />}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit || uploading === 'cover'} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) uploadAsset('cover', file); }} />
+                  {uploading === 'cover' && <small>Uploading…</small>}
+                </label>
+                {coverImageUrl && <button type="button" className="pa-studio-clear-asset" disabled={!canEdit} onClick={() => setCoverImageUrl('')}>Remove background</button>}
+              </div>
             </div>
             <div className="pa-studio-field-grid">
               <label>Primary brand color<input type="color" value={theme.primaryAccent} disabled={!canEdit} onChange={(event) => updateTheme('primaryAccent', event.target.value)} /></label>
