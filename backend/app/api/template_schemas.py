@@ -469,11 +469,51 @@ class BusinessTemplateStudioDraftRequest(BaseModel):
             raise ValueError("background_overlay must be a number between 0 and 0.75.")
         if not 0 <= overlay_value <= 0.75:
             raise ValueError("background_overlay must be between 0 and 0.75.")
+        approved_font_keys = {"editorial", "modern", "bold"}
+        font_key = self.theme.get("fontKey", "modern")
+        if font_key not in approved_font_keys:
+            raise ValueError("Unsupported font style.")
+        template_style = self.theme.get("templateStyle", "classic")
+        if template_style not in {"classic", "modern", "bold"}:
+            raise ValueError("Unsupported template style.")
+
+        allowed_business_types = {
+            "restaurant", "cafe", "barber_shop", "gym_fitness", "shopping_mall",
+            "clothing_store", "shoe_store", "dental_care", "salon_spa",
+            "hotel_hospitality", "hospital_healthcare", "automobile_showroom",
+            "coaching_classes", "electronics_store", "grocery_store",
+            "salon", "hotel", "retail", "fitness", "clinic", "automotive", "education",
+        }
+        if self.business_type not in allowed_business_types:
+            raise ValueError("Unsupported business type.")
+
+        for key, max_length in (("welcome_title", 80), ("welcome_caption", 100), ("tagline", 180)):
+            value = self.experience.get(key, "")
+            if value is not None and (not isinstance(value, str) or len(value) > max_length):
+                raise ValueError(f"{key} must be text no longer than {max_length} characters.")
+
         if len(self.topics) > 15:
             raise ValueError("A maximum of 15 review topics is allowed.")
+        for index, topic in enumerate(self.topics):
+            if not isinstance(topic, dict) or not isinstance(topic.get("label"), str):
+                raise ValueError(f"Topic {index + 1} must include a text label.")
+            if len(topic["label"]) > 60:
+                raise ValueError(f"Topic {index + 1} label exceeds 60 characters.")
+
         hotspots = self.experience.get("hotspots", [])
         if not isinstance(hotspots, list) or len(hotspots) > 8:
             raise ValueError("A maximum of 8 interactive hotspots is allowed.")
+        for index, hotspot in enumerate(hotspots):
+            if not isinstance(hotspot, dict):
+                raise ValueError(f"Hotspot {index + 1} must be an object.")
+            for key, max_length in (("label", 36), ("caption", 120)):
+                value = hotspot.get(key, "")
+                if value is not None and (not isinstance(value, str) or len(value) > max_length):
+                    raise ValueError(f"Hotspot {index + 1} {key} must be no longer than {max_length} characters.")
+            for axis in ("x", "y"):
+                coordinate = hotspot.get(axis, 50)
+                if isinstance(coordinate, bool) or not isinstance(coordinate, (int, float)) or not 0 <= coordinate <= 100:
+                    raise ValueError(f"Hotspot {index + 1} {axis} coordinate must be between 0 and 100.")
         return self
 
 
