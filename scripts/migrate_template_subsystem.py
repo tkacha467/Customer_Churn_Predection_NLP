@@ -37,6 +37,7 @@ from backend.app.core.database.template_storage import (
     TEMPLATE_SCHEMA_CONTRACT,
     init_template_schema,
     seed_default_templates,
+    validate_business_template_studio_schema,
     validate_strict_template_schema,
     validate_strict_template_table,
 )
@@ -153,6 +154,15 @@ def validate_existing_template_schema(conn: sqlite3.Connection, db_path_str: str
                 validate_strict_template_table(conn, tbl, contract, "pre-migration-check", db_path_str)
             except RuntimeError as exc:
                 raise ValueError(f"Incompatible existing template table '{tbl}': {exc}") from exc
+
+    # The new owner template studio table is additive. It may be absent on an old database,
+    # but if present it must already match the expected shape before any migration proceeds.
+    try:
+        validate_business_template_studio_schema(
+            conn, "pre-migration-check", db_path_str, allow_missing=True
+        )
+    except RuntimeError as exc:
+        raise ValueError(f"Incompatible existing 'business_template_studio' table: {exc}") from exc
 
     all_exist = all(tbl in existing_tables for tbl in TEMPLATE_SCHEMA_CONTRACT)
     return all_exist
