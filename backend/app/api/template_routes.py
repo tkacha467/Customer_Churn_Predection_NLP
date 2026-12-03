@@ -86,6 +86,7 @@ async def get_business_template_studio(
         meta = manifest_templates.get(item.get("slug")) or manifest_templates.get(item.get("id")) or {}
         item["business_type"] = config.get("business_type") or item.get("industry_slug")
         item["business_type_name"] = config.get("business_type_name") or item.get("industry_name")
+        item["business_type_icon"] = config.get("business_type_icon") or item.get("industry_icon")
         item["deployable"] = meta.get("deployable", not bool(config.get("preview_only")))
         item["preview_only"] = bool(meta.get("preview_only") or not item["deployable"])
         enriched.append(item)
