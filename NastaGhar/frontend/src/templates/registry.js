@@ -1,4 +1,5 @@
 import FallbackTemplate from './FallbackTemplate';
+import IndustryExperienceTemplate from './IndustryExperienceTemplate';
 
 // ── Restaurant / Food & Dining (F01–F05) ──
 import RestaurantClassicBistro from './restaurant/RestaurantClassicBistro';
@@ -690,6 +691,9 @@ export function resolveTemplateComponent(templateData) {
   const slug = templateData.template?.slug;
   const id = templateData.template?.id;
   const indSlug = templateData.industry?.slug;
+
+  // All business_* catalog templates share one configurable, production renderer.
+  if (slug && slug.startsWith('business_')) return IndustryExperienceTemplate;
 
   if (slug && TEMPLATE_REGISTRY[slug]?.component) {
     return TEMPLATE_REGISTRY[slug].component;

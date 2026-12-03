@@ -435,6 +435,97 @@ class UpgradeAssignmentRequest(BaseModel):
     target_version_id: str
 
 
+class BusinessTemplateStudioDraftRequest(BaseModel):
+    """Validated tenant-owned visual configuration; no arbitrary HTML, CSS, or JavaScript."""
+    template_id: str = Field(..., min_length=3, max_length=160)
+    version_id: Optional[str] = Field(None, max_length=160)
+    business_type: str = Field(..., min_length=2, max_length=80)
+    theme: Dict[str, Any] = Field(default_factory=dict)
+    branding: Dict[str, Any] = Field(default_factory=dict)
+    experience: Dict[str, Any] = Field(default_factory=dict)
+    topics: List[Dict[str, Any]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_visual_payload(self) -> "BusinessTemplateStudioDraftRequest":
+        validate_no_injection(self.theme, "theme")
+        validate_no_injection(self.branding, "branding")
+        validate_no_injection(self.experience, "experience")
+        validate_no_injection(self.topics, "topics")
+        for key in ("primaryAccent", "secondaryAccent", "backgroundColor", "textColor"):
+            color = self.theme.get(key)
+            if color is not None and not HEX_COLOR_REGEX.match(str(color).strip()):
+                raise ValueError(f"Invalid {key} HEX color.")
+        for key in ("logo_url", "cover_image_url"):
+            asset_url = self.branding.get(key)
+            if asset_url and not str(asset_url).startswith("/api/public/businesses/"):
+                raise ValueError(f"{key} must reference an uploaded Product A asset.")
+        animation = self.experience.get("animation", "smooth")
+        if animation not in {"none", "smooth", "subtle", "dynamic"}:
+            raise ValueError("Unsupported animation preset.")
+        overlay = self.experience.get("background_overlay", 0.34)
+        try:
+            overlay_value = float(overlay)
+        except (TypeError, ValueError):
+            raise ValueError("background_overlay must be a number between 0 and 0.75.")
+        if not 0 <= overlay_value <= 0.75:
+            raise ValueError("background_overlay must be between 0 and 0.75.")
+        approved_font_keys = {"editorial", "modern", "bold"}
+        font_key = self.theme.get("fontKey", "modern")
+        if font_key not in approved_font_keys:
+            raise ValueError("Unsupported font style.")
+        template_style = self.theme.get("templateStyle", "classic")
+        if template_style not in {"classic", "modern", "bold"}:
+            raise ValueError("Unsupported template style.")
+
+        allowed_business_types = {
+            "restaurant", "cafe", "barber_shop", "gym_fitness", "shopping_mall",
+            "clothing_store", "shoe_store", "dental_care", "salon_spa",
+            "hotel_hospitality", "hospital_healthcare", "automobile_showroom",
+            "coaching_classes", "electronics_store", "grocery_store",
+            "salon", "hotel", "retail", "fitness", "clinic", "automotive", "education",
+        }
+        if self.business_type not in allowed_business_types:
+            raise ValueError("Unsupported business type.")
+
+        for key, max_length in (("welcome_title", 80), ("welcome_caption", 100), ("tagline", 180)):
+            value = self.experience.get(key, "")
+            if value is not None and (not isinstance(value, str) or len(value) > max_length):
+                raise ValueError(f"{key} must be text no longer than {max_length} characters.")
+
+        if not self.topics:
+            raise ValueError("At least one review category must remain enabled.")
+        if len(self.topics) > 15:
+            raise ValueError("A maximum of 15 review topics is allowed.")
+        seen_topic_labels = set()
+        for index, topic in enumerate(self.topics):
+            if not isinstance(topic, dict) or not isinstance(topic.get("label"), str):
+                raise ValueError(f"Topic {index + 1} must include a text label.")
+            normalized_label = topic["label"].strip().casefold()
+            if not normalized_label:
+                raise ValueError(f"Topic {index + 1} label cannot be empty.")
+            if len(topic["label"]) > 60:
+                raise ValueError(f"Topic {index + 1} label exceeds 60 characters.")
+            if normalized_label in seen_topic_labels:
+                raise ValueError("Review category labels must be unique.")
+            seen_topic_labels.add(normalized_label)
+
+        hotspots = self.experience.get("hotspots", [])
+        if not isinstance(hotspots, list) or len(hotspots) > 8:
+            raise ValueError("A maximum of 8 interactive hotspots is allowed.")
+        for index, hotspot in enumerate(hotspots):
+            if not isinstance(hotspot, dict):
+                raise ValueError(f"Hotspot {index + 1} must be an object.")
+            for key, max_length in (("label", 36), ("caption", 120)):
+                value = hotspot.get(key, "")
+                if value is not None and (not isinstance(value, str) or len(value) > max_length):
+                    raise ValueError(f"Hotspot {index + 1} {key} must be no longer than {max_length} characters.")
+            for axis in ("x", "y"):
+                coordinate = hotspot.get(axis, 50)
+                if isinstance(coordinate, bool) or not isinstance(coordinate, (int, float)) or not 0 <= coordinate <= 100:
+                    raise ValueError(f"Hotspot {index + 1} {axis} coordinate must be between 0 and 100.")
+        return self
+
+
 class UpdateBusinessConfigRequest(BaseModel):
     logo_url: Optional[str] = None
     cover_image_url: Optional[str] = None
@@ -476,6 +567,10 @@ class PublicBusinessConfigResponse(BaseModel):
     industry: Dict[str, Any]
     template: Dict[str, Any]
     theme: Dict[str, Any]
+    experience: Dict[str, Any] = Field(default_factory=dict)
+    branding: Dict[str, Any] = Field(default_factory=dict)
+    businessType: Optional[str] = None
+    businessTypeIcon: Optional[str] = None
     layout: Dict[str, Any] = Field(default_factory=dict)
     components: List[str] = Field(default_factory=list)
     topics: List[Dict[str, Any]]

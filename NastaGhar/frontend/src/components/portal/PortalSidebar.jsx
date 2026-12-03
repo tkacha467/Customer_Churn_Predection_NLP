@@ -4,7 +4,6 @@ import {
   DashboardIcon,
   AnalyticsIcon,
   InboxIcon,
-  ProfileIcon,
   SecurityIcon,
   LogOutIcon,
   CloseIcon,
@@ -181,7 +180,19 @@ export function PortalSidebar({
                 </div>
               )}
               <ul className="vraja-nav-list">
-                {/* Note: Review Setup removed per architectural invariant: centralized in Platform Admin */}
+                <li>
+                  <button
+                    type="button"
+                    className={`vraja-nav-item ${activeTab === 'reviews-setup' ? 'active' : ''}`}
+                    onClick={() => handleTabClick('reviews-setup')}
+                    title="Review Experience & Templates"
+                    aria-label="Review Experience & Templates"
+                    data-testid="nav-tab-review-setup"
+                  >
+                    <span className="nav-icon"><DashboardIcon size={16} /></span>
+                    {!isCollapsed && <span className="nav-label">Review Experience</span>}
+                  </button>
+                </li>
                 <li>
                   <button
                     type="button"
@@ -220,22 +231,6 @@ export function PortalSidebar({
           <div className="vraja-nav-group">
             {!isCollapsed && <span className="vraja-nav-group-title">SETTINGS & IDENTITY</span>}
             <ul className="vraja-nav-list">
-              <li>
-                <button
-                  type="button"
-                  className={`vraja-nav-item ${activeTab === 'profile' ? 'active' : ''}`}
-                  onClick={() => handleTabClick('profile')}
-                  title="Business Profile"
-                  aria-label="Business Profile"
-                  data-testid="nav-tab-profile"
-                >
-                  <span className="nav-icon">
-                    <ProfileIcon size={16} />
-                  </span>
-                  {!isCollapsed && <span className="nav-label">Business Profile</span>}
-                  <span className="sr-only">Shared Profile & Logo</span>
-                </button>
-              </li>
               <li>
                 <button
                   type="button"

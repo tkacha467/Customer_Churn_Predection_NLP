@@ -33,10 +33,12 @@ PROD_DB_PATH = (REPO_ROOT / "Project_Files" / "Data" / "nasta-ghar" / "reviews.s
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from backend.app.core.database.business_template_catalog import BUSINESS_EXPERIENCE_TEMPLATES
 from backend.app.core.database.template_storage import (
     TEMPLATE_SCHEMA_CONTRACT,
     init_template_schema,
     seed_default_templates,
+    validate_business_template_studio_schema,
     validate_strict_template_schema,
     validate_strict_template_table,
 )
@@ -138,7 +140,7 @@ def validate_existing_template_schema(conn: sqlite3.Connection, db_path_str: str
     Inspects existing template tables in the database before migration.
     If an existing table has an incompatible schema (wrong columns, types, nullability,
     defaults, PK, unique constraints, foreign keys, or indexes), raises ValueError to abort safely.
-    Returns True if all 5 tables already exist and match strictly, False if unmigrated.
+    Returns True if all legacy template tables and the Product A studio table exist and match strictly, False if unmigrated.
     """
     existing_tables = {
         r[0] for r in conn.execute(
@@ -154,8 +156,52 @@ def validate_existing_template_schema(conn: sqlite3.Connection, db_path_str: str
             except RuntimeError as exc:
                 raise ValueError(f"Incompatible existing template table '{tbl}': {exc}") from exc
 
-    all_exist = all(tbl in existing_tables for tbl in TEMPLATE_SCHEMA_CONTRACT)
-    return all_exist
+    # The new owner template studio table is additive. It may be absent on an old database,
+    # but if present it must already match the expected shape before any migration proceeds.
+    try:
+        validate_business_template_studio_schema(
+            conn, "pre-migration-check", db_path_str, allow_missing=True
+        )
+    except RuntimeError as exc:
+        raise ValueError(f"Incompatible existing 'business_template_studio' table: {exc}") from exc
+
+    schema_exists = (
+        all(tbl in existing_tables for tbl in TEMPLATE_SCHEMA_CONTRACT)
+        and "business_template_studio" in existing_tables
+    )
+    catalog_seeded = False
+    if schema_exists:
+        expected_template_ids = {item["id"] for item in BUSINESS_EXPERIENCE_TEMPLATES}
+        expected_version_ids = {
+            f"ver_{item['slug']}_{item['version'].replace('.', '_')}"
+            for item in BUSINESS_EXPERIENCE_TEMPLATES
+        }
+        expected_industry_ids = {item["industry_id"] for item in BUSINESS_EXPERIENCE_TEMPLATES}
+        template_ids = {
+            row[0] for row in conn.execute(
+                "SELECT id FROM templates WHERE id IN (" + ",".join("?" for _ in expected_template_ids) + ")",
+                tuple(sorted(expected_template_ids)),
+            ).fetchall()
+        }
+        version_ids = {
+            row[0] for row in conn.execute(
+                "SELECT id FROM template_versions WHERE id IN (" + ",".join("?" for _ in expected_version_ids) + ")",
+                tuple(sorted(expected_version_ids)),
+            ).fetchall()
+        }
+        industry_ids = {
+            row[0] for row in conn.execute(
+                "SELECT id FROM industries WHERE id IN (" + ",".join("?" for _ in expected_industry_ids) + ")",
+                tuple(sorted(expected_industry_ids)),
+            ).fetchall()
+        }
+        catalog_seeded = (
+            template_ids == expected_template_ids
+            and version_ids == expected_version_ids
+            and industry_ids == expected_industry_ids
+        )
+
+    return schema_exists and catalog_seeded
 
 
 def verify_template_schema(conn: sqlite3.Connection, db_path_str: str) -> Dict[str, Any]:
