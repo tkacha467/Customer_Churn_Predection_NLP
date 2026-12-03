@@ -84,22 +84,45 @@ class InferenceOperationRecord:
     done_event: threading.Event = field(default_factory=threading.Event)
     active_waiters: int = 1
     waiter_expiries: Dict[str, Optional[float]] = field(default_factory=dict)
+    waiter_disconnects: Dict[str, Optional[Callable[[], bool]]] = field(default_factory=dict)
     result: Any = None
     error: Optional[BaseException] = None
     started_at_monotonic: Optional[float] = None
     completed_at_monotonic: Optional[float] = None
 
-    def register_waiter(self, waiter_id: str, session_expires_at: Optional[float]) -> None:
+    def register_waiter(
+        self,
+        waiter_id: str,
+        session_expires_at: Optional[float],
+        is_disconnected: Optional[Callable[[], bool]] = None,
+    ) -> None:
         self.waiter_expiries[waiter_id] = session_expires_at
+        if is_disconnected is not None:
+            self.waiter_disconnects[waiter_id] = is_disconnected
         self.active_waiters = max(self.active_waiters, len(self.waiter_expiries))
 
     def remove_waiter(self, waiter_id: str) -> int:
         if waiter_id in self.waiter_expiries:
             self.waiter_expiries.pop(waiter_id, None)
+            self.waiter_disconnects.pop(waiter_id, None)
             self.active_waiters = len(self.waiter_expiries)
         else:
             self.active_waiters = max(0, self.active_waiters - 1)
         return self.active_waiters
+
+    def are_all_waiters_disconnected(self) -> bool:
+        if not self.waiter_expiries or len(self.waiter_disconnects) < len(self.waiter_expiries):
+            return False
+        for wid in self.waiter_expiries:
+            fn = self.waiter_disconnects.get(wid)
+            if fn is None:
+                return False
+            try:
+                if not fn():
+                    return False
+            except Exception:
+                return False
+        return True
 
     def is_session_expired(self, now_epoch: Optional[float] = None) -> bool:
         now_ep = now_epoch if now_epoch is not None else time.time()

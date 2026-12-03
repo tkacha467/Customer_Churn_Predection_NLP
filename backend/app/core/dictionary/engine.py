@@ -369,6 +369,7 @@ def validate_dictionary_composition(
     user_note: Optional[str] = None,
     industry_id: Optional[str] = None,
     conflict_warning: Optional[str] = None,
+    has_arbitrary_customer_text: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """
     Lightweight deterministic verification of dictionary-generated output.
@@ -387,6 +388,7 @@ def validate_dictionary_composition(
             "is_sarcastic": False,
             "warnings": ["Review text is missing or exceeds 2000 characters."],
             "validation_mode": "deterministic_dictionary",
+            "nlp_validated": False,
         }
 
     if not supported_lang:
@@ -395,6 +397,10 @@ def validate_dictionary_composition(
     note_conflict = conflict_warning or _detect_rating_note_conflict(r, user_note or text)
     if note_conflict:
         warnings.append(note_conflict)
+    elif has_arbitrary_customer_text or (user_note and user_note.strip()):
+        warnings.append(
+            "Generated with structural checks only; arbitrary notes were not checked by AI sentiment or sarcasm models. Please review before posting."
+        )
 
     # Script check matching CustomerReview / service fidelity rules
     if norm_lang == "gujarati":
@@ -430,4 +436,5 @@ def validate_dictionary_composition(
         "is_sarcastic": False,
         "warnings": warnings,
         "validation_mode": "deterministic_dictionary",
+        "nlp_validated": False,
     }

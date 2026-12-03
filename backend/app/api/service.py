@@ -651,6 +651,7 @@ class ReviewService:
                 user_note=req.user_note or "",
                 industry_id=dict_res.get("industry_id"),
                 conflict_warning=dict_res.get("conflict_warning"),
+                has_arbitrary_customer_text=bool((req.user_note or "").strip() or (req.selected_idea or "").strip()),
             )
             return {
                 "draft": dict_res["review"],
@@ -851,6 +852,7 @@ class ReviewService:
             generation_provider=provider,
             generation_mode=generation_mode,
             validation_mode=validation_mode,
+            nlp_validated=(validation_mode == "nlp_fusion"),
             language_fallback=language_fallback,
         )
 
@@ -884,7 +886,9 @@ class ReviewService:
             confidence=val_res["confidence"],
             rating_consistent=val_res["rating_consistent"],
             warnings=val_res["warnings"],
-            is_sarcastic=val_res["is_sarcastic"]
+            is_sarcastic=val_res["is_sarcastic"],
+            validation_mode="nlp_fusion",
+            nlp_validated=True,
         )
 
     def submit_private_feedback(self, req: PrivateFeedbackRequest) -> PrivateFeedbackResponse:

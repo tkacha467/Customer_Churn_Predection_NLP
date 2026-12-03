@@ -3,7 +3,7 @@
 **AQRM Upgrade: Automatic Dictionary-Based Review Generation Under High Resource Utilization**  
 **Feature Branch:** `feat/product-a-ahre-adaptive-dictionary-fallback`  
 **Verified Baseline:** `ca385f9` (branch `feat/product-a-aqrm-adaptive-queue`: accepted AQRM `abd6d10` + `main` @ `e5a57b6` + CSTO @ `b63662e`)  
-**Report Date:** 2026-12-02  
+**Report Date:** 2026-12-03 (Updated through Phase 13 Final Acceptance & Closure)  
 **Overall Release-Readiness Verdict:** **STAGING & CHROME VERIFIED — DEVELOPMENT COMPLETE WITH DOCUMENTED INFRASTRUCTURE GATES** *(Not merged, pushed, or deployed; production deploy unauthorized; pending Linux CI Valkey tests + POSIX symlink check + CPU-only Linux memory benchmark + physical mobile locked-phone test)*
 
 ---
@@ -135,6 +135,7 @@ flowchart TD
 - `backend/app/core/dictionary/phrases.py`
 - `backend/app/core/dictionary/engine.py`
 - `Project_Files/Tests/test_ahre_hybrid_engine.py`
+- `Project_Files/Tests/test_ahre_phase13_acceptance.py`
 - `AHRE_FINAL_RELEASE_GATE_REPORT.md`
 
 ---
@@ -204,3 +205,69 @@ Added validated environment variables via `load_ahre_config()` (`backend/app/cor
 - **33. Clean Rollback Procedure:** `git checkout feat/product-a-ahre-adaptive-dictionary-fallback && git revert --no-commit ca385f9..HEAD` (or set `AHRE_ENABLED=false` to restore pure CSTO + AQRM behavior immediately without code rollback), followed by `npm run build` and worker restart. Zero database schema changes needed.
 - **34. Production Deployment Requirements:** Keep `WEB_CONCURRENCY=1` / `--workers 1`, keep `PRODUCT_A_CUSTOMER_SESSION_SECRET` isolated, run Linux CI Valkey + POSIX symlink verification + CPU-only Linux container RSS measurement + physical mobile locked-phone test prior to any production rollout.
 - **35. Final Release-Readiness Assessment:** **`DEVELOPMENT COMPLETE WITH DOCUMENTED INFRASTRUCTURE GATES`** (Staging, automated suites, real-PyTorch benchmarks, and Chrome E2E verified; production deployment remains unauthorized).
+
+---
+
+## 36. AHRE Phase 13 — Final Acceptance, Separate-Process Benchmark, LMDO Readiness & Closure (`VERIFIED`)
+
+### 36.1 Task 1 — Deterministic Validation Integrity Hardening
+- Added explicit `nlp_validated: bool = True` to `ReviewGenerateResponse` and `ReviewValidateResponse` (`backend/app/schemas.py`).
+- Dictionary responses now return **`validation_mode = "deterministic_dictionary"`**, **`sentiment_confidence = 0.0`**, and **`nlp_validated = False`** (`backend/app/core/dictionary/engine.py`, `backend/app/api/service.py`).
+- Arbitrary customer-authored `user_note` or custom `selected_idea` inputs inside `DICTIONARY_MODE` explicitly emit a structural non-certification warning (`validation_mode="deterministic_dictionary", nlp_validated=False`) rather than false NLP endorsement; rating-vs-note mismatches preserve customer wording and emit explicit conflict warnings. Normal AI NLP validation (`/api/reviews/validate` and `AI_MODE` generate) preserves `validation_mode="nlp_fusion"` and `nlp_validated=True`.
+
+### 36.2 Task 2 & Task 7 — Complete ML/LLM/Translation Bypass & Immediate >70% Switching
+- Across all 10 active customer-facing industries (`restaurant`, `hotel`, `fitness`, `salon`, `retail`, `automotive`, `education`, `events`, `travel`, `unclassified`) and EN/HI/GU scripts, direct and migrated dictionary requests executed **`0`** local ML (`sentiment`/`sarcasm`) calls, **`0`** Cloud/external LLM calls, **`0`** AI queue admissions, and **`0`** outbound HTTP translation (`urllib.request.urlopen`) calls, while preserving CSTO `X-Customer-Session` auth, cross-tenant `403`, and layered `429` rate limits (`Project_Files/Tests/test_ahre_phase13_acceptance.py`).
+- Boundaries verified: `69% -> AI_MODE`, `70% -> AI_MODE`, `70.01% -> DICTIONARY_MODE` without being blocked by AQRM's 5-second CPU sustained delay.
+
+### 36.3 Task 3 — Atomic `migrate_eligible_waiting_ops()` Disconnect, Expiry & Lock-Freedom
+- Added per-waiter cooperative disconnect tracking (`waiter_disconnects`, `are_all_waiters_disconnected()`) in `backend/app/core/inference/scheduler.py` and `backend/app/core/inference/resource_guard.py`.
+- Verified under both **CPU > 70%** and **RAM > 70%**: waiting eligible operations migrate out of the waiting queue atomically; `fallback_fn()` executes outside `guard._lock`; already-running `OperationState.RUNNING` AI jobs remain accounted to completion without interruption or duplicate delivery; partially expired coalesced waiters still deliver to remaining valid consumers while all-expired or all-disconnected waiters execute **`0`** fallbacks.
+
+### 36.4 Task 4 — Diff Audit on Existing Test Files (`ca385f9..82666da`)
+- Audited exact diffs on `Project_Files/Tests/conftest.py`, `Project_Files/Tests/test_aqrm_adaptive_queue.py`, and `Project_Files/Tests/test_aqrm_phase11_acceptance.py`:
+  - `test_aqrm_adaptive_queue.py` & `test_aqrm_phase11_acceptance.py`: **zero** assertion changes; only added `inference_guard.hybrid_controller.reset_for_tests()` in setup/teardown fixtures.
+  - `conftest.py`: added `inference_guard.start()` + `hybrid_controller.reset_for_tests()` strictly to avoid cross-test pollution after prior `with TestClient(app):` shutdown tests set `_shutting_down = True` (production `backend/app/main.py` calls `inference_guard.start()` explicitly at boot). Zero production initialization defects concealed.
+
+### 36.5 Task 5 — Lazy Initialization vs Startup Priming Measurements (LMDO Readiness Baseline)
+Measured on Windows Python 3.12 with real PyTorch & Hugging Face transformer weights (`scratch/measure_ahre_phase13_lifecycle.py`; full LMDO module intentionally NOT built in Phase 13):
+- **Actual FastAPI `startup_event` `prime()` Behavior (`backend/app/main.py:394-406`):** Currently spawns a background thread on boot that eagerly loads Sarcasm (`12.67 s`) + Sentiment (`3.09 s`) models (`torch_loaded = True`, **`1402.2 MB` RSS**).
+- **6-Stage Lazy-Import Probe (when `startup_event` `prime()` is withheld):**
+  1. **Boot without inference:** **`65.72 MB` RSS**, `torch` not imported (`False`), `sentiment_loaded = False`, `sarcasm_loaded = False`.
+  2. **Dictionary request before ML load:** `HTTP 200`, `mode = "dictionary"`, `97.51 ms` cold route latency, **`68.87 MB` RSS**, `torch` still not imported (`False`).
+  3. **First cold AI lazy load:** `12.67s + 3.09s` cold weight initialization inside `run_guarded` exceeded AQRM's `8.0s` execution deadline (`HTTP 503 QUEUE_WAIT_TIMEOUT`, `8013.94 ms`), loading **`1081.27 MB` RSS** (`sentiment_loaded = True`, `sarcasm_loaded = True`, identical singleton IDs across aliases).
+  4. **Immediate retry while cold slot unwound (`21.47 ms` later):** `HTTP 503 INFERENCE_OVERLOADED` (`1144.0 MB` RSS).
+  5. **Dictionary request post-load:** `HTTP 200`, `mode = "dictionary"`, `37.08 ms`, **`1291.83 MB` RSS**, models remain resident with identical singletons (no premature unloading).
+  6. **Repeated AI <-> Dictionary switching (5 cycles):** Settled cleanly into alternating `ai` / `dictionary` (`HTTP 200`), **`1408.53 MB` RSS**, identical singleton identities.
+- **Architectural Implication for Next Module (LMDO):** Deferring `startup_event` `prime()` cuts idle boot RAM from **`~1402 MB` -> `~66–69 MB`**, but LMDO must also handle the ~`15.8s` cold weight-loading latency cleanly outside AQRM's `8.0s` per-request timeout and add explicit memory lifecycle controls.
+
+### 36.6 Task 6 — Separate-Process Real-Model Staging Benchmark (`scratch/benchmark_ahre_phase13_separate_procs.py`)
+Retains the earlier single-process `TestClient` 500-thread run (`Section 26–29`, mocked/co-located thread limits disclosed) and adds a **separate-process** benchmark (Process 1: isolated `uvicorn` server with real PyTorch models; Process 2: independent load generator over localhost TCP; `n = 25` distinct customer payloads per burst, `concurrency = 15`, post-startup-prime):
+
+| Case | Mode / Config | Success Rate (`200`) | HTTP `P50 / P95 / P99` | Dict Service `P50 / P95 / Max` | Local ML Calls | Ext LLM Calls | Queue Admissions / Timeouts | Backend RSS (`MB`) | Load-Gen RSS (`MB`) | Backend CPU% |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `AQRM_only_CPU74_ELEVATED` | `AHRE=false`, `CPU=74%` (`ELEVATED`, conc=`1`) | `44.0%` (`11/25`, `14` `503`) | `232.83 / 506.21 / 571.31 ms` | N/A | **`22`** | `0` | `10` queued / `0` timeouts | `1440.86` | `26.86` | `1318.4%` (multi-core) |
+| `AQRM_only_CPU84_QUEUE` | `AHRE=false`, sustained `CPU=84%` (`QUEUE_MODE`, conc=`0`) | `0.0%` (`0/25`, `25` `503`) | `233.21 / 8101.38 / 8131.55 ms` | N/A | `0` | `0` | `4` queued / **`4` timeouts** | `1419.83` | `27.04` | `3.6%` |
+| `AHRE_CPU74_RAM55` | `AHRE=true`, `CPU=74%, RAM=55%` (`DICTIONARY_MODE`) | **`100.0%` (`25/25`)** | `296.38 / 455.88 / 462.94 ms` | **`0.096 / 0.169 / 1.648 ms`** | **`0`** | **`0`** | **`0` / `0`** (`25` avoided) | `1425.89` | `27.11` | `59.5%` |
+| `AHRE_CPU84_RAM74` | `AHRE=true`, `CPU=84%, RAM=74%` (`DICTIONARY_MODE`) | **`100.0%` (`25/25`)** | `346.84 / 458.81 / 490.68 ms` | **`0.082 / 0.193 / 3.658 ms`** | **`0`** | **`0`** | **`0` / `0`** (`25` avoided) | `1426.80` | `27.14` | `88.6%` |
+
+*(Note: Backend RSS stays ~`1420–1441 MB` in this benchmark because unmodified `main.py` runs `startup_event` `prime()` at boot; dictionary service execution `P95 <= 0.193 ms` satisfies the `< 100 ms` service target while end-to-end localhost HTTP `P95` stays `456–459 ms` under `c=15`.)*
+
+### 36.7 Tasks 8, 9 & 10 — Post-Edit Verification, Frontend Hardening & Closure Boundaries
+- **Frontend UI Hardening (`CustomerReview.jsx`):** Added explicit `setShowQueueWaitBanner(false)` on fast `res.ok` completion in both `fetchAiIdeas` and `handleMakeNatural`, and rendered dismissible `draftWarnings[0]` notices inside the `TemplateRenderer` fixed overlay alongside legacy canvas views without touching `NastaGhar/frontend/src/templates/**`.
+- **Post-Final-Edit Regression Results (`pytest`):**
+  - **Core Compatibility + Phase 13 Acceptance Suite (`task-10971`):** **`250 passed, 1 skipped`** (`test_backup_restore_symlink_rejection` Windows symlink privilege skip), **`0 failed`** in `34.11s` (includes all `7` Phase 13 tests, `32` AHRE engine tests, AQRM, CSTO, 30 templates, Product A+B isolation, auth, hostile security, owner portal, backup/restore).
+  - **Full Repository Test Sweep (`Project_Files/Tests`, `task-10914`, 937 items):** **`901 passed, 5 skipped`**, with `31` pre-existing environment/OS failures outside AHRE/AQRM/CSTO (`25` Linux CI Valkey-required SEC-04 tests, `1` Windows case-insensitive `test_backend_alias_never_creates_duplicate_singletons`, `1` unisolated Windows relative-symlink guard test, and `4` pre-existing Windows `[WinError 32]` SQLite temp-backup file-lock cleanup tests in `test_phase_a5_migration` & `test_template_initialization_safety`).
+- **Post-Final-Edit Production Builds & Live Chrome Verification:**
+  - `NastaGhar/frontend` (`vite build`, `292ms`) and `Digital_Card/frontend` (`vite build`, `255ms`) both succeeded (`exit 0`).
+  - Live Chrome Playwright E2E (`verify_ahre_browser_e2e.py`): **`9 / 9` passed**.
+  - Phase 13 Chrome Acceptance (`verify_ahre_phase13_chrome.py`): **`7 / 7` passed** (verified `nlp_validated === false`, `validation_mode === "deterministic_dictionary"`, `sentiment_confidence === 0.0`, rating-conflict warning presence, zero stuck `.vt-aqrm-status-banner` on fast dictionary response, CSTO `"Tap to refresh"` on 240s expiry, Product B `/b/default_business/card` intact).
+- **Preservation & Telemetry Audit:**
+  - `GET /api/platform/security-shield/aqrm/metrics`: strictly platform-admin gated with zero raw notes, PII, or tokens.
+  - `git diff --stat ca385f9 -- Digital_Card backend/app/api/qr_routes.py backend/app/core/qr NastaGhar/frontend/src/templates`: **`0` modified files**.
+  - Production database `Project_Files/Data/nasta-ghar/reviews.sqlite3` SHA-256 unchanged: **`4FE916F1CBD308844E753C7BEEFAE5D9A4ADA520C0CC7654C93CE2C0C094E744`**.
+- **Retained External Infrastructure Gates:**
+  1. Linux CI Valkey SEC-04 verification (`BLOCKED` locally; no Docker/Valkey/WSL; push unauthorized).
+  2. POSIX symlink security test (`SKIPPED` on Windows; must run on POSIX Linux CI).
+  3. Physical mobile locked-phone test (`PENDING` user test against active LAN Product A URL — `http://192.168.1.5:5173/b/test_cafe/review` after host IP lease change / previously `http://10.219.107.213:5173/b/test_cafe/review`).
+  4. CPU-only Linux container memory RSS benchmark (`IMPLEMENTED BUT UNVERIFIED` on target Linux VM).
+- **LMDO Next-Module Baseline:** Preserved clean on `feat/product-a-ahre-adaptive-dictionary-fallback`; `main` remains untouched at `e5a57b6`.

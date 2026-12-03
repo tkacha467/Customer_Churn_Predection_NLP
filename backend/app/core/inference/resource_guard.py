@@ -234,7 +234,7 @@ class InferenceResourceGuard:
         for op in eligible:
             now_ep = time.time()
             now_mo = time.monotonic()
-            if op.cancelled_event.is_set() or op.active_waiters <= 0:
+            if op.cancelled_event.is_set() or op.active_waiters <= 0 or op.are_all_waiters_disconnected():
                 with self._lock:
                     self._finalize_swept_op_locked(
                         op,
@@ -261,7 +261,7 @@ class InferenceResourceGuard:
                 res = op.fallback_fn() if op.fallback_fn is not None else None
                 dt_ms = max(0.0, (time.monotonic() - t0) * 1000.0)
                 with self._lock:
-                    if op.cancelled_event.is_set() or op.active_waiters <= 0:
+                    if op.cancelled_event.is_set() or op.active_waiters <= 0 or op.are_all_waiters_disconnected():
                         self._finalize_swept_op_locked(
                             op,
                             OperationState.CANCELLED,
@@ -827,7 +827,7 @@ class InferenceResourceGuard:
             if cache_key and cache_key in self._inflight_by_dedup:
                 existing = self._inflight_by_dedup[cache_key]
                 if not existing.done_event.is_set() and not existing.cancelled_event.is_set():
-                    existing.register_waiter(waiter_id, session_expires_at)
+                    existing.register_waiter(waiter_id, session_expires_at, is_disconnected=is_disconnected)
                     existing.deadline_monotonic = max(existing.deadline_monotonic, now_mono + timeout)
                     self._queue.increment_session_pending(session_jti)
                     waiter_session_reserved = bool(session_jti)
@@ -864,7 +864,7 @@ class InferenceResourceGuard:
                         cache_ttl_seconds=cache_ttl_seconds,
                         fallback_fn=fallback_fn,
                     )
-                    op.register_waiter(waiter_id, session_expires_at)
+                    op.register_waiter(waiter_id, session_expires_at, is_disconnected=is_disconnected)
 
                     effective_cap = min(self.max_concurrency, max(0, decision.effective_concurrency))
                     can_run_immediately = (

@@ -52,6 +52,7 @@ class ReviewGenerateResponse(BaseModel):
     generation_provider: str = "hospitality_engine"
     generation_mode: str = "ai"
     validation_mode: str = "nlp_fusion"
+    nlp_validated: bool = True
     language_fallback: bool = False
 
 class ReviewValidateRequest(BaseModel):
@@ -65,6 +66,7 @@ class ReviewValidateResponse(BaseModel):
     warnings: List[str] = Field(default_factory=list)
     is_sarcastic: bool = False
     validation_mode: str = "nlp_fusion"
+    nlp_validated: bool = True
 
 class TerminologySchema(BaseModel):
     customer_noun_singular: str

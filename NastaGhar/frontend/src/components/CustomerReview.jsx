@@ -1287,6 +1287,7 @@ export default function CustomerReview({
           return;
         }
         if (data.ideas && Array.isArray(data.ideas) && data.ideas.length > 0) {
+          setShowQueueWaitBanner(false);
           setIdeas(data.ideas.slice(0, 3));
           setIdeasError(false);
           setIdeasOverloaded(false);
@@ -1443,6 +1444,7 @@ export default function CustomerReview({
         return;
       }
       if (data.review) {
+        setShowQueueWaitBanner(false);
         setGenerateOverloaded(false);
         setDraftReview(data.review);
         setDraftWarnings(Array.isArray(data.warnings) ? data.warnings : []);
@@ -1778,7 +1780,7 @@ export default function CustomerReview({
         <TemplateRenderer templateData={templateData} journeyState={journeyState} />
 
         {/* AQRM/AHRE non-intrusive localized queue / overload status (instant dictionary responses skip queue UI) */}
-        {(showQueueWaitBanner || ideasOverloaded || generateOverloaded) && (
+        {(showQueueWaitBanner || ideasOverloaded || generateOverloaded || draftWarnings.length > 0) && (
           <div
             className="vt-aqrm-status-banner"
             role={ideasOverloaded || generateOverloaded ? 'alert' : 'status'}
@@ -1807,8 +1809,17 @@ export default function CustomerReview({
             <span>
               {ideasOverloaded || generateOverloaded
                 ? t.overloadMsg
-                : t.preparingQueue}
+                : (showQueueWaitBanner ? t.preparingQueue : draftWarnings[0])}
             </span>
+            {draftWarnings.length > 0 && !ideasOverloaded && !generateOverloaded && !showQueueWaitBanner && (
+              <button
+                type="button"
+                className="ng-btn-retry-ideas"
+                onClick={() => setDraftWarnings([])}
+              >
+                {t.close || 'Close'}
+              </button>
+            )}
             {(ideasOverloaded || generateOverloaded) && (
               <button
                 type="button"
