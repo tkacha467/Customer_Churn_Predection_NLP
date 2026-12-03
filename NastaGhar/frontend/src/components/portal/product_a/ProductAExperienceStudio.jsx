@@ -1,7 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePortalSession } from '../PortalSessionContext';
-import { apiFetch } from '../../../lib/api';
+import { API_BASE, apiFetch } from '../../../lib/api';
+import IndustryExperienceTemplate from '../../../templates/IndustryExperienceTemplate';
 import './ProductAExperienceStudio.css';
+
+const resolveAssetUrl = (value) => {
+  if (!value || typeof value !== 'string') return '';
+  if (/^https?:\\/\\//i.test(value)) return value;
+  return `${API_BASE}${value.startsWith('/') ? value : `/${value}`}`;
+};
+
+const noop = () => {};
 
 const DEFAULT_THEME = {
   primaryAccent: '#9A4B22',
@@ -279,6 +288,71 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
     updateExperience('hotspots', (experience.hotspots || []).filter((_, i) => i !== index));
   };
 
+  // Use the same component as the public customer page for a faithful live preview.
+  const previewTopics = topics.length ? topics : (selectedTemplate?.configuration?.topics || []);
+  const previewTemplateData = {
+    businessName: activeTenant?.business_name || 'Your Business',
+    businessType: selectedTemplate?.business_type || selectedIndustry,
+    template: { id: selectedTemplate?.id, slug: selectedTemplate?.slug },
+    industry: {
+      slug: selectedTemplate?.industry_slug || selectedIndustry,
+      icon: selectedTemplate?.industry_icon || '🏢',
+    },
+    theme: {
+      ...(selectedTemplate?.configuration?.theme || {}),
+      ...theme,
+      primaryAccent: theme.primaryAccent,
+      secondaryAccent: theme.secondaryAccent,
+      backgroundColor: theme.backgroundColor,
+      textColor: theme.textColor,
+      fontKey: theme.fontKey,
+      templateStyle: theme.templateStyle,
+    },
+    experience: { ...experience },
+    branding: {
+      logoUrl: resolveAssetUrl(logoUrl),
+      coverImageUrl: resolveAssetUrl(coverImageUrl),
+    },
+    experienceLabels: selectedTemplate?.configuration?.experience_labels || {},
+    topics: previewTopics,
+  };
+  const previewJourneyState = {
+    rating: 5,
+    setRating: noop,
+    hoverRating: 0,
+    setHoverRating: noop,
+    ratingLabel: { text: 'Loved it!', emoji: '🤩' },
+    availableTopics: previewTopics,
+    selectedTopics: previewTopics.slice(0, 2).map((topic) => topic.label),
+    toggleTopic: noop,
+    nothingSpecific: false,
+    setNothingSpecific: noop,
+    personalNote: '',
+    setPersonalNote: noop,
+    touchpointLabel: 'Branch',
+    touchpointValue: activeTenant?.branch || '',
+    ideas: [
+      { id: 'preview-short', focus: 'SHORT & NATURAL', text: 'Really enjoyed the experience. The service and atmosphere were excellent.' },
+      { id: 'preview-detail', focus: 'DETAILED', text: 'A welcoming experience with thoughtful service and attention to detail.' },
+    ],
+    loadingIdeas: false,
+    selectedIdeaId: 'preview-short',
+    onSelectIdea: noop,
+    draftReview: 'Really enjoyed the experience. The service and atmosphere were excellent.',
+    onDirectGoogleHandoff: noop,
+    onOpenPrivateFeedback: noop,
+    t: {
+      howWasVisit: 'How was your experience?',
+      whatStoodOut: 'What stood out?',
+      reviewIdeas: 'Review ideas',
+      personalNote: 'Personal note',
+      optional: 'optional',
+      notePlaceholder: 'Add a detail about your visit...',
+      copyAndOpenGoogle: 'Copy review & continue to Google',
+      sendPrivateNote: 'Send private feedback',
+    },
+  };
+
   if (loading) {
     return <div className="pa-studio-loading"><span className="pa-studio-spinner" /> Loading your review experience studio…</div>;
   }
@@ -417,20 +491,11 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
           <div className="pa-studio-preview-heading"><div><span className="pa-studio-eyebrow">LIVE PREVIEW</span><h2>Customer phone view</h2></div><span className="pa-studio-live-dot">● Live</span></div>
           <div className="pa-studio-phone">
             <div className="pa-studio-phone-notch" />
-            <div className="pa-studio-phone-screen" style={{ background: theme.backgroundColor, color: theme.textColor }}>
-              <div className="pa-studio-phone-hero" style={coverImageUrl ? { backgroundImage: `linear-gradient(110deg, rgba(5,11,18,.7), rgba(5,11,18,${experience.background_overlay ?? .34})), url("${coverImageUrl}")` } : { background: `linear-gradient(140deg, ${theme.primaryAccent}, ${theme.secondaryAccent})` }}>
-                <div className="pa-studio-phone-brand">{logoUrl ? <img src={logoUrl} alt="" /> : <span>{selectedTemplate?.industry_icon || '✦'}</span>}<strong>{selectedTemplate?.business_type_name || 'Your Business'}</strong></div>
-                <small>{experience.welcome_caption || 'YOUR EXPERIENCE MATTERS'}</small>
-                <h3>{experience.welcome_title || selectedTemplate?.business_type_name || 'Welcome'}</h3>
-                <p>{experience.tagline || 'We would love to hear about your visit.'}</p>
-                {(experience.hotspots || []).length > 0 && <div className="pa-studio-phone-hotspots">{experience.hotspots.slice(0,3).map((spot, index) => <span key={spot.id || index}>＋ {spot.label || 'Highlight'}</span>)}</div>}
-              </div>
-              <div className="pa-studio-phone-review">
-                <strong>How was your experience?</strong>
-                <div className="pa-studio-phone-stars">★★★★★</div>
-                <div className="pa-studio-phone-topics">{topics.slice(0,4).map((topic) => <span key={topic.label}>{topic.icon} {topic.label}</span>)}</div>
-                <div className="pa-studio-phone-cta" style={{ background: theme.primaryAccent }}>Generate review ideas →</div>
-              </div>
+            <div className="pa-studio-phone-screen pa-studio-phone-screen-live">
+              <IndustryExperienceTemplate
+                templateData={previewTemplateData}
+                journeyState={previewJourneyState}
+              />
             </div>
           </div>
           <div className="pa-studio-preview-note">Preview updates as you customize. The public customer page changes only after publishing.</div>
