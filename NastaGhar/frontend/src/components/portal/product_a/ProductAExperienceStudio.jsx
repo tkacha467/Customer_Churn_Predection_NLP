@@ -431,14 +431,14 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
               <label className="pa-studio-upload">
                 <strong>Business logo</strong>
                 <span>{logoUrl ? 'Replace uploaded logo' : 'Upload PNG, JPEG or WebP'}</span>
-                {logoUrl && <img src={logoUrl} alt="Current business logo" />}
+                {logoUrl && <img src={resolveAssetUrl(logoUrl)} alt="Current business logo" />}
                 <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit || uploading === 'logo'} onChange={(event) => uploadAsset('logo', event.target.files?.[0])} />
                 {uploading === 'logo' && <small>Uploading…</small>}
               </label>
               <label className="pa-studio-upload">
                 <strong>Background photo</strong>
                 <span>{coverImageUrl ? 'Replace background photograph' : 'Upload a shop, interior or product photo'}</span>
-                {coverImageUrl && <img src={coverImageUrl} alt="Current business background" />}
+                {coverImageUrl && <img src={resolveAssetUrl(coverImageUrl)} alt="Current business background" />}
                 <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!canEdit || uploading === 'cover'} onChange={(event) => uploadAsset('cover', event.target.files?.[0])} />
                 {uploading === 'cover' && <small>Uploading…</small>}
               </label>
