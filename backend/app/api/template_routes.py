@@ -79,6 +79,9 @@ async def get_business_template_studio(
     manifest_templates = manifest.get("templates", {})
     enriched = []
     for item in templates:
+        # This editor only exposes templates rendered by the new shared industry experience engine.
+        if not str(item.get("slug") or "").startswith("business_"):
+            continue
         config = item.get("configuration") or {}
         meta = manifest_templates.get(item.get("slug")) or manifest_templates.get(item.get("id")) or {}
         item["business_type"] = config.get("business_type") or item.get("industry_slug")
