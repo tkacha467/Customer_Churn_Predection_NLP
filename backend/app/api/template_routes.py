@@ -104,7 +104,13 @@ async def save_business_template_studio_draft(
     """Save an unpublished owner design. The public review page continues using its previous publish."""
     store = get_store()
     try:
-        result = store.template_repo.save_business_template_draft(ctx.tenant_id, req.model_dump())
+        payload = req.model_dump()
+        allowed_asset_prefix = f"/api/public/businesses/{ctx.tenant_id}/template-studio/assets/"
+        for asset_key in ("logo_url", "cover_image_url"):
+            asset_url = (payload.get("branding") or {}).get(asset_key) or ""
+            if asset_url and not asset_url.startswith(allowed_asset_prefix):
+                raise HTTPException(status_code=422, detail=f"{asset_key} must belong to the active business.")
+        result = store.template_repo.save_business_template_draft(ctx.tenant_id, payload)
         return {"status": "success", "data": result}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
