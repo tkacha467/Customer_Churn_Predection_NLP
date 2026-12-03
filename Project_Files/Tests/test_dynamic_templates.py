@@ -49,7 +49,7 @@ def test_list_templates_and_filtering():
     res_hotel = client.get("/api/platform/templates?industry=hotel")
     assert res_hotel.status_code == 200
     hotel_tpls = res_hotel.json()
-    assert len(hotel_tpls) == 2
+    assert len(hotel_tpls) >= 5  # 2 legacy + 3 data-driven Hotel & Hospitality styles
     for t in hotel_tpls:
         assert t["industry_slug"] == "hotel"
         assert "configuration" in t
