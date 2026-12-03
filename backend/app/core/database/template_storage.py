@@ -1534,6 +1534,7 @@ class TemplateRepository:
     def save_business_template_draft(self, business_id: str, config: Dict[str, Any]) -> Dict[str, Any]:
         """Save an owner draft without altering the customer's currently published page."""
         with self._connect() as db:
+            db.row_factory = sqlite3.Row
             biz = db.execute("SELECT id, status FROM tenants WHERE id = ?", (business_id,)).fetchone()
             if not biz or biz["status"] != "active":
                 raise ValueError("Business is missing or inactive.")
