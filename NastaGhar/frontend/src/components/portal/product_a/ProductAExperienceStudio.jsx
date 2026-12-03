@@ -78,6 +78,8 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
   const [logoUrl, setLogoUrl] = useState('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [topics, setTopics] = useState([]);
+  const [newTopicLabel, setNewTopicLabel] = useState('');
+  const [newTopicIcon, setNewTopicIcon] = useState('✨');
   const [studio, setStudio] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -318,6 +320,19 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
     updateExperience('hotspots', (experience.hotspots || []).filter((_, i) => i !== index));
   };
 
+  const addTopic = () => {
+    const label = newTopicLabel.trim();
+    if (!label || topics.length >= 15 || topics.some((topic) => topic.label.toLowerCase() === label.toLowerCase())) return;
+    setTopics((current) => [...current, { label, icon: newTopicIcon || '✦' }]);
+    setNewTopicLabel('');
+  };
+
+  const updateTopicLabel = (index, label) => {
+    setTopics((current) => current.map((topic, i) => i === index ? { ...topic, label } : topic));
+  };
+
+  const removeTopic = (index) => setTopics((current) => current.filter((_, i) => i !== index));
+
   // Use the same component as the public customer page for a faithful live preview.
   const previewTopics = topics.length ? topics : (selectedTemplate?.configuration?.topics || []);
   const previewTemplateData = {
@@ -493,7 +508,26 @@ export function ProductAExperienceStudio({ businessId: propBusinessId, onPreview
           </section>
 
           <section className="pa-studio-card">
-            <div className="pa-studio-card-heading"><span>03</span><div><h2>Scene & interaction</h2><p>Change the welcome text and how the page feels.</p></div></div>
+            <div className="pa-studio-card-heading"><span>03</span><div><h2>Review categories</h2><p>Choose the topics customers can select when describing their visit.</p></div></div>
+            <div className="pa-studio-topic-list">
+              {topics.map((topic, index) => (
+                <div className="pa-studio-topic-row" key={`${topic.label}-${index}`}>
+                  <input aria-label={`Icon for ${topic.label}`} value={topic.icon || ''} disabled={!canEdit} maxLength={4} onChange={(event) => setTopics((current) => current.map((item, i) => i === index ? { ...item, icon: event.target.value } : item))} />
+                  <input aria-label={`Review category ${index + 1}`} value={topic.label} disabled={!canEdit} maxLength={60} onChange={(event) => updateTopicLabel(index, event.target.value)} />
+                  <button type="button" className="pa-studio-remove" disabled={!canEdit} onClick={() => removeTopic(index)}>Remove</button>
+                </div>
+              ))}
+            </div>
+            <div className="pa-studio-add-topic">
+              <input aria-label="New category icon" value={newTopicIcon} disabled={!canEdit || topics.length >= 15} maxLength={4} onChange={(event) => setNewTopicIcon(event.target.value)} />
+              <input aria-label="New review category" placeholder="Add a category, e.g. Staff Behaviour" value={newTopicLabel} disabled={!canEdit || topics.length >= 15} maxLength={60} onChange={(event) => setNewTopicLabel(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addTopic(); } }} />
+              <button type="button" className="pa-studio-button small secondary" disabled={!canEdit || topics.length >= 15 || !newTopicLabel.trim()} onClick={addTopic}>Add</button>
+            </div>
+            <small className="pa-studio-topic-limit">{topics.length}/15 categories · At least one category should remain enabled.</small>
+          </section>
+
+          <section className="pa-studio-card">
+            <div className="pa-studio-card-heading"><span>04</span><div><h2>Scene & interaction</h2><p>Change the welcome text and how the page feels.</p></div></div>
             <div className="pa-studio-field-stack">
               <label>Welcome heading<input value={experience.welcome_title || ''} disabled={!canEdit} maxLength={80} onChange={(event) => updateExperience('welcome_title', event.target.value)} /></label>
               <label>Animated caption<input value={experience.welcome_caption || ''} disabled={!canEdit} maxLength={100} onChange={(event) => updateExperience('welcome_caption', event.target.value)} /></label>
