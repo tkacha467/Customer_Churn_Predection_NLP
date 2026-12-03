@@ -139,7 +139,7 @@ def validate_existing_template_schema(conn: sqlite3.Connection, db_path_str: str
     Inspects existing template tables in the database before migration.
     If an existing table has an incompatible schema (wrong columns, types, nullability,
     defaults, PK, unique constraints, foreign keys, or indexes), raises ValueError to abort safely.
-    Returns True if all 5 tables already exist and match strictly, False if unmigrated.
+    Returns True if all legacy template tables and the Product A studio table exist and match strictly, False if unmigrated.
     """
     existing_tables = {
         r[0] for r in conn.execute(
@@ -164,7 +164,10 @@ def validate_existing_template_schema(conn: sqlite3.Connection, db_path_str: str
     except RuntimeError as exc:
         raise ValueError(f"Incompatible existing 'business_template_studio' table: {exc}") from exc
 
-    all_exist = all(tbl in existing_tables for tbl in TEMPLATE_SCHEMA_CONTRACT)
+    all_exist = (
+        all(tbl in existing_tables for tbl in TEMPLATE_SCHEMA_CONTRACT)
+        and "business_template_studio" in existing_tables
+    )
     return all_exist
 
 
