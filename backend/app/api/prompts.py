@@ -24,9 +24,10 @@ CORE PRINCIPLES:
    - Reflect ONLY information supplied by the customer or selected from the provided options.
    - NEVER invent dishes, drinks, ingredients, prices, staff names, wait times, parking, delivery, live music, discounts, or events that were not provided.
 4. FORBIDDEN PHRASES: Do NOT use "culinary excellence", "exceptional hospitality", "truly unforgettable experience", "top-tier", "delighted", "remarkable", "artisanal craftsmanship", or corporate openings/closings.
-5. LENGTH: 15 to 45 words. Never generate unnecessarily long reviews.
-6. EMOJIS: Use 1 to 2 tasteful, contextual emojis for 4-5 stars, 0-1 for 3 stars, 0 for 1-2 stars.
-7. STAR CALIBRATION:
+5. LENGTH: Calibrate length naturally to the number of selected topics (15-45 words for 0-2 topics, expanding smoothly when 3-20 topics are selected so every topic fits cleanly without padding).
+6. TOPIC FIDELITY: Cover EVERY customer-selected topic naturally without inventing unselected items and without merging distinct items (keep Coffee separate from Tea unless both are selected).
+7. EMOJIS: Use 1 to 2 tasteful, contextual emojis for 4-5 stars, 0-1 for 3 stars, 0 for 1-2 stars.
+8. STAR CALIBRATION:
    - 5 Stars: Genuinely happy, warm, enthusiastic, would return.
    - 4 Stars: Very good visit, positive but natural and slightly measured.
    - 3 Stars: Balanced, decent experience with minor drawback noted honestly.
@@ -255,6 +256,21 @@ def humanize_review_draft(
     )
     return res["review"]
 
+def compute_prompt_length_bounds(topic_count: int, length: str = "medium") -> tuple[int, int]:
+    """Dynamically scales target word bounds cleanly based on selected category count and length preference."""
+    n = max(0, int(topic_count))
+    norm_len = (length or "medium").lower().strip()
+    if n <= 2:
+        base_min, base_max = (15, 35) if norm_len == "short" else ((30, 65) if norm_len == "detailed" else (15, 45))
+    elif n <= 5:
+        base_min, base_max = (25, 60) if norm_len == "short" else ((45, 90) if norm_len == "detailed" else (30, 75))
+    elif n <= 10:
+        base_min, base_max = (40, 85) if norm_len == "short" else ((65, 130) if norm_len == "detailed" else (50, 110))
+    else:
+        base_min, base_max = (60, 125) if norm_len == "short" else ((85, 180) if norm_len == "detailed" else (70, 155))
+    return base_min, base_max
+
+
 def build_humanized_prompt(
     rating: int,
     aspects: List[str],
@@ -268,13 +284,20 @@ def build_humanized_prompt(
     language: str = "english",
     category: Optional[str] = None,
     industry_id: Optional[str] = None,
-    effective_topics: Optional[List[str]] = None
+    effective_topics: Optional[List[str]] = None,
+    missing_aspects: Optional[List[str]] = None,
 ) -> str:
     lang = normalize_language(language)
     b_name = _clean_business_name(business_name, lang)
     from backend.app.core.industry_registry import resolve_industry
+    from backend.app.core.dictionary.engine import deduplicate_aspects, localize_topic
+
     ind_def = resolve_industry(category=category, explicit_industry_id=industry_id)
-    aspects_str = ", ".join(aspects) if aspects else "General visit"
+    cleaned_aspects = deduplicate_aspects(aspects, max_items=20)
+    localized_aspects = [localize_topic(a, lang) for a in cleaned_aspects]
+    aspects_str = ", ".join(localized_aspects) if localized_aspects else "General visit"
+    min_words, max_words = compute_prompt_length_bounds(len(cleaned_aspects), length)
+
     clean_note = user_note.strip() if user_note else ""
     note_instruction = (
         f'Customer note: "{clean_note}"'
@@ -288,21 +311,36 @@ def build_humanized_prompt(
         else "Create a fresh natural review idea."
     )
 
+    correction_line = ""
+    if missing_aspects:
+        clean_missing = [localize_topic(a, lang) for a in deduplicate_aspects(missing_aspects, max_items=20)]
+        if clean_missing:
+            correction_line = (
+                f"\n- IMPORTANT CORRECTION: Your previous draft omitted these customer-selected topics: "
+                f"{', '.join(clean_missing)}. Ensure EVERY selected topic is naturally included without inventing extra details."
+            )
+
     if lang == "gujarati":
         lang_rule = (
             "Language & Writing System: Write the complete review in natural, grammatically correct Gujarati using Gujarati Unicode script (ગુજરાતી લિપિ). "
-            "Every sentence must be written in Gujarati script. Never transliterate Gujarati into English letters. "
+            "Every sentence and every category mention must be written in Gujarati script. Never transliterate Gujarati into English letters. "
             "Never generate Roman Gujarati, Gujlish, Hinglish, or English sentences mixed with Gujarati words. "
             "Use natural Gujarati vocabulary and preserve the customer's original meaning and factual details."
         )
     elif lang == "hindi":
         lang_rule = (
             "Language & Writing System: Write the complete review in natural, grammatically correct Hindi using Devanagari script (देवनागरी लिपि). "
-            "Every sentence must be written in Devanagari script. Never transliterate Hindi into English letters. "
+            "Every sentence and every category mention must be written in Devanagari script. Never transliterate Hindi into English letters. "
             "Never generate Roman Hindi or Hinglish. Use natural Hindi vocabulary and preserve the customer's original meaning."
         )
     else:
         lang_rule = "Language & Writing System: Write the complete review in natural everyday English."
+
+    coverage_rule = (
+        f"You MUST mention all {len(cleaned_aspects)} selected topics cleanly with natural grammar (do NOT drop any selected topic, do NOT add unselected topics, and never convert Coffee into Coffee & Tea unless both were selected)."
+        if cleaned_aspects
+        else "No specific category was selected; write a concise experience-grounded review without inventing topics."
+    )
 
     return f"""Draft a short, human-like {ind_def.display_name} review:
 - Star Rating: {rating} of 5 Stars
@@ -310,13 +348,14 @@ def build_humanized_prompt(
 - Industry: {ind_def.display_name} ({ind_def.industry_id})
 - Category: {category or ind_def.default_subcategory}
 - Context: {ind_def.prompt_context}
-- Mentioned Topics: {aspects_str}
+- Selected Topics ({len(cleaned_aspects)}): {aspects_str}
+- Topic Coverage Rule: {coverage_rule}
 - {lang_rule}
 - {note_instruction}
 - {idea_instruction}
-- Length: 15 to 45 words
-- Emojis: {emoji_preference} (at most 1-2 for 4-5 stars, 0 for 1-2 stars)
-- Tone: Natural, friendly, human tone. Never use marketing or corporate words. Zero fabrication.
+- Length: {min_words} to {max_words} words
+- Emojis: {emoji_preference} (at most 1-2 for 4-5 stars, 0-1 for 3 stars, 0 for 1-2 stars)
+- Tone: Natural, friendly, human tone. Never use marketing or corporate words. Zero fabrication.{correction_line}
 
 Output ONLY the review text."""
 

@@ -6,6 +6,7 @@ Supports:
 3. Candidate review ideas generation.
 """
 
+import inspect
 from typing import List, Dict, Any, Optional
 from backend.app.api.llm_provider import get_llm_provider
 
@@ -50,13 +51,15 @@ class ReviewGenerator:
         language: str = "english",
         category: Optional[str] = None,
         industry_id: Optional[str] = None,
-        effective_topics: Optional[List[str]] = None
+        effective_topics: Optional[List[str]] = None,
+        missing_aspects: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Generates humanized, grounded review draft adhering to zero-fabrication standards."""
-        cleaned_aspects = [a.strip() for a in aspects if a.strip()]
+        from backend.app.core.dictionary.engine import deduplicate_aspects
+        cleaned_aspects = deduplicate_aspects(aspects, max_items=20)
         cleaned_note = user_note.strip() if user_note else ""
 
-        return self.provider.generate_review(
+        kwargs: Dict[str, Any] = dict(
             rating=rating,
             aspects=cleaned_aspects,
             user_note=cleaned_note,
@@ -69,8 +72,18 @@ class ReviewGenerator:
             language=language,
             category=category,
             industry_id=industry_id,
-            effective_topics=effective_topics
+            effective_topics=effective_topics,
         )
+        try:
+            sig = inspect.signature(self.provider.generate_review)
+            if "missing_aspects" in sig.parameters or any(
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+            ):
+                kwargs["missing_aspects"] = missing_aspects
+        except (TypeError, ValueError):
+            pass
+
+        return self.provider.generate_review(**kwargs)
 
     def generate_manager_reply(
         self,

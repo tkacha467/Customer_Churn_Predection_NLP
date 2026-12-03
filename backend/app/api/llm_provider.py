@@ -185,53 +185,17 @@ class CloudLLMProvider(ReviewLLMProvider):
             raise last_err
         return {}
 
-    def generate_review(
-        self,
-        rating: int,
-        aspects: List[str],
-        user_note: str = "",
-        selected_idea: Optional[str] = None,
-        tone: str = "natural",
-        length: str = "medium",
-        dining_type: str = "dine_in",
-        emoji_preference: str = "light",
-        business_name: str = "the restaurant",
-        language: str = "english",
-        category: Optional[str] = None,
-        industry_id: Optional[str] = None,
-        effective_topics: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
-        from backend.app.api.prompts import build_humanized_prompt, SYSTEM_HUMANIZED_PROMPT
+    def _invoke_cloud_endpoint(self, prompt: str, max_tokens: int) -> Optional[Dict[str, Any]]:
+        """Executes one configured Cloud LLM attempt (Gemini or OpenAI), returning result dict or None."""
+        from backend.app.api.prompts import SYSTEM_HUMANIZED_PROMPT
 
-        # Strict payload limits before sending to external or local synthesis
-        bounded_aspects = [str(a)[:80] for a in (aspects or [])[:15]]
-        bounded_note = (user_note or "")[:1000]
-        bounded_idea = selected_idea[:1000] if selected_idea else None
-
-        prompt = build_humanized_prompt(
-            rating=rating,
-            aspects=bounded_aspects,
-            user_note=bounded_note,
-            selected_idea=bounded_idea,
-            tone=tone,
-            length=length,
-            dining_type=dining_type,
-            emoji_preference=emoji_preference,
-            business_name=business_name,
-            language=language,
-            category=category,
-            industry_id=industry_id,
-            effective_topics=effective_topics
-        )
-
-        # 1. Attempt Gemini if key present
         if self.gemini_api_key:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={self.gemini_api_key}"
                 payload = {
                     "system_instruction": {"parts": [{"text": SYSTEM_HUMANIZED_PROMPT}]},
                     "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {"temperature": 0.4, "maxOutputTokens": 150}
+                    "generationConfig": {"temperature": 0.4, "maxOutputTokens": max_tokens}
                 }
                 res_data = self._post_json_with_retry(
                     url,
@@ -248,7 +212,6 @@ class CloudLLMProvider(ReviewLLMProvider):
             except Exception as e:
                 print(f"[CloudLLMProvider] Gemini fallback triggered ({type(e).__name__})")
 
-        # 2. Attempt OpenAI if key present
         if self.openai_api_key:
             try:
                 url = "https://api.openai.com/v1/chat/completions"
@@ -259,7 +222,7 @@ class CloudLLMProvider(ReviewLLMProvider):
                         {"role": "user", "content": prompt}
                     ],
                     "temperature": 0.4,
-                    "max_tokens": 150
+                    "max_tokens": max_tokens
                 }
                 res_data = self._post_json_with_retry(
                     url,
@@ -276,7 +239,74 @@ class CloudLLMProvider(ReviewLLMProvider):
             except Exception as e:
                 print(f"[CloudLLMProvider] OpenAI fallback triggered ({type(e).__name__})")
 
-        # Fallback to local
+        return None
+
+    def generate_review(
+        self,
+        rating: int,
+        aspects: List[str],
+        user_note: str = "",
+        selected_idea: Optional[str] = None,
+        tone: str = "natural",
+        length: str = "medium",
+        dining_type: str = "dine_in",
+        emoji_preference: str = "light",
+        business_name: str = "the restaurant",
+        language: str = "english",
+        category: Optional[str] = None,
+        industry_id: Optional[str] = None,
+        effective_topics: Optional[List[str]] = None,
+        missing_aspects: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        from backend.app.api.prompts import (
+            build_humanized_prompt,
+            compute_prompt_length_bounds,
+            normalize_language,
+        )
+        from backend.app.core.dictionary.engine import deduplicate_aspects, evaluate_category_coverage
+
+        # Align 20-category cap cleanly with API schemas (no 15-category truncation)
+        bounded_aspects = [a[:80] for a in deduplicate_aspects(aspects, max_items=20)]
+        bounded_note = (user_note or "")[:1000]
+        bounded_idea = selected_idea[:1000] if selected_idea else None
+        norm_lang = normalize_language(language)
+        _, max_words = compute_prompt_length_bounds(len(bounded_aspects), length)
+        # Hindi/Gujarati Unicode requires higher subword token headroom than English ASCII
+        tokens_per_word = 4.2 if norm_lang != "english" else 2.2
+        dynamic_max_tokens = min(900, max(200, int(max_words * tokens_per_word) + 60))
+
+        def _make_prompt(missing: Optional[List[str]] = None) -> str:
+            return build_humanized_prompt(
+                rating=rating,
+                aspects=bounded_aspects,
+                user_note=bounded_note,
+                selected_idea=bounded_idea,
+                tone=tone,
+                length=length,
+                dining_type=dining_type,
+                emoji_preference=emoji_preference,
+                business_name=business_name,
+                language=language,
+                category=category,
+                industry_id=industry_id,
+                effective_topics=effective_topics,
+                missing_aspects=missing,
+            )
+
+        cloud_res = self._invoke_cloud_endpoint(_make_prompt(missing_aspects), dynamic_max_tokens)
+        if cloud_res:
+            cov = evaluate_category_coverage(cloud_res["review"], bounded_aspects, language)
+            if cov["all_covered"]:
+                return cloud_res
+            # Bounded single corrective retry naming missed categories (never unlimited retries)
+            if missing_aspects is None and cov["missing"]:
+                retry_res = self._invoke_cloud_endpoint(_make_prompt(cov["missing"]), dynamic_max_tokens)
+                if retry_res:
+                    retry_cov = evaluate_category_coverage(retry_res["review"], bounded_aspects, language)
+                    if retry_cov["all_covered"]:
+                        return retry_res
+
+        # Deterministic fallback if cloud unavailable or still incomplete after bounded correction
         return self.local_fallback.generate_review(
             rating=rating,
             aspects=bounded_aspects,

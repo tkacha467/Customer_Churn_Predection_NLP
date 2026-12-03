@@ -9,9 +9,11 @@ multi-variation generation/regeneration, rating preservation, and honest validat
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend.app.core.dictionary.phrases import (
+    ADDITIONAL_TOPIC_CLAUSES,
     INDUSTRY_CONTEXT,
     NEGATIVE_NOTE_CUES,
     NEUTRAL_EMPTY_INFO_PROMPTS,
@@ -21,6 +23,8 @@ from backend.app.core.dictionary.phrases import (
     RATING_OPENINGS,
     SUBCATEGORY_CONTEXT,
     TOPIC_CLAUSES,
+    TOPIC_LOCALIZATIONS,
+    TOPIC_TOKEN_TRANSLATIONS,
 )
 from backend.app.core.industry_registry import resolve_industry
 
@@ -113,43 +117,243 @@ def _resolve_framings(
     return ind_key, visit_noun, default_aspects_phrase, alt_visit
 
 
-def _format_topics(aspects: List[str], lang: str, is_restaurant: bool) -> str:
-    cleaned = [a.strip() for a in (aspects or []) if str(a).strip()]
-    if not cleaned:
+def deduplicate_aspects(aspects: Optional[List[str]], max_items: int = 20) -> List[str]:
+    """Removes empty entries and case-insensitive duplicates while preserving first-seen order."""
+    seen: set[str] = set()
+    cleaned: List[str] = []
+    for raw in aspects or []:
+        item = " ".join(str(raw).strip().split())
+        if not item:
+            continue
+        key = item.lower()
+        if key not in seen:
+            seen.add(key)
+            cleaned.append(item)
+            if len(cleaned) >= max_items:
+                break
+    return cleaned
+
+
+def _format_english_topic(topic: str) -> str:
+    """Natural inline casing for English topics while preserving acronyms like Wi-Fi or AV."""
+    words = topic.split()
+    out: List[str] = []
+    for w in words:
+        if w.lower() in ("wi-fi", "wifi"):
+            out.append("Wi-Fi")
+        elif w.isupper() and len(w) <= 4:
+            out.append(w)
+        elif "&" in w or w in ("/", "-"):
+            out.append(w)
+        else:
+            out.append(w.lower())
+    return " ".join(out)
+
+
+def localize_topic(topic: str, lang: str) -> str:
+    """
+    Translates canonical and custom tenant categories accurately into the requested language/script
+    without collapsing distinct topics (e.g. keeps Coffee as Coffee unless Tea is also selected).
+    """
+    clean = " ".join(str(topic or "").strip().split())
+    if not clean:
         return ""
-    lowered = [a.lower() for a in cleaned]
+    norm_lang, _ = normalize_language_with_status(lang)
+    if norm_lang == "english":
+        return _format_english_topic(clean)
 
-    if is_restaurant:
-        has_breakfast = any("breakfast" in a or "nasto" in a or "nasta" in a for a in lowered)
-        has_coffee = any("coffee" in a or "chai" in a or "tea" in a or "drink" in a or "beverage" in a for a in lowered)
-        has_food = any("food" in a or "taste" in a or "breakfast" in a or "snack" in a or "bakery" in a for a in lowered)
-        has_service = any("service" in a or "staff" in a for a in lowered)
-        has_ambience = any("ambience" in a or "atmosphere" in a or "vibe" in a for a in lowered)
-        has_clean = any("clean" in a or "sitting" in a for a in lowered)
+    low = clean.lower()
+    exact_map = TOPIC_LOCALIZATIONS.get(low)
+    if exact_map and norm_lang in exact_map:
+        return exact_map[norm_lang]
 
-        if has_breakfast and has_coffee:
-            return {"hindi": "नाश्ता और चाय", "gujarati": "નાસ્તો અને ચા"}.get(lang, "breakfast and chai")
-        if has_breakfast:
-            return {"hindi": "नाश्ता", "gujarati": "નાસ્તો"}.get(lang, "breakfast")
-        if has_coffee:
-            return {"hindi": "चाय और कॉफ़ी", "gujarati": "ચા અને કૉફી"}.get(lang, "coffee and tea")
-        if has_food and not has_service and len(cleaned) == 1:
-            return {"hindi": "स्वादिष्ट भोजन", "gujarati": "સ્વાદિષ્ટ વાનગીઓ"}.get(lang, "food")
-        if has_service and len(cleaned) == 1:
-            return {"hindi": "सर्विस", "gujarati": "સર્વિસ"}.get(lang, "service")
-        if has_ambience and len(cleaned) == 1:
-            return {"hindi": "माहौल", "gujarati": "વાતાવરણ"}.get(lang, "atmosphere")
-        if has_clean and len(cleaned) == 1:
-            return {"hindi": "बैठक व्यवस्था और साफ़-सफ़ाई", "gujarati": "બેઠક વ્યવસ્થા અને સ્વચ્છતા"}.get(
-                lang, "seating area and cleanliness"
-            )
+    # Try normalizing '&' vs 'and' variants in exact map
+    norm_amp = re.sub(r"\s+and\s+", " & ", low)
+    if norm_amp in TOPIC_LOCALIZATIONS and norm_lang in TOPIC_LOCALIZATIONS[norm_amp]:
+        return TOPIC_LOCALIZATIONS[norm_amp][norm_lang]
 
-    chosen = cleaned[:2]
+    # Translate compound custom tenant phrases token-by-token when known words exist
+    conj = " और " if norm_lang == "hindi" else " અને "
+    if " & " in clean or " / " in clean:
+        subparts = [p.strip() for p in re.split(r"\s*(?:&|/)\s*", clean) if p.strip()]
+        if len(subparts) > 1:
+            return conj.join(localize_topic(sp, norm_lang) for sp in subparts)
+
+    tokens = re.findall(r"[A-Za-z0-9-]+|[^\w\s]+", clean)
+    translated_tokens: List[str] = []
+    any_translated = False
+    for tok in tokens:
+        tlow = tok.lower()
+        if tlow in ("and", "&"):
+            translated_tokens.append(conj.strip())
+        elif tlow in ("for", "of", "the", "with", "in", "area"):
+            continue
+        elif tlow in TOPIC_TOKEN_TRANSLATIONS and norm_lang in TOPIC_TOKEN_TRANSLATIONS[tlow]:
+            translated_tokens.append(TOPIC_TOKEN_TRANSLATIONS[tlow][norm_lang])
+            any_translated = True
+        else:
+            translated_tokens.append(tok)
+
+    if any_translated:
+        joined = " ".join(translated_tokens).strip()
+        return re.sub(r"\s+", " ", joined)
+    return clean
+
+
+def _join_localized_topics(items: List[str], lang: str) -> str:
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
     if lang == "hindi":
-        return " और ".join(chosen)
+        if len(items) == 2:
+            return f"{items[0]} और {items[1]}"
+        return f"{', '.join(items[:-1])} और {items[-1]}"
     if lang == "gujarati":
-        return " અને ".join(chosen)
-    return " and ".join(c.lower() for c in chosen)
+        if len(items) == 2:
+            return f"{items[0]} અને {items[1]}"
+        return f"{', '.join(items[:-1])} અને {items[-1]}"
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return f"{', '.join(items[:-1])}, and {items[-1]}"
+
+
+def _split_topics_for_clauses(aspects: Optional[List[str]], lang: str) -> Tuple[str, str]:
+    """
+    Formats all deduplicated selected categories naturally. For 4+ categories,
+    splits across two balanced natural clauses instead of overloading one sentence.
+    """
+    deduped = deduplicate_aspects(aspects)
+    if not deduped:
+        return "", ""
+    localized = [localize_topic(a, lang) for a in deduped]
+    if len(localized) <= 3:
+        return _join_localized_topics(localized, lang), ""
+    mid = (len(localized) + 1) // 2
+    return _join_localized_topics(localized[:mid], lang), _join_localized_topics(localized[mid:], lang)
+
+
+def _format_topics(aspects: List[str], lang: str, is_restaurant: bool = False) -> str:
+    """
+    Formats ALL unique valid customer-selected categories naturally in the target script
+    without hardcoded truncation or restaurant-only early returns.
+    """
+    deduped = deduplicate_aspects(aspects)
+    if not deduped:
+        return ""
+    localized = [localize_topic(a, lang) for a in deduped]
+    return _join_localized_topics(localized, lang)
+
+
+_COV_STOPWORDS = {"the", "and", "or", "for", "of", "in", "on", "to", "with", "&", "/", "-", "area", "zone"}
+
+_EXPLICIT_TOPIC_SYNONYMS: Dict[str, Tuple[str, ...]] = {
+    "coffee": ("coffee", "espresso", "latte", "cappuccino", "americano", "कॉफ़ी", "કૉફી", "કોફી"),
+    "chai": ("chai", "tea", "चाय", "ચા"),
+    "tea": ("tea", "chai", "चाय", "ચા"),
+    "chai & tea": ("chai", "tea", "beverages", "चाय", "ચા"),
+    "chai & beverages": ("chai", "tea", "beverage", "beverages", "drink", "drinks", "चाय", "पेय", "ચા", "પીણાં"),
+    "chai / coffee": ("chai", "tea", "coffee", "चाय", "कॉफ़ी", "ચા", "કૉફી", "કોફી"),
+    "breakfast": ("breakfast", "morning meal", "nasta", "poha", "नाश्ता", "નાસ્તો", "નાસ્તા"),
+    "snacks": ("snacks", "snack", "farsan", "स्नैक्स", "नाश्ता", "ફરસાણ", "સ્નેક્સ"),
+    "food quality": ("food quality", "food", "dishes", "meal", "भोजन", "खाना", "ભોજન", "જમવાનું"),
+    "taste & flavour": ("taste", "flavour", "flavor", "tasty", "delicious", "स्वाद", "स्वादिष्ट", "સ્વાદ", "સ્વાદિષ્ટ"),
+    "service speed": ("service speed", "quick service", "fast service", "prompt service", "service", "speed", "prompt", "तेज़ सर्विस", "सर्विस", "ઝડપી સર્વિસ", "સર્વિસ"),
+    "quick service": ("quick service", "fast service", "prompt service", "service speed", "quick", "service", "तेज़ सर्विस", "सर्विस", "ઝડપી સર્વિસ", "સર્વિસ"),
+    "service": ("service", "servicing", "turnaround", "सर्विस", "સેવા", "સર્વિસ"),
+    "staff hospitality": ("staff", "hospitality", "team", "courteous", "helpful", "स्टाफ", "आतिथ्य", "व्यवहार", "સ્ટાફ", "આતિથ્ય", "વ્યવહાર"),
+    "friendly staff": ("friendly staff", "staff", "warm team", "courteous", "मिलनसार स्टाफ", "स्टाफ", "સ્ટાફ", "મિલનસાર"),
+    "cleanliness": ("cleanliness", "clean", "hygiene", "hygienic", "tidy", "neat", "sanitiz", "साफ़-सफ़ाई", "स्वच्छता", "सफ़ाई", "સ્વચ્છતા", "સાફ"),
+    "ambiance & seating": ("ambiance", "ambience", "atmosphere", "vibe", "seating", "sitting", "decor", "माहौल", "बैठक", "વાતાવરણ", "બેઠક"),
+    "ambience": ("ambience", "ambiance", "atmosphere", "vibe", "decor", "माहौल", "વાતાવરણ"),
+    "sitting area": ("sitting", "seating", "seats", "tables", "बैठक", "બેઠક"),
+    "value for money": ("value for money", "value", "pricing", "price", "affordable", "worth", "reasonable", "किफ़ायती", "दाम", "વાજબી", "ભાવ", "કિંમત"),
+}
+
+
+def evaluate_category_coverage(
+    text: Optional[str],
+    requested_aspects: Optional[List[str]],
+    language: str = "english",
+) -> Dict[str, Any]:
+    """
+    Verifies actual semantic category coverage in generated review text across
+    English, Hindi (Devanagari), Gujarati (Unicode), synonyms, and custom tenant topics.
+    Never converts Tea<->Coffee or returns unverified requested categories.
+    """
+    requested = deduplicate_aspects(requested_aspects)
+    if not requested:
+        return {
+            "requested": [],
+            "covered": [],
+            "missing": [],
+            "coverage_ratio": 1.0,
+            "all_covered": True,
+        }
+    body = " ".join(str(text or "").lower().split())
+    if not body:
+        return {
+            "requested": requested,
+            "covered": [],
+            "missing": list(requested),
+            "coverage_ratio": 0.0,
+            "all_covered": False,
+        }
+
+    covered: List[str] = []
+    missing: List[str] = []
+
+    for topic in requested:
+        t_low = topic.lower()
+        candidates: List[str] = [t_low]
+        loc_map = TOPIC_LOCALIZATIONS.get(t_low) or TOPIC_LOCALIZATIONS.get(re.sub(r"\s+and\s+", " & ", t_low))
+        if loc_map:
+            for val in loc_map.values():
+                candidates.append(val.lower())
+        if t_low in _EXPLICIT_TOPIC_SYNONYMS:
+            candidates.extend(_EXPLICIT_TOPIC_SYNONYMS[t_low])
+
+        # Also check localized version in the target language & cross-script
+        for l_opt in SUPPORTED_LANGUAGES:
+            loc_str = localize_topic(topic, l_opt).lower()
+            if loc_str:
+                candidates.append(loc_str)
+
+        matched = any(c in body for c in candidates if c)
+        if not matched:
+            # Semantic word-token fallback: require meaningful non-stopword content tokens
+            raw_tokens = [
+                tok for tok in re.findall(r"[a-z0-9\u0900-\u097f\u0a80-\u0aff]+", t_low)
+                if tok not in _COV_STOPWORDS and len(tok) >= 2
+            ]
+            if raw_tokens:
+                hits = 0
+                for tok in raw_tokens:
+                    tok_syns = [tok]
+                    if tok in TOPIC_TOKEN_TRANSLATIONS:
+                        tok_syns.extend(v.lower() for v in TOPIC_TOKEN_TRANSLATIONS[tok].values())
+                    if tok in _EXPLICIT_TOPIC_SYNONYMS:
+                        tok_syns.extend(_EXPLICIT_TOPIC_SYNONYMS[tok])
+                    if any(s in body for s in tok_syns):
+                        hits += 1
+                # Multi-word custom labels require all tokens or >=2 content tokens (strict against Coffee!=Tea)
+                required = 1 if len(raw_tokens) == 1 else max(1, (len(raw_tokens) + 1) // 2 if len(raw_tokens) <= 2 else len(raw_tokens) - 1)
+                if len(raw_tokens) == 2 and ("coffee" in raw_tokens or "tea" in raw_tokens or "chai" in raw_tokens):
+                    required = 2
+                matched = hits >= required
+
+        if matched:
+            covered.append(topic)
+        else:
+            missing.append(topic)
+
+    return {
+        "requested": requested,
+        "covered": covered,
+        "missing": missing,
+        "coverage_ratio": round(len(covered) / len(requested), 4),
+        "all_covered": len(missing) == 0,
+    }
 
 
 def _select_emojis(rating: int, aspects: List[str], preference: str, industry_id: str) -> str:
@@ -179,12 +383,15 @@ def compose_dictionary_ideas(
     ind_id, visit_noun, _, alt_visit = _resolve_framings(industry_id, category, lang)
     is_restaurant = (ind_id == "restaurant")
 
-    topic_str = _format_topics(aspects or [], lang, is_restaurant)
+    clean_aspects = deduplicate_aspects(aspects)
+    topic_primary, topic_secondary = _split_topics_for_clauses(clean_aspects, lang)
+    topic_str = _format_topics(clean_aspects, lang, is_restaurant)
     clean_note = _sanitize_note(user_note)
     note_fragment = f" {clean_note.rstrip('.!')}." if clean_note else ""
 
     openings = RATING_OPENINGS[r][lang]
     topic_clauses = TOPIC_CLAUSES[r][lang]
+    extra_clauses = ADDITIONAL_TOPIC_CLAUSES[r][lang]
     closings = RATING_CLOSINGS[r][lang]
 
     # Maintain exact historical focus labels tested across EN/HI/GU suites
@@ -199,14 +406,17 @@ def compose_dictionary_ideas(
     seed_bytes = hashlib.sha256(f"{ind_id}|{category or ''}|{topic_str}|{r}|{b_name}".encode("utf-8")).digest()
     base_idx = seed_bytes[0]
 
-    emojis_opt1 = _select_emojis(r, aspects, "single", ind_id)
-    emojis_opt2 = _select_emojis(r, aspects, "light", ind_id)
+    emojis_opt1 = _select_emojis(r, clean_aspects, "single", ind_id)
+    emojis_opt2 = _select_emojis(r, clean_aspects, "light", ind_id)
 
-    # Idea 1: Short & Natural (no fabricated claims; neutral starter if both topics and note missing)
+    sec_1 = f" {extra_clauses[base_idx % len(extra_clauses)].format(topic=topic_secondary)}" if topic_secondary else ""
+    sec_2 = f" {extra_clauses[(base_idx + 1) % len(extra_clauses)].format(topic=topic_secondary)}" if topic_secondary else ""
+
+    # Idea 1: Short & Natural (covers ALL selected categories cleanly across 1 or 2 balanced clauses)
     open_1 = openings[base_idx % len(openings)].format(biz=b_name, visit=visit_noun)
-    if topic_str:
-        t_part_1 = topic_clauses[base_idx % len(topic_clauses)].format(topic=topic_str)
-        idea_1_text = f"{open_1} {t_part_1}{note_fragment}{emojis_opt1}".strip()
+    if topic_primary:
+        t_part_1 = topic_clauses[base_idx % len(topic_clauses)].format(topic=topic_primary)
+        idea_1_text = f"{open_1} {t_part_1}{sec_1}{note_fragment}{emojis_opt1}".strip()
     elif clean_note:
         idea_1_text = f"{open_1}{note_fragment}{emojis_opt1}".strip()
     else:
@@ -217,32 +427,36 @@ def compose_dictionary_ideas(
             starter = NEUTRAL_EMPTY_INFO_PROMPTS[lang][0].format(biz=b_name, visit=visit_noun)
             idea_1_text = f"{open_1} {starter}".strip()
 
-    # Idea 2: Detailed & Expressive (distinct opening + topic clause + closing)
+    # Idea 2: Detailed & Expressive (distinct opening + primary & secondary topic clauses + closing)
     open_2 = openings[(base_idx + 1) % len(openings)].format(biz=b_name, visit=alt_visit if alt_visit else visit_noun)
     close_2 = closings[(base_idx + 1) % len(closings)]
-    if topic_str:
-        t_part_2 = topic_clauses[(base_idx + 1) % len(topic_clauses)].format(topic=topic_str)
-        idea_2_text = f"{open_2} {t_part_2}{note_fragment} {close_2}{emojis_opt2}".strip()
+    if topic_primary:
+        t_part_2 = topic_clauses[(base_idx + 1) % len(topic_clauses)].format(topic=topic_primary)
+        idea_2_text = f"{open_2} {t_part_2}{sec_2}{note_fragment} {close_2}{emojis_opt2}".strip()
     elif clean_note:
         idea_2_text = f"{open_2}{note_fragment} {close_2}{emojis_opt2}".strip()
     else:
         idea_2_text = f"{open_2} {close_2}{emojis_opt2}".strip()
 
-    # Idea 3: Simple & Personal
+    # Idea 3: Simple & Personal (covers ALL selected categories naturally)
     open_3 = openings[(base_idx + 2) % len(openings)].format(biz=b_name, visit=visit_noun)
     close_3 = closings[(base_idx + 2) % len(closings)]
-    if topic_str:
+    if topic_primary:
         if lang == "hindi":
-            personal_topic = f"{topic_str} का अनुभव उल्लेखनीय रहा।" if r >= 4 else f"{topic_str} पर ध्यान देने की अपेक्षा रही।"
+            personal_topic = f"{topic_primary} का अनुभव उल्लेखनीय रहा।" if r >= 4 else (
+                f"{topic_primary} का अनुभव सामान्य रहा।" if r == 3 else f"{topic_primary} पर ध्यान देने की अपेक्षा रही।"
+            )
         elif lang == "gujarati":
-            personal_topic = f"{topic_str}નો અનુભવ નોંધપાત્ર રહ્યો." if r >= 4 else f"{topic_str} પર વધુ ધ્યાનની અપેક્ષા રહી."
+            personal_topic = f"{topic_primary}નો અનુભવ નોંધપાત્ર રહ્યો." if r >= 4 else (
+                f"{topic_primary}નો અનુભવ સામાન્ય રહ્યો." if r == 3 else f"{topic_primary} પર વધુ ધ્યાનની અપેક્ષા રહી."
+            )
         else:
             personal_topic = (
-                f"Especially appreciated the {topic_str}."
+                f"Especially appreciated the {topic_primary}."
                 if r >= 4
-                else (f"The {topic_str} felt mixed." if r == 3 else f"The {topic_str} needs real improvement.")
+                else (f"The {topic_primary} felt mixed." if r == 3 else f"The {topic_primary} need attention.")
             )
-        idea_3_text = f"{open_3} {personal_topic}{note_fragment} {close_3}{emojis_opt1}".strip()
+        idea_3_text = f"{open_3} {personal_topic}{sec_1}{note_fragment} {close_3}{emojis_opt1}".strip()
     else:
         idea_3_text = f"{open_3}{note_fragment} {close_3}".strip()
 
@@ -280,13 +494,16 @@ def compose_dictionary_review(
     ind_id, visit_noun, _, alt_visit = _resolve_framings(industry_id, category, lang)
     is_restaurant = (ind_id == "restaurant")
 
-    topic_str = _format_topics(aspects or [], lang, is_restaurant)
+    clean_aspects = deduplicate_aspects(aspects)
+    topic_primary, topic_secondary = _split_topics_for_clauses(clean_aspects, lang)
+    topic_str = _format_topics(clean_aspects, lang, is_restaurant)
     clean_note = _sanitize_note(user_note)
     note_fragment = f" {clean_note.rstrip('.!')}." if clean_note else ""
-    emojis = _select_emojis(r, aspects or [], emoji_preference, ind_id)
+    emojis = _select_emojis(r, clean_aspects, emoji_preference, ind_id)
 
     openings = RATING_OPENINGS[r][lang]
     topic_clauses = TOPIC_CLAUSES[r][lang]
+    extra_clauses = ADDITIONAL_TOPIC_CLAUSES[r][lang]
     closings = RATING_CLOSINGS[r][lang]
 
     norm_len = (length or "medium").lower().strip()
@@ -316,19 +533,28 @@ def compose_dictionary_review(
         closing = closings[idx % len(closings)]
 
         parts: List[str] = [opening]
-        if topic_str and norm_len != "short":
-            parts.append(topic_clauses[idx % len(topic_clauses)].format(topic=topic_str))
-        elif topic_str and norm_len == "short":
-            if lang == "english":
-                parts[0] = opening.rstrip(".!") + f" — appreciated the {topic_str}." if r >= 4 else f"{opening} {topic_clauses[idx % len(topic_clauses)].format(topic=topic_str)}"
+        if topic_primary and norm_len != "short":
+            parts.append(topic_clauses[idx % len(topic_clauses)].format(topic=topic_primary))
+            if topic_secondary:
+                parts.append(extra_clauses[idx % len(extra_clauses)].format(topic=topic_secondary))
+        elif topic_primary and norm_len == "short":
+            if lang == "english" and not topic_secondary:
+                if r >= 4:
+                    parts[0] = opening.rstrip(".!") + f" — appreciated the {topic_primary}."
+                else:
+                    parts.append(topic_clauses[idx % len(topic_clauses)].format(topic=topic_primary))
+            else:
+                parts.append(topic_clauses[idx % len(topic_clauses)].format(topic=topic_primary))
+                if topic_secondary:
+                    parts.append(extra_clauses[idx % len(extra_clauses)].format(topic=topic_secondary))
         if clean_note:
             parts.append(f"{clean_note.rstrip('.!')}.")
-        elif not topic_str and norm_len != "short":
+        elif not topic_primary and norm_len != "short":
             parts.append(NEUTRAL_EMPTY_INFO_PROMPTS[lang][idx % len(NEUTRAL_EMPTY_INFO_PROMPTS[lang])].format(biz=b_name, visit=v_noun))
 
         if norm_len == "detailed":
             parts.append(closing)
-        elif norm_len == "medium" and (r >= 4 or r <= 2 or clean_note or topic_str):
+        elif norm_len == "medium" and (r >= 4 or r <= 2 or clean_note or topic_primary):
             parts.append(closing)
 
         candidate = " ".join(p.strip() for p in parts if p and p.strip()).strip()
@@ -345,9 +571,11 @@ def compose_dictionary_review(
         sep = " — " if lang == "english" else " "
         chosen_draft = f"{prev_clean.rstrip('.! ')}{sep}{clean_note.rstrip('.!')}.{emojis}"
 
+    # Safety character bound scales sensibly when up to 20 categories are selected
+    char_limit = 2000 if len(clean_aspects) <= 10 else 3000
     conflict_warning = _detect_rating_note_conflict(r, clean_note)
     return {
-        "review": chosen_draft[:2000],
+        "review": chosen_draft[:char_limit],
         "provider": "ahre-dictionary-engine",
         "generation_mode": "dictionary",
         "industry_id": ind_id,
@@ -357,7 +585,7 @@ def compose_dictionary_review(
         "variation_used": used_idx,
         "conflict_warning": conflict_warning,
         "notes_applied": bool(clean_note),
-        "topics_applied": bool(topic_str),
+        "topics_applied": bool(topic_primary),
     }
 
 
@@ -380,13 +608,13 @@ def validate_dictionary_composition(
     norm_lang, supported_lang = normalize_language_with_status(language)
     warnings: List[str] = []
 
-    if not text or len(text) > 2000:
+    if not text or len(text) > 3000:
         return {
             "sentiment": "Neutral",
             "confidence": 0.0,
             "rating_consistent": False,
             "is_sarcastic": False,
-            "warnings": ["Review text is missing or exceeds 2000 characters."],
+            "warnings": ["Review text is missing or exceeds maximum character limit."],
             "validation_mode": "deterministic_dictionary",
             "nlp_validated": False,
         }

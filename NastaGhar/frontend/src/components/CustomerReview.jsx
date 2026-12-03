@@ -93,42 +93,233 @@ export const TOPIC_TRANSLATIONS = {
   gujarati: {
     'Breakfast': 'નાસ્તો',
     'Chai & Tea': 'ચા અને પીણાં',
+    'Chai & Beverages': 'ચા અને પીણાં',
     'Snacks': 'ફરસાણ અને સ્નેક્સ',
     'Taste & Flavour': 'સ્વાદ અને ગુણવત્તા',
     'Friendly Staff': 'સ્ટાફનો વ્યવહાર',
     'Cleanliness': 'સ્વચ્છતા',
     'Value for Money': 'વાજબી ભાવ',
     'Quick Service': 'ઝડપી સર્વિસ',
-    'Chai / Coffee': 'ચા / કૉફી',
+    'Service Speed': 'ઝડપી સર્વિસ',
+    'Staff Hospitality': 'સ્ટાફનો વ્યવહાર',
+    'Food Quality': 'ભોજનની ગુણવત્તા',
+    'Ambiance & Seating': 'વાતાવરણ અને બેઠક વ્યવસ્થા',
+    'Ambience & Seating': 'વાતાવરણ અને બેઠક વ્યવસ્થા',
+    'Chai / Coffee': 'ચા અને કૉફી',
+    'Coffee': 'કૉફી',
+    'Tea': 'ચા',
+    'Chai': 'ચા',
+    'Freshness': 'તાજગી',
+    'Taste': 'સ્વાદ',
+    'Service': 'સર્વિસ',
     'Food & Taste': 'ભોજન અને સ્વાદ',
     'Ambience': 'વાતાવરણ',
+    'Ambiance': 'વાતાવરણ',
     'Sitting Area': 'બેઠક વ્યવસ્થા',
+    'Room Cleanliness': 'રૂમની સ્વચ્છતા',
+    'Check-in Experience': 'ચેક-ઇન અનુભવ',
+    'Bed Comfort': 'બેડની આરામદાયકતા',
+    'Breakfast & Dining': 'નાસ્તો અને ડાઇનિંગ',
+    'Amenities & Wi-Fi': 'સુવિધાઓ અને વાઇ-ફાઇ',
+    'Quiet & Restful Stay': 'શાંત અને આરામદાયક રોકાણ',
+    'Equipment Variety & Quality': 'સાધનોની વિવિધતા અને ગુણવત્તા',
+    'Trainer Guidance': 'ટ્રેનરનું માર્ગદર્શન',
+    'Gym Cleanliness': 'જિમની સ્વચ્છતા',
+    'Locker Rooms & Showers': 'લૉકર રૂમ અને શૉવર',
+    'Atmosphere & Music': 'વાતાવરણ અને સંગીત',
+    'Crowd Management': 'ભીડ વ્યવસ્થાપન',
+    'Membership Value': 'મેમ્બરશિપનું મૂલ્ય',
+    'Stylist & Therapist Skill': 'સ્ટાઇલિસ્ટ અને થેરાપિસ્ટની કુશળતા',
+    'Hygiene & Sanitization': 'સ્વચ્છતા અને સેનિટાઇઝેશન',
+    'Relaxing Ambience': 'આરામદાયક વાતાવરણ',
+    'Service Timeliness': 'સમયસર સર્વિસ',
+    'Product Quality': 'પ્રોડક્ટની ગુણવત્તા',
+    'Personal Consultation': 'વ્યક્તિગત પરામર્શ',
+    'Product Selection & Variety': 'પ્રોડક્ટ પસંદગી અને વિવિધતા',
+    'Staff Helpfulness': 'સ્ટાફની મદદ',
+    'Store Cleanliness & Layout': 'સ્ટોરની સ્વચ્છતા અને ગોઠવણ',
+    'Billing Speed & Checkout': 'ઝડપી બિલિંગ અને ચેકઆઉટ',
+    'Fair Pricing & Offers': 'વાજબી કિંમત અને ઑફર્સ',
+    'Return & Exchange Ease': 'રિટર્ન અને એક્સચેન્જની સરળતા',
+    'Repair & Workmanship Quality': 'રિપેર અને કામની ગુણવત્તા',
+    'Turnaround Time': 'સમયસર કામ પૂર્ણ થવું',
+    'Transparent Estimate & Billing': 'પારદર્શક અંદાજ અને બિલિંગ',
+    'Advisor Professionalism': 'સલાહકારની વ્યાવસાયિકતા',
+    'Facility Cleanliness & Lounge': 'સુવિધાની સ્વચ્છતા અને લાઉન્જ',
+    'Vehicle Handover Inspection': 'વાહન હેન્ડઓવર તપાસ',
+    'Faculty Expertise & Teaching': 'ફેકલ્ટીની નિપુણતા અને શિક્ષણ',
+    'Doubt Resolution Support': 'શંકા નિવારણ સહાય',
+    'Study Material Quality': 'અભ્યાસ સામગ્રીની ગુણવત્તા',
+    'Classroom Infrastructure': 'ક્લાસરૂમની સુવિધા',
+    'Student Progress Tracking': 'વિદ્યાર્થી પ્રગતિ ટ્રેકિંગ',
+    'Administrative Courtesy': 'વહીવટી સૌજન્ય',
+    'Venue Ambience & Decor': 'વેન્યુ વાતાવરણ અને સજાવટ',
+    'Event Coordination & Management': 'ઇવેન્ટ સંચાલન અને વ્યવસ્થા',
+    'Catering & Food Quality': 'કેટરિંગ અને ભોજનની ગુણવત્તા',
+    'Sound, Lighting & AV Setup': 'સાઉન્ડ, લાઇટિંગ અને એવી સેટઅપ',
+    'Valet & Parking Convenience': 'વેલે અને પાર્કિંગ સુવિધા',
+    'Cleanliness & Restrooms': 'સ્વચ્છતા અને વૉશરૂમ',
+    'Itinerary Execution & Planning': 'પ્રવાસ આયોજન અને અમલ',
+    'Tour Guide Knowledge': 'ટૂર ગાઇડનું જ્ઞાન',
+    'Vehicle & Transport Comfort': 'વાહન અને મુસાફરીનો આરામ',
+    'Hotel & Stay Arrangements': 'હોટેલ અને રોકાણની વ્યવસ્થા',
+    'Communication & Promptness': 'સંવાદ અને સમયસરતા',
+    'Safety & Care': 'સલામતી અને સંભાળ',
+    'Doctor Demeanor & Empathy': 'ડૉક્ટરનો વ્યવહાર અને સહાનુભૂતિ',
+    'Waiting Time Management': 'પ્રતીક્ષા સમય વ્યવસ્થાપન',
+    'Clinic Cleanliness & Hygiene': 'ક્લિનિકની સ્વચ્છતા',
+    'Staff Courteousness': 'સ્ટાફનું વિનમ્ર વર્તન',
+    'Appointment Booking Ease': 'અપોઇન્ટમેન્ટ બુકિંગની સરળતા',
+    'Clear Explanations': 'સ્પષ્ટ સમજૂતી',
+    'Service Quality': 'સર્વિસની ગુણવત્તા',
+    'Promptness & Timeliness': 'ઝડપ અને સમયસરતા',
+    'Cleanliness & Organization': 'સ્વચ્છતા અને વ્યવસ્થા',
+    'Overall Experience': 'એકંદર અનુભવ',
   },
   hindi: {
     'Breakfast': 'नाश्ता',
     'Chai & Tea': 'चाय और पेय',
+    'Chai & Beverages': 'चाय और पेय',
     'Snacks': 'नाश्ता और स्नैक्स',
     'Taste & Flavour': 'स्वाद और गुणवत्ता',
     'Friendly Staff': 'मिलनसार स्टाफ',
     'Cleanliness': 'साफ़-सफ़ाई',
     'Value for Money': 'किफ़ायती दाम',
     'Quick Service': 'तेज़ सर्विस',
-    'Chai / Coffee': 'चाय / कॉफ़ी',
+    'Service Speed': 'तेज़ सर्विस',
+    'Staff Hospitality': 'स्टाफ का व्यवहार',
+    'Food Quality': 'भोजन की गुणवत्ता',
+    'Ambiance & Seating': 'माहौल और बैठक व्यवस्था',
+    'Ambience & Seating': 'माहौल और बैठक व्यवस्था',
+    'Chai / Coffee': 'चाय और कॉफ़ी',
+    'Coffee': 'कॉफ़ी',
+    'Tea': 'चाय',
+    'Chai': 'चाय',
+    'Freshness': 'ताज़गी',
+    'Taste': 'स्वाद',
+    'Service': 'सर्विस',
     'Food & Taste': 'खाना और स्वाद',
     'Ambience': 'माहौल',
+    'Ambiance': 'माहौल',
     'Sitting Area': 'बैठक व्यवस्था',
+    'Room Cleanliness': 'कमरे की साफ़-सफ़ाई',
+    'Check-in Experience': 'चेक-इन अनुभव',
+    'Bed Comfort': 'बिस्तर का आराम',
+    'Breakfast & Dining': 'नाश्ता और डाइनिंग',
+    'Amenities & Wi-Fi': 'सुविधाएँ और वाई-फ़ाई',
+    'Quiet & Restful Stay': 'शांत और आरामदायक स्टे',
+    'Equipment Variety & Quality': 'उपकरण की विविधता और गुणवत्ता',
+    'Trainer Guidance': 'ट्रेनर का मार्गदर्शन',
+    'Gym Cleanliness': 'जिम की साफ़-सफ़ाई',
+    'Locker Rooms & Showers': 'लॉकर रूम और शावर',
+    'Atmosphere & Music': 'माहौल और संगीत',
+    'Crowd Management': 'भीड़ प्रबंधन',
+    'Membership Value': 'मेंबरशिप का मूल्य',
+    'Stylist & Therapist Skill': 'स्टाइलिस्ट और थेरेपिस्ट कौशल',
+    'Hygiene & Sanitization': 'स्वच्छता और सैनिटाइज़ेशन',
+    'Relaxing Ambience': 'सुकून भरा माहौल',
+    'Service Timeliness': 'समय पर सर्विस',
+    'Product Quality': 'उत्पाद की गुणवत्ता',
+    'Personal Consultation': 'व्यक्तिगत परामर्श',
+    'Product Selection & Variety': 'उत्पाद चयन और विविधता',
+    'Staff Helpfulness': 'स्टाफ की मदद',
+    'Store Cleanliness & Layout': 'स्टोर की सफ़ाई और व्यवस्था',
+    'Billing Speed & Checkout': 'तेज़ बिलिंग और चेकआउट',
+    'Fair Pricing & Offers': 'उचित मूल्य और ऑफ़र',
+    'Return & Exchange Ease': 'रिटर्न और एक्सचेंज की सुविधा',
+    'Repair & Workmanship Quality': 'मरम्मत और कार्य की गुणवत्ता',
+    'Turnaround Time': 'समय पर डिलीवरी',
+    'Transparent Estimate & Billing': 'पारदर्शी अनुमान और बिलिंग',
+    'Advisor Professionalism': 'सलाहकार की पेशेवर कार्यशैली',
+    'Facility Cleanliness & Lounge': 'सुविधा की सफ़ाई और लाउंज',
+    'Vehicle Handover Inspection': 'वाहन हैंडओवर जांच',
+    'Faculty Expertise & Teaching': 'फैकल्टी विशेषज्ञता और शिक्षण',
+    'Doubt Resolution Support': 'संदेह समाधान सहायता',
+    'Study Material Quality': 'अध्ययन सामग्री की गुणवत्ता',
+    'Classroom Infrastructure': 'क्लासरूम सुविधाएँ',
+    'Student Progress Tracking': 'छात्र प्रगति समीक्षा',
+    'Administrative Courtesy': 'प्रशासनिक सहयोग',
+    'Venue Ambience & Decor': 'वेन्यू माहौल और सजावट',
+    'Event Coordination & Management': 'इवेंट समन्वय और प्रबंधन',
+    'Catering & Food Quality': 'कैटरिंग और भोजन गुणवत्ता',
+    'Sound, Lighting & AV Setup': 'साउंड, लाइटिंग और एवी सेटअप',
+    'Valet & Parking Convenience': 'वैले और पार्किंग सुविधा',
+    'Cleanliness & Restrooms': 'साफ़-सफ़ाई और वॉशरूम',
+    'Itinerary Execution & Planning': 'यात्रा कार्यक्रम और योजना',
+    'Tour Guide Knowledge': 'टूर गाइड की जानकारी',
+    'Vehicle & Transport Comfort': 'वाहन और यात्रा आराम',
+    'Hotel & Stay Arrangements': 'होटल और ठहरने की व्यवस्था',
+    'Communication & Promptness': 'संवाद और तत्परता',
+    'Safety & Care': 'सुरक्षा और देखभाल',
+    'Doctor Demeanor & Empathy': 'डॉक्टर का व्यवहार और संवेदनशीलता',
+    'Waiting Time Management': 'प्रतीक्षा समय प्रबंधन',
+    'Clinic Cleanliness & Hygiene': 'क्लिनिक की साफ़-सफ़ाई और स्वच्छता',
+    'Staff Courteousness': 'स्टाफ का विनम्र व्यवहार',
+    'Appointment Booking Ease': 'अपॉइंटमेंट बुकिंग की आसानी',
+    'Clear Explanations': 'स्पष्ट जानकारी',
+    'Service Quality': 'सर्विस की गुणवत्ता',
+    'Promptness & Timeliness': 'तत्परता और समयबद्धता',
+    'Cleanliness & Organization': 'साफ़-सफ़ाई और व्यवस्था',
+    'Overall Experience': 'कुल अनुभव',
+  },
+};
+
+const TOPIC_TOKEN_GLOSSARY = {
+  hindi: {
+    food: 'भोजन', quality: 'गुणवत्ता', taste: 'स्वाद', coffee: 'कॉफ़ी', chai: 'चाय', tea: 'चाय',
+    breakfast: 'नाश्ता', snacks: 'स्नैक्स', service: 'सर्विस', staff: 'स्टाफ', friendliness: 'व्यवहार',
+    cleanliness: 'साफ़-सफ़ाई', hygiene: 'स्वच्छता', ambience: 'माहौल', ambiance: 'माहौल',
+    seating: 'बैठक व्यवस्था', sitting: 'बैठक', value: 'किफ़ायत', price: 'मूल्य', parking: 'पार्किंग',
+    room: 'कमरा', stay: 'स्टे', comfort: 'आराम', wifi: 'वाई-फ़ाई', 'wi-fi': 'वाई-फ़ाई',
+    freshness: 'ताज़गी', billing: 'बिलिंग', speed: 'गति', quick: 'तेज़', poolside: 'पूलसाइड', dining: 'डाइनिंग',
+  },
+  gujarati: {
+    food: 'ભોજન', quality: 'ગુણવત્તા', taste: 'સ્વાદ', coffee: 'કૉફી', chai: 'ચા', tea: 'ચા',
+    breakfast: 'નાસ્તો', snacks: 'સ્નેક્સ', service: 'સર્વિસ', staff: 'સ્ટાફ',
+    cleanliness: 'સ્વચ્છતા', hygiene: 'સ્વચ્છતા', ambience: 'વાતાવરણ', ambiance: 'વાતાવરણ',
+    seating: 'બેઠક વ્યવસ્થા', sitting: 'બેઠક', value: 'વાજબીપણું', price: 'ભાવ', parking: 'પાર્કિંગ',
+    room: 'રૂમ', stay: 'રોકાણ', comfort: 'આરામ', wifi: 'વાઇ-ફાઇ', 'wi-fi': 'વાઇ-ફાઇ',
+    freshness: 'તાજગી', billing: 'બિલિંગ', speed: 'ઝડપ', quick: 'ઝડપી', poolside: 'પૂલસાઇડ', dining: 'ડાઇનિંગ',
   },
 };
 
 export const getLocalizedTopic = (label, lang) => {
+  const clean = String(label || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
   const l = (lang || 'english').toLowerCase();
-  if (l.includes('guj')) {
-    return TOPIC_TRANSLATIONS.gujarati[label] || label;
+  const normLang = l.includes('guj') ? 'gujarati' : (l.includes('hin') ? 'hindi' : 'english');
+  if (normLang === 'english') {
+    return clean
+      .split(' ')
+      .map((w) => (w.toLowerCase() === 'wi-fi' || w.toLowerCase() === 'wifi' ? 'Wi-Fi' : ((w === w.toUpperCase() && w.length <= 4) || w === '&' || w === '/' ? w : w.toLowerCase())))
+      .join(' ');
   }
-  if (l.includes('hin')) {
-    return TOPIC_TRANSLATIONS.hindi[label] || label;
+  const exactMap = TOPIC_TRANSLATIONS[normLang];
+  if (exactMap[clean]) return exactMap[clean];
+  const low = clean.toLowerCase();
+  const matchedEntry = Object.entries(exactMap).find(([k]) => k.toLowerCase() === low);
+  if (matchedEntry) return matchedEntry[1];
+
+  const conj = normLang === 'hindi' ? ' और ' : ' અને ';
+  if (clean.includes('&') || clean.includes('/')) {
+    const parts = clean.split(/\s*(?:&|\/)\s*/).filter(Boolean);
+    if (parts.length > 1) {
+      return parts.map((p) => getLocalizedTopic(p, normLang)).join(conj);
+    }
   }
-  return label;
+  const glossary = TOPIC_TOKEN_GLOSSARY[normLang];
+  let translatedAny = false;
+  const toks = clean.split(/\s+/).map((tok) => {
+    const tLow = tok.toLowerCase();
+    if (tLow === 'and' || tLow === '&') return conj.trim();
+    if (['for', 'of', 'the', 'with', 'in', 'area'].includes(tLow)) return '';
+    if (glossary[tLow]) {
+      translatedAny = true;
+      return glossary[tLow];
+    }
+    return tok;
+  }).filter(Boolean);
+  return translatedAny ? toks.join(' ') : clean;
 };
 
 // ─── COMPREHENSIVE UI LOCALIZATION DICTIONARY ─────────────────────────────────
@@ -332,318 +523,263 @@ const clearSessionDraft = (bId) => {
   } catch {}
 };
 
-// ─── STRICT GROUNDED FALLBACK SUGGESTIONS ───────────────────────────────────
-const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', aspects = [], indId = '') => {
-  const noteFragment = note && note.trim() ? ` ${note.trim().replace(/[.!]+$/, '')}.` : '';
+const dedupeTopicsList = (aspects = []) => {
+  const seen = new Set();
+  const out = [];
+  for (const raw of Array.isArray(aspects) ? aspects : []) {
+    const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  }
+  return out;
+};
+
+const joinLocalizedTopics = (items, normLang) => {
+  if (!items.length) return '';
+  if (items.length === 1) return items[0];
+  if (normLang === 'hindi') {
+    if (items.length === 2) return `${items[0]} और ${items[1]}`;
+    return `${items.slice(0, -1).join(', ')} और ${items[items.length - 1]}`;
+  }
+  if (normLang === 'gujarati') {
+    if (items.length === 2) return `${items[0]} અને ${items[1]}`;
+    return `${items.slice(0, -1).join(', ')} અને ${items[items.length - 1]}`;
+  }
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+};
+
+const getIndustryVisitNoun = (indId = '', normLang = 'english') => {
+  const id = String(indId || '').toLowerCase();
+  const nouns = {
+    hotel: { english: 'stay', hindi: 'स्टे', gujarati: 'રોકાણ' },
+    fitness: { english: 'workout session', hindi: 'वर्कआउट सेशन', gujarati: 'વર્કઆઉટ સેશન' },
+    salon: { english: 'appointment', hindi: 'अपॉइंटमेंट', gujarati: 'અપોઇન્ટમેન્ટ' },
+    retail: { english: 'shopping visit', hindi: 'शॉपिंग विज़िट', gujarati: 'ખરીદીની મુલાકાત' },
+    automotive: { english: 'service visit', hindi: 'सर्विस विज़िट', gujarati: 'સર્વિસ મુલાકાત' },
+    education: { english: 'learning session', hindi: 'सीखने का अनुभव', gujarati: 'શીખવાનો અનુભવ' },
+    events: { english: 'event experience', hindi: 'इवेंट अनुभव', gujarati: 'ઇવેન્ટ અનુભવ' },
+    travel: { english: 'trip experience', hindi: 'यात्रा अनुभव', gujarati: 'પ્રવાસ અનુભવ' },
+    healthcare: { english: 'clinic visit', hindi: 'क्लिनिक विज़िट', gujarati: 'ક્લિનિક મુલાકાત' },
+  };
+  if (nouns[id]) return nouns[id][normLang] || nouns[id].english;
+  return normLang === 'hindi' ? 'विज़िट' : (normLang === 'gujarati' ? 'મુલાકાત' : 'visit');
+};
+
+// ─── STRICT GROUNDED MULTI-CATEGORY FALLBACK SUGGESTIONS ────────────────────
+export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', aspects = [], indId = '') => {
+  const cleanNote = note && note.trim() ? note.trim().replace(/[.!]+$/, '') : '';
+  const noteFragment = cleanNote ? ` ${cleanNote}.` : '';
   const l = (lang || 'english').toLowerCase();
+  const normLang = l.includes('guj') ? 'gujarati' : (l.includes('hin') ? 'hindi' : 'english');
+  const ratingNum = Math.max(1, Math.min(5, Number(r) || 5));
 
   // Clean business name to never show raw default_business placeholder
   let name = (bizName || '').trim();
   if (!name || name === 'default_business' || name === 'default' || name === 'nasta_ghar' || name === 'nasta-ghar') {
-    if (l.includes('guj')) name = 'નાસ્તા ઘર';
-    else if (l.includes('hin')) name = 'नाश्ता घर';
+    if (normLang === 'gujarati') name = 'નાસ્તા ઘર';
+    else if (normLang === 'hindi') name = 'नाश्ता घर';
     else name = BRAND.name;
   } else if (name === 'Nasta Ghar' || name === 'NastaGhar') {
-    if (l.includes('guj')) name = 'નાસ્તા ઘર';
-    else if (l.includes('hin')) name = 'नाश्ता घर';
+    if (normLang === 'gujarati') name = 'નાસ્તા ઘર';
+    else if (normLang === 'hindi') name = 'नाश्ता घर';
   }
 
-  const isRestaurant = indId === 'restaurant' || indId === 'dining' || indId === 'ind_restaurant' ||
-    (!indId && (name === 'Nasta Ghar' || name === 'નાસ્તા ઘર' || name === 'नाश्ता घर'));
+  const visit = getIndustryVisitNoun(indId, normLang);
+  const deduped = dedupeTopicsList(aspects);
+  const localized = deduped.map((a) => getLocalizedTopic(a, normLang));
+  const mid = localized.length >= 4 ? Math.ceil(localized.length / 2) : localized.length;
+  const primaryTopics = joinLocalizedTopics(localized.slice(0, mid), normLang);
+  const secondaryTopics = localized.length >= 4 ? joinLocalizedTopics(localized.slice(mid), normLang) : '';
 
-  if (!isRestaurant) {
-    let shortText = '';
-    let detailedText = '';
-    let personalText = '';
-
-    const aspectStrEn = aspects && aspects.length > 0 ? aspects.slice(0, 2).join(' & ') : 'service';
-    const aspectStrHi = aspects && aspects.length > 0 ? aspects.slice(0, 2).join(' और ') : 'सर्विस';
-    const aspectStrGu = aspects && aspects.length > 0 ? aspects.slice(0, 2).join(' અને ') : 'સર્વિસ';
-
-    if (l.includes('hin')) {
-      if (r === 5) {
-        shortText = `${name} ka anubhav bahut hi accha raha!${noteFragment} ${aspectStrHi} bahut badiya lagi 😊✨`;
-        detailedText = `${name} ki ${aspectStrHi} aur arrangements bahut lajawab the.${noteFragment} Sab kuch acche se manage kiya hua tha 👍`;
-        personalText = `Personal taur par ${name} ka experience kaafi shandar raha.${noteFragment} Very satisfied with the visit ❤️`;
-      } else if (r === 4) {
-        shortText = `${name} me accha anubhav raha.${noteFragment} Acchi ${aspectStrHi} aur support 👍`;
-        detailedText = `Overall experience kaafi accha aur professional raha at ${name}.${noteFragment} Satisfied with today's visit 🙂`;
-        personalText = `Mere liye ${name} ka visit accha raha.${noteFragment} Everything went smoothly 👍`;
-      } else if (r === 3) {
-        shortText = `Aaj ${name} ka anubhav thik-thak raha.${noteFragment} Normal visit 🙂`;
-        detailedText = `Overall average experience tha at ${name}.${noteFragment} Kuch cheezon me sudhar ki gunjaish hai 🙂`;
-        personalText = `Mera experience at ${name} standard raha.${noteFragment} Decent experience overall 🙂`;
-      } else if (r === 2) {
-        shortText = `Aaj ${name} ka anubhav ummeed se kam raha.${noteFragment} 😕`;
-        detailedText = `${name} ka visit satisfactory nahi raha.${noteFragment} Kafi cheezon par dhyan dene ki zaroorat hai 😕`;
-        personalText = `Mujhe aaj ${name} ka experience pasand nahi aaya.${noteFragment} Needs improvement 😕`;
-      } else {
-        shortText = `Aaj ${name} me bahut kharab anubhav raha.${noteFragment} 😞`;
-        detailedText = `${name} me aaj ka visit bilkul accha nahi raha.${noteFragment} Service aur quality dono me bada sudhar chahiye 😞`;
-        personalText = `Mujhe aaj ${name} me bilkul accha anubhav nahi mila.${noteFragment} Highly dissatisfied 😞`;
-      }
-    } else if (l.includes('guj')) {
-      if (r === 5) {
-        shortText = `Khub j saras anubhav rahyo at ${name}!${noteFragment} ${aspectStrGu} khub gami ✨`;
-        detailedText = `${name} ni mulakat khub shandar rahi.${noteFragment} ${aspectStrGu} ane vyavastha khub saras hati 😊`;
-        personalText = `Mane ${name} no anubhav khub j pasand aavyo.${noteFragment} Khub santosh thayo ❤️`;
-      } else if (r === 4) {
-        shortText = `Saras anubhav rahyo at ${name}.${noteFragment} ${aspectStrGu} barabar hatu 👍`;
-        detailedText = `${name} ni mulakat ekandare sari rahi.${noteFragment} Santoshjanak anubhav 🙂`;
-        personalText = `Mane ${name} ni service pasand avi.${noteFragment} Overall good visit 👍`;
-      } else if (r === 3) {
-        shortText = `Aaj no anubhav at ${name} thik-thak rahyo.${noteFragment} Sadharan mulakat 🙂`;
-        detailedText = `${name} ni mulakat ekandare average rahi.${noteFragment} Sudhara ni jarur chhe 🙂`;
-        personalText = `Mane ${name} no anubhav average lagyo.${noteFragment} Normal experience 🙂`;
-      } else if (r === 2) {
-        shortText = `Aaj ni mulakat at ${name} apeksha karata ochhi rahi.${noteFragment} 😕`;
-        detailedText = `${name} ni mulakat santoshjanak na rahi.${noteFragment} Dhyan aapvani jarur chhe 😕`;
-        personalText = `Mane aaj no anubhav at ${name} pasand na aavyo.${noteFragment} 😕`;
-      } else {
-        shortText = `Aaj no anubhav at ${name} khub kharab rahyo.${noteFragment} 😞`;
-        detailedText = `${name} ni mulakat bilkul sari na rahi.${noteFragment} Motu sudhar jaruri chhe 😞`;
-        personalText = `Mane aaj no anubhav at ${name} bilkul pasand na aavyo.${noteFragment} 😞`;
-      }
-    } else {
-      if (r === 5) {
-        shortText = `Excellent experience with ${name}!${noteFragment} Thoroughly impressed with the ${aspectStrEn} ✨`;
-        detailedText = `Everything was handled smoothly and professionally at ${name}.${noteFragment} The ${aspectStrEn} was great and well managed 😊`;
-        personalText = `A truly wonderful experience at ${name}.${noteFragment} Very pleased with the visit 👍`;
-      } else if (r === 4) {
-        shortText = `Good experience at ${name}.${noteFragment} Solid ${aspectStrEn} and reliable support 👍`;
-        detailedText = `Overall a solid and enjoyable experience at ${name}.${noteFragment} Happy with the visit 😊`;
-        personalText = `Had a good visit at ${name}.${noteFragment} Satisfied with my experience overall 👍`;
-      } else if (r === 3) {
-        shortText = `Decent visit today at ${name}.${noteFragment} Standard experience 🙂`;
-        detailedText = `Overall an average experience at ${name}. A few good points, but there is room for improvement.${noteFragment} Decent visit 🙂`;
-        personalText = `It was a pretty average visit for me at ${name}.${noteFragment} Fair experience overall 🙂`;
-      } else if (r === 2) {
-        shortText = `Experience fell below expectations today at ${name}.${noteFragment} 😕`;
-        detailedText = `Somewhat disappointed with the visit at ${name}.${noteFragment} Several areas need attention and better care 😕`;
-        personalText = `Expected a better experience than what I had at ${name} today.${noteFragment} Hope to see improvements 😕`;
-      } else {
-        shortText = `Very disappointing experience today at ${name}.${noteFragment} 😞`;
-        detailedText = `Extremely unsatisfied with today's visit at ${name}.${noteFragment} Major improvements are needed in service and quality 😞`;
-        personalText = `Really unhappy with the experience today.${noteFragment} Disappointed with how things were handled at ${name} 😞`;
-      }
-    }
-
-    return [
-      { id: 'opt1', focus: getStyleLabel('Short & Natural', lang), text: shortText },
-      { id: 'opt2', focus: getStyleLabel('Detailed & Expressive', lang), text: detailedText },
-      { id: 'opt3', focus: getStyleLabel('Simple & Personal', lang), text: personalText },
-    ];
-  }
-
-  const cleanedAspects = Array.isArray(aspects) ? aspects.map((a) => String(a).toLowerCase().trim()).filter(Boolean) : [];
-  const hasBreakfast = cleanedAspects.some((a) => a.includes('breakfast') || a.includes('nasto') || a.includes('nasta'));
-  const hasCoffee = cleanedAspects.some((a) => a.includes('coffee') || a.includes('chai') || a.includes('tea') || a.includes('drink') || a.includes('beverage'));
-  const hasFood = cleanedAspects.some((a) => a.includes('food') || a.includes('taste') || a.includes('breakfast') || a.includes('snack') || a.includes('bakery'));
-  const hasService = cleanedAspects.some((a) => a.includes('service') || a.includes('staff'));
-  const hasAmbience = cleanedAspects.some((a) => a.includes('ambience') || a.includes('atmosphere') || a.includes('vibe'));
-  const hasClean = cleanedAspects.some((a) => a.includes('clean') || a.includes('sitting'));
-
-  let topicEn = '';
-  let topicHi = '';
-  let topicGu = '';
-
-  if (hasBreakfast && hasCoffee) {
-    topicEn = 'breakfast and chai';
-    topicHi = 'नाश्ता और चाय';
-    topicGu = 'નાસ્તો અને ચા';
-  } else if (hasBreakfast) {
-    topicEn = 'breakfast';
-    topicHi = 'नाश्ता';
-    topicGu = 'નાસ્તો';
-  } else if (hasCoffee) {
-    topicEn = 'coffee and tea';
-    topicHi = 'चाय और कॉफ़ी';
-    topicGu = 'ચા અને કૉફી';
-  } else if (hasFood) {
-    topicEn = 'food';
-    topicHi = 'स्वादिष्ट भोजन';
-    topicGu = 'સ્વાદિષ્ટ વાનગીઓ';
-  } else if (hasService) {
-    topicEn = 'service';
-    topicHi = 'सर्विस';
-    topicGu = 'સર્વિસ';
-  } else if (hasAmbience) {
-    topicEn = 'atmosphere';
-    topicHi = 'माहौल';
-    topicGu = 'વાતાવરણ';
-  } else if (hasClean) {
-    topicEn = 'seating area and cleanliness';
-    topicHi = 'बैठक व्यवस्था और साफ़-सफ़ाई';
-    topicGu = 'બેઠક વ્યવસ્થા અને સ્વચ્છતા';
-  }
+  const emojiOpt1 = ratingNum >= 4 ? ' 😊' : (ratingNum === 3 ? ' 🙂' : '');
+  const emojiOpt2 = ratingNum === 5 ? ' ✨' : (ratingNum === 4 ? ' 👍' : '');
 
   let shortText = '';
   let detailedText = '';
   let personalText = '';
 
-  if (l.includes('guj')) {
-    if (r === 5) {
-      if (topicGu) {
-        shortText = `${name}માં ${topicGu} ખૂબ જ સરસ હતાં!${noteFragment} ખૂબ મજા આવી ગઈ 🍳☕`;
-        detailedText = `${name}માં ${topicGu}નો અનુભવ ખરેખર લાજવાબ રહ્યો.${noteFragment} બધી વ્યવસ્થા એકદમ ઉત્તમ હતી 😊✨`;
-        personalText = `મને ${name}માં ${topicGu} ખૂબ જ પસંદ આવ્યા.${noteFragment} મુલાકાતથી ઘણો આનંદ થયો ❤️`;
-      } else {
-        shortText = `${name}માં ખૂબ જ સરસ અનુભવ રહ્યો!${noteFragment} ખૂબ મજા આવી ગઈ 😊✨`;
-        detailedText = `સમગ્ર મુલાકાત ${name} ખાતે ઘણી શાનદાર રહી.${noteFragment} બધી વ્યવસ્થા એકદમ સુવ્યવસ્થિત હતી 👍`;
-        personalText = `મને ${name}ની મુલાકાત ખૂબ જ ગમી.${noteFragment} ખરેખર સંતોષકારક અનુભવ રહ્યો ❤️`;
-      }
-    } else if (r === 4) {
-      if (topicGu) {
-        shortText = `${name}માં ${topicGu} સરસ હતાં.${noteFragment} સારો અનુભવ રહ્યો 👍`;
-        detailedText = `${name}માં ${topicGu}નો અનુભવ એકંદરે ઘણો સારો રહ્યો.${noteFragment} વ્યવસ્થા સારી લાગી 🙂`;
-        personalText = `મને ${name}માં ${topicGu} ગમ્યા.${noteFragment} એકંદરે સારો સમય રહ્યો 👍`;
-      } else {
-        shortText = `${name}માં સારો અનુભવ રહ્યો.${noteFragment} બધું બરાબર હતું 👍`;
-        detailedText = `${name}ની મુલાકાત એકંદરે ઘણી સારી રહી.${noteFragment} સંતોષકારક વ્યવસ્થા હતી 🙂`;
-        personalText = `મને ${name}ની મુલાકાત સારી લાગી.${noteFragment} એકંદરે સારો સમય પસાર થયો 👍`;
-      }
-    } else if (r === 3) {
-      if (topicGu) {
-        shortText = `${name}માં ${topicGu} સામાન્ય રહ્યાં.${noteFragment} ઠીક મુલાકાત હતી 🙂`;
-        detailedText = `${name}માં ${topicGu} ઠીક હતાં, પણ થોડા સુધારાની જરૂર જણાય છે.${noteFragment} સરેરાશ અનુભવ 🙂`;
-        personalText = `મારા માટે ${name}માં ${topicGu}નો અનુભવ સરેરાશ રહ્યો.${noteFragment} સામાન્ય વિઝિટ 🙂`;
-      } else {
-        shortText = `આજનો અનુભવ ${name} ખાતે ઠીક-ઠાક રહ્યો.${noteFragment} સામાન્ય મુલાકાત રહી 🙂`;
-        detailedText = `એકંદરે મુલાકાત ${name} ખાતે સામાન્ય રહી.${noteFragment} થોડા સુધારાની જરૂર છે 🙂`;
-        personalText = `મારા માટે ${name}નો અનુભવ સામાન્ય રહ્યો.${noteFragment} સાધારણ મુલાકાત 🙂`;
-      }
-    } else if (r === 2) {
-      if (topicGu) {
-        shortText = `${name}માં ${topicGu} અપેક્ષા કરતાં ઓછા રહ્યાં.${noteFragment} 😕`;
-        detailedText = `${name}માં ${topicGu}થી થોડી નિરાશા થઈ.${noteFragment} સુધારો કરવો જરૂરી છે 😕`;
-        personalText = `મને ${name}માં ${topicGu} માટે આવી અપેક્ષા નહોતી.${noteFragment} 😕`;
-      } else {
-        shortText = `આજે ${name}માં અનુભવ સારો ન રહ્યો.${noteFragment} 😕`;
-        detailedText = `${name}ની મુલાકાતથી નિરાશા થઈ.${noteFragment} સર્વિસ અને સંભાળમાં સુધારાની જરૂર છે 😕`;
-        personalText = `મને ${name}માં આવી અપેક્ષા નહોતી.{noteFragment} 😕`;
-      }
+  if (normLang === 'gujarati') {
+    const secClause = secondaryTopics
+      ? (ratingNum >= 4
+        ? ` સાથે જ ${secondaryTopics} પણ સારા રહ્યા.`
+        : (ratingNum === 3 ? ` સાથે જ ${secondaryTopics} પણ સામાન્ય રહ્યા.` : ` સાથે જ ${secondaryTopics} પર પણ વધુ ધ્યાન આપવાની જરૂર રહી.`))
+      : '';
+    if (ratingNum === 5) {
+      shortText = primaryTopics
+        ? `${name}માં ${visit} ખૂબ જ સરસ રહ્યો! ${primaryTopics} ખરેખર ગમ્યા.${secClause}${noteFragment}${emojiOpt1}`
+        : `${name}માં ${visit} ખરેખર ખૂબ જ સરસ રહ્યો!${noteFragment}${emojiOpt1}`;
+      detailedText = primaryTopics
+        ? `${name} ખાતેની ${visit} ખૂબ સંતોષકારક રહી. ${primaryTopics} બાબતે અનુભવ ઉત્તમ રહ્યો.${secClause}${noteFragment} ફરીથી જરૂર મુલાકાત લઈશું.${emojiOpt2}`
+        : `${name} ખાતેની ${visit} એકંદરે ખૂબ સારી રહી.${noteFragment} ફરીથી જરૂર મુલાકાત લઈશું.${emojiOpt2}`;
+      personalText = primaryTopics
+        ? `મને ${name}માં ${primaryTopics} ખાસ ગમ્યા.${secClause}${noteFragment} એકંદરે સરસ અનુભવ રહ્યો.${emojiOpt1}`
+        : `મને ${name}ની ${visit} ખૂબ ગમી.${noteFragment} એકંદરે સરસ અનુભવ રહ્યો.${emojiOpt1}`;
+    } else if (ratingNum === 4) {
+      shortText = primaryTopics
+        ? `${name}માં ${visit} સારો રહ્યો. ${primaryTopics} સરસ હતા.${secClause}${noteFragment}${emojiOpt2}`
+        : `${name}માં ${visit} એકંદરે સારો રહ્યો.${noteFragment}${emojiOpt2}`;
+      detailedText = primaryTopics
+        ? `${name} ખાતે સારો અનુભવ થયો. ${primaryTopics} સારા રીતે સચવાયા.${secClause}${noteFragment} સંતોષકારક મુલાકાત રહી.${emojiOpt1}`
+        : `${name} ખાતે એકંદરે સંતોષકારક ${visit} રહી.${noteFragment} સારો અનુભવ રહ્યો.${emojiOpt1}`;
+      personalText = primaryTopics
+        ? `મારી ${name}ની ${visit} સારી રહી. ${primaryTopics} પસંદ આવ્યા.${secClause}${noteFragment}${emojiOpt2}`
+        : `મારી ${name}ની ${visit} એકંદરે સારી રહી.${noteFragment}${emojiOpt2}`;
+    } else if (ratingNum === 3) {
+      shortText = primaryTopics
+        ? `${name}માં ${visit} સામાન્ય રહ્યો. ${primaryTopics} ઠીક હતા.${secClause}${noteFragment}${emojiOpt1}`
+        : `${name}માં આજની ${visit} ઠીક-ઠાક રહી.${noteFragment}${emojiOpt1}`;
+      detailedText = primaryTopics
+        ? `${name}માં ${visit} સરેરાશ રહ્યો. ${primaryTopics} અંગે અનુભવ સામાન્ય રહ્યો, પણ થોડા સુધારાની જગ્યા છે.${secClause}${noteFragment}`
+        : `${name}માં એકંદરે સરેરાશ ${visit} રહી.${noteFragment} થોડા સુધારાથી અનુભવ વધુ સારો બની શકે.`;
+      personalText = primaryTopics
+        ? `મારા માટે ${name}માં ${primaryTopics}નો અનુભવ સામાન્ય રહ્યો.${secClause}${noteFragment} ઠીક મુલાકાત રહી.${emojiOpt1}`
+        : `મારા માટે ${name}ની ${visit} સામાન્ય રહી.${noteFragment}${emojiOpt1}`;
+    } else if (ratingNum === 2) {
+      shortText = primaryTopics
+        ? `${name}માં ${visit} અપેક્ષા કરતાં ઓછો રહ્યો. ${primaryTopics} વધુ સારા હોઈ શક્યા હોત.${secClause}${noteFragment}`
+        : `${name}માં આજની ${visit} અપેક્ષા મુજબ ન રહી.${noteFragment}`;
+      detailedText = primaryTopics
+        ? `${name}માં ${primaryTopics}થી થોડી નિરાશા થઈ.${secClause}${noteFragment} આગળ જતાં સુધારો જોવા મળે તેવી આશા.`
+        : `${name}ની ${visit}થી થોડી નિરાશા થઈ.${noteFragment} વધુ ધ્યાન આપવું જરૂરી છે.`;
+      personalText = primaryTopics
+        ? `મને ${name}માં ${primaryTopics} અંગે વધુ સારા અનુભવની અપેક્ષા હતી.${secClause}${noteFragment}`
+        : `મને ${name}માં આનાથી વધુ સારી ${visit}ની અપેક્ષા હતી.${noteFragment}`;
     } else {
-      if (topicGu) {
-        shortText = `${name}માં ${topicGu}નો અનુભવ ઘણો ખરાબ રહ્યો.${noteFragment} 😞`;
-        detailedText = `${name}માં ${topicGu}થી બિલકુલ સંતોષ ન થયો.${noteFragment} મોટા સુધારાની જરૂર છે 😞`;
-        personalText = `${name}માં ${topicGu}થી ખૂબ જ નિરાશાજનક મુલાકાત રહી.${noteFragment} 😞`;
-      } else {
-        shortText = `${name}માં આજનો અનુભવ ખૂબ ખરાબ રહ્યો.${noteFragment} 😞`;
-        detailedText = `આજે ${name}ની મુલાકાતથી બિલકુલ સંતોષ ન થયો.${noteFragment} મોટા સુધારાની તાતી જરૂર છે 😞`;
-        personalText = `${name} ખાતે આજની મુલાકાત ઘણી નિરાશાજનક રહી.${noteFragment} 😞`;
-      }
+      shortText = primaryTopics
+        ? `${name}માં ${visit}નો અનુભવ ખરાબ રહ્યો. ${primaryTopics}થી સંતોષ ન થયો.${secClause}${noteFragment}`
+        : `${name}માં આજનો અનુભવ ઘણો નિરાશાજનક રહ્યો.${noteFragment}`;
+      detailedText = primaryTopics
+        ? `${name} ખાતે ${primaryTopics} બાબતે અનુભવ બિલકુલ સારો રહ્યો નહીં.${secClause}${noteFragment} મોટા સુધારાની તાતી જરૂર છે.`
+        : `${name} ખાતે આજની ${visit}થી બિલકુલ સંતોષ ન થયો.${noteFragment} તાત્કાલિક સુધારાની જરૂર છે.`;
+      personalText = primaryTopics
+        ? `આજે ${name}માં ${primaryTopics}થી ખૂબ નિરાશા થઈ.${secClause}${noteFragment}`
+        : `${name}ની આજની ${visit} બિલકુલ સંતોષકારક ન રહી.${noteFragment}`;
     }
-  } else if (l.includes('hin')) {
-    if (r === 5) {
-      if (topicHi) {
-        shortText = `${name} में ${topicHi} बहुत पसंद आया!${noteFragment} मज़ा आ गया 🍳☕`;
-        detailedText = `${name} में ${topicHi} का अनुभव वाकई लाजवाब रहा।${noteFragment} सब कुछ बहुत अच्छे से व्यवस्थित था 😊✨`;
-        personalText = `व्यक्तिगत रूप से ${name} में ${topicHi} बहुत अच्छा लगा।${noteFragment} विज़िट से बहुत खुशी हुई ❤️`;
-      } else {
-        shortText = `बहुत ही अच्छा अनुभव रहा ${name} में!${noteFragment} मज़ा आ गया 😊✨`;
-        detailedText = `समग्र विज़िट ${name} में काफी शानदार रही।${noteFragment} व्यवस्था बहुत अच्छी थी 👍`;
-        personalText = `मुझे ${name} की विज़िट बहुत पसंद आई।${noteFragment} काफी सुखद अनुभव रहा ❤️`;
-      }
-    } else if (r === 4) {
-      if (topicHi) {
-        shortText = `${name} में ${topicHi} काफी अच्छा था।${noteFragment} अच्छा अनुभव रहा 👍`;
-        detailedText = `${name} में ${topicHi} का अनुभव काफी सुखद रहा।${noteFragment} सब कुछ बढ़िया था 🙂`;
-        personalText = `मुझे ${name} में ${topicHi} पसंद आया।${noteFragment} एक अच्छी विज़िट रही 👍`;
-      } else {
-        shortText = `काफी अच्छा अनुभव रहा ${name} में।${noteFragment} अच्छा लगा 👍`;
-        detailedText = `कुल मिलाकर ${name} की विज़िट अच्छी रही।${noteFragment} व्यवस्था ठीक रही 🙂`;
-        personalText = `मुझे ${name} की विज़िट पसंद आई।${noteFragment} बढ़िया समय बीता 👍`;
-      }
-    } else if (r === 3) {
-      if (topicHi) {
-        shortText = `${name} में ${topicHi} ठीक-ठाक रहा।${noteFragment} सामान्य अनुभव 🙂`;
-        detailedText = `${name} में ${topicHi} औसत रहा।${noteFragment} थोड़े और सुधार की गुंजाइश है 🙂`;
-        personalText = `मेरे लिए ${name} में ${topicHi} साधारण रहा।${noteFragment} सामान्य विज़िट 🙂`;
-      } else {
-        shortText = `आज ${name} का अनुभव सामान्य रहा।${noteFragment} ठीक-ठाक विज़िट 🙂`;
-        detailedText = `कुल मिलाकर ${name} का अनुभव औसत रहा।${noteFragment} कुछ सुधार हो सकता है 🙂`;
-        personalText = `मेरे लिए ${name} की विज़िट साधारण रही।${noteFragment} ठीक अनुभव रहा 🙂`;
-      }
-    } else if (r === 2) {
-      if (topicHi) {
-        shortText = `${name} में ${topicHi} उम्मीद के मुताबिक नहीं था।${noteFragment} 😕`;
-        detailedText = `${name} में ${topicHi} से थोड़ी निराशा हुई।${noteFragment} सुधार की ज़रूरत है 😕`;
-        personalText = `मुझे ${name} में ${topicHi} से ऐसी उम्मीद नहीं थी।${noteFragment} 😕`;
-      } else {
-        shortText = `आज ${name} का अनुभव उम्मीद से कम रहा।${noteFragment} 😕`;
-        detailedText = `${name} की विज़िट से थोड़ी निराशा हुई।${noteFragment} सर्विस में सुधार की ज़रूरत है 😕`;
-        personalText = `मुझे ऐसी उम्मीद नहीं थी ${name} में।${noteFragment} 😕`;
-      }
+  } else if (normLang === 'hindi') {
+    const secClause = secondaryTopics
+      ? (ratingNum >= 4
+        ? ` साथ ही ${secondaryTopics} भी काफी अच्छे रहे।`
+        : (ratingNum === 3 ? ` साथ ही ${secondaryTopics} भी ठीक-ठाक रहे।` : ` साथ ही ${secondaryTopics} पर भी बेहतर ध्यान देने की ज़रूरत रही।`))
+      : '';
+    if (ratingNum === 5) {
+      shortText = primaryTopics
+        ? `${name} में ${visit} बहुत ही शानदार रहा! ${primaryTopics} वाकई बहुत पसंद आए।${secClause}${noteFragment}${emojiOpt1}`
+        : `${name} में ${visit} बहुत ही अच्छा रहा!${noteFragment}${emojiOpt1}`;
+      detailedText = primaryTopics
+        ? `${name} में ${visit} का अनुभव बहुत बढ़िया रहा। ${primaryTopics} का स्तर काफी अच्छा लगा।${secClause}${noteFragment} ज़रूर दोबारा आना चाहेंगे।${emojiOpt2}`
+        : `${name} में यह ${visit} काफी शानदार रही।${noteFragment} ज़रूर दोबारा आना चाहेंगे।${emojiOpt2}`;
+      personalText = primaryTopics
+        ? `व्यक्तिगत रूप से ${name} में ${primaryTopics} बहुत अच्छे लगे।${secClause}${noteFragment} बहुत बढ़िया अनुभव रहा।${emojiOpt1}`
+        : `मुझे ${name} की ${visit} बहुत पसंद आई।${noteFragment} बहुत अच्छा अनुभव रहा।${emojiOpt1}`;
+    } else if (ratingNum === 4) {
+      shortText = primaryTopics
+        ? `${name} में ${visit} अच्छा रहा। ${primaryTopics} काफी पसंद आए।${secClause}${noteFragment}${emojiOpt2}`
+        : `${name} में ${visit} कुल मिलाकर अच्छा रहा।${noteFragment}${emojiOpt2}`;
+      detailedText = primaryTopics
+        ? `${name} का ${visit} काफी सुखद रहा। ${primaryTopics} ठीक से संभाले गए।${secClause}${noteFragment} कुल मिलाकर बढ़िया अनुभव रहा।${emojiOpt1}`
+        : `${name} में एक संतोषजनक ${visit} रही।${noteFragment} अच्छा अनुभव रहा।${emojiOpt1}`;
+      personalText = primaryTopics
+        ? `मुझे ${name} में ${primaryTopics} अच्छे लगे।${secClause}${noteFragment} एक अच्छी ${visit} रही।${emojiOpt2}`
+        : `मेरे लिए ${name} की ${visit} अच्छी रही।${noteFragment}${emojiOpt2}`;
+    } else if (ratingNum === 3) {
+      shortText = primaryTopics
+        ? `${name} में ${visit} ठीक-ठाक रहा। ${primaryTopics} सामान्य रहे।${secClause}${noteFragment}${emojiOpt1}`
+        : `${name} में आज की ${visit} सामान्य रही।${noteFragment}${emojiOpt1}`;
+      detailedText = primaryTopics
+        ? `${name} का ${visit} औसत रहा। ${primaryTopics} ठीक थे, पर थोड़े सुधार की गुंजाइश है।${secClause}${noteFragment}`
+        : `${name} में कुल मिलाकर औसत ${visit} रही।${noteFragment} थोड़े सुधार से अनुभव बेहतर हो सकता है।`;
+      personalText = primaryTopics
+        ? `मेरे लिए ${name} में ${primaryTopics} का अनुभव सामान्य रहा।${secClause}${noteFragment} साधारण ${visit} रही।${emojiOpt1}`
+        : `मेरे लिए ${name} की ${visit} साधारण रही।${noteFragment}${emojiOpt1}`;
+    } else if (ratingNum === 2) {
+      shortText = primaryTopics
+        ? `${name} में ${visit} उम्मीद के मुताबिक नहीं रहा। ${primaryTopics} पर ध्यान देने की ज़रूरत थी।${secClause}${noteFragment}`
+        : `${name} में आज का अनुभव उम्मीद से कम रहा।${noteFragment}`;
+      detailedText = primaryTopics
+        ? `${name} में ${primaryTopics} से थोड़ी निराशा हुई।${secClause}${noteFragment} उम्मीद है आगे सुधार दिखेगा।`
+        : `${name} की ${visit} से थोड़ी निराशा हुई।${noteFragment} सुधार की ज़रूरत है।`;
+      personalText = primaryTopics
+        ? `मुझे ${name} में ${primaryTopics} से बेहतर अनुभव की उम्मीद थी।${secClause}${noteFragment}`
+        : `मुझे ${name} में इससे बेहतर ${visit} की उम्मीद थी।${noteFragment}`;
     } else {
-      if (topicHi) {
-        shortText = `${name} में ${topicHi} का अनुभव खराब रहा।${noteFragment} 😞`;
-        detailedText = `${name} में ${topicHi} से बिल्कुल संतुष्ट नहीं हुए।${noteFragment} बड़े सुधार की ज़रूरत है 😞`;
-        personalText = `${name} में ${topicHi} से काफी निराशाजनक अनुभव रहा।${noteFragment} 😞`;
-      } else {
-        shortText = `आज ${name} में खराब अनुभव रहा।${noteFragment} 😞`;
-        detailedText = `आज ${name} की विज़िट से बिल्कुल संतुष्ट नहीं हुए।${noteFragment} बड़े सुधार की ज़रूरत है 😞`;
-        personalText = `${name} में आज का अनुभव काफी निराशाजनक रहा।${noteFragment} 😞`;
-      }
+      shortText = primaryTopics
+        ? `${name} में ${visit} का अनुभव काफी खराब रहा। ${primaryTopics} से संतुष्ट नहीं हुए।${secClause}${noteFragment}`
+        : `${name} में आज का अनुभव बहुत निराशाजनक रहा।${noteFragment}`;
+      detailedText = primaryTopics
+        ? `${name} में ${primaryTopics} का स्तर बिल्कुल संतोषजनक नहीं रहा।${secClause}${noteFragment} बड़े सुधार की सख्त ज़रूरत है।`
+        : `${name} की आज की ${visit} से बिल्कुल संतुष्ट नहीं हुए।${noteFragment} तुरंत सुधार आवश्यक है।`;
+      personalText = primaryTopics
+        ? `आज ${name} में ${primaryTopics} को लेकर काफी निराशा हुई।${secClause}${noteFragment}`
+        : `${name} में आज की ${visit} बिल्कुल अच्छी नहीं रही।${noteFragment}`;
     }
   } else {
-    // English
-    if (r === 5) {
-      if (topicEn) {
-        shortText = `Really enjoyed the ${topicEn} at ${name}!${noteFragment} Loved it 🍳☕`;
-        detailedText = `Had a lovely visit at ${name}. The ${topicEn} was wonderful and prepared nicely.${noteFragment} Truly enjoyed it 😊✨`;
-        personalText = `The ${topicEn} at ${name} was delicious today.${noteFragment} Very happy with my visit ❤️`;
-      } else {
-        shortText = `Had a wonderful visit at ${name}! Really enjoyed every moment.${noteFragment} Loved it 😊✨`;
-        detailedText = `Had a lovely and wonderful visit at ${name}. Everything was handled nicely.${noteFragment} Truly enjoyed it 👍`;
-        personalText = `I genuinely enjoyed my time at ${name}.${noteFragment} Very happy with my visit ❤️`;
-      }
-    } else if (r === 4) {
-      if (topicEn) {
-        shortText = `Good ${topicEn} at ${name}.${noteFragment} Nice visit 👍`;
-        detailedText = `Solid and enjoyable experience with the ${topicEn} at ${name}.${noteFragment} Well managed throughout 😊`;
-        personalText = `Had a good experience with the ${topicEn} at ${name}.${noteFragment} Happy with my visit overall 👍`;
-      } else {
-        shortText = `Very pleasant visit at ${name}.${noteFragment} Good spot to stop by 👍`;
-        detailedText = `Overall a solid and enjoyable experience at ${name}.${noteFragment} Everything was well arranged 😊`;
-        personalText = `Had a good visit at ${name}.${noteFragment} Happy with my experience overall 👍`;
-      }
-    } else if (r === 3) {
-      if (topicEn) {
-        shortText = `Decent visit for ${topicEn} at ${name}.${noteFragment} Standard experience 🙂`;
-        detailedText = `The ${topicEn} at ${name} was fine overall.${noteFragment} An average visit with room for minor improvement 🙂`;
-        personalText = `It was a pretty average experience for ${topicEn} at ${name}.${noteFragment} Decent visit overall 🙂`;
-      } else {
-        shortText = `Decent visit today at ${name}.${noteFragment} Standard experience 🙂`;
-        detailedText = `Overall a fair and average experience at ${name}. A few good points, but there is room for improvement.${noteFragment} Decent visit 🙂`;
-        personalText = `It was a pretty average visit for me at ${name}.${noteFragment} Fair experience overall 🙂`;
-      }
-    } else if (r === 2) {
-      if (topicEn) {
-        shortText = `The ${topicEn} at ${name} fell below expectations today.${noteFragment} 😕`;
-        detailedText = `Disappointed with the ${topicEn} at ${name}.${noteFragment} The experience needs attention and improvement 😕`;
-        personalText = `Expected a better experience with the ${topicEn} at ${name}.${noteFragment} Hope to see improvements 😕`;
-      } else {
-        shortText = `Visit fell below expectations today at ${name}.${noteFragment} 😕`;
-        detailedText = `Somewhat disappointed with the visit at ${name}.${noteFragment} Several areas need attention and better care 😕`;
-        personalText = `Expected a better experience than what I had at ${name} today.${noteFragment} Hope to see improvements 😕`;
-      }
+    const secClause = secondaryTopics
+      ? (ratingNum >= 4
+        ? ` Also appreciated the ${secondaryTopics}.`
+        : (ratingNum === 3 ? ` The ${secondaryTopics} were fairly average as well.` : ` The ${secondaryTopics} also needed better attention.`))
+      : '';
+    if (ratingNum === 5) {
+      shortText = primaryTopics
+        ? `Had a wonderful ${visit} at ${name}! The ${primaryTopics} stood out.${secClause}${noteFragment}${emojiOpt1}`
+        : `Had a wonderful ${visit} at ${name}!${noteFragment}${emojiOpt1}`;
+      detailedText = primaryTopics
+        ? `Very pleased with my recent ${visit} at ${name}. Really appreciated the ${primaryTopics}.${secClause}${noteFragment} Would happily recommend.${emojiOpt2}`
+        : `Very pleased with my recent ${visit} at ${name}.${noteFragment} Would happily recommend.${emojiOpt2}`;
+      personalText = primaryTopics
+        ? `Enjoyed my ${visit} at ${name}, especially the ${primaryTopics}.${secClause}${noteFragment} Great experience overall.${emojiOpt1}`
+        : `Genuinely enjoyed my ${visit} at ${name}.${noteFragment} Great experience overall.${emojiOpt1}`;
+    } else if (ratingNum === 4) {
+      shortText = primaryTopics
+        ? `Had a good ${visit} at ${name}. Pleased with the ${primaryTopics}.${secClause}${noteFragment}${emojiOpt2}`
+        : `Had a good ${visit} at ${name} overall.${noteFragment}${emojiOpt2}`;
+      detailedText = primaryTopics
+        ? `A pleasant ${visit} at ${name}. The ${primaryTopics} were handled nicely.${secClause}${noteFragment} Happy with the experience overall.${emojiOpt1}`
+        : `A pleasant and smooth ${visit} at ${name}.${noteFragment} Happy with the experience overall.${emojiOpt1}`;
+      personalText = primaryTopics
+        ? `My ${visit} at ${name} went well, and the ${primaryTopics} were good.${secClause}${noteFragment}${emojiOpt2}`
+        : `My ${visit} at ${name} went smoothly overall.${noteFragment}${emojiOpt2}`;
+    } else if (ratingNum === 3) {
+      shortText = primaryTopics
+        ? `Decent ${visit} at ${name}. The ${primaryTopics} felt fair overall.${secClause}${noteFragment}${emojiOpt1}`
+        : `Decent ${visit} overall at ${name}.${noteFragment}${emojiOpt1}`;
+      detailedText = primaryTopics
+        ? `My ${visit} at ${name} was average. The ${primaryTopics} were fine, though there is room for improvement.${secClause}${noteFragment}`
+        : `Overall a fair ${visit} at ${name}.${noteFragment} Worth another try if minor areas improve.`;
+      personalText = primaryTopics
+        ? `An okay ${visit} at ${name} across the ${primaryTopics}.${secClause}${noteFragment} Fair experience overall.${emojiOpt1}`
+        : `It was a fairly average ${visit} for me at ${name}.${noteFragment}${emojiOpt1}`;
+    } else if (ratingNum === 2) {
+      shortText = primaryTopics
+        ? `The ${visit} at ${name} fell below expectations regarding the ${primaryTopics}.${secClause}${noteFragment}`
+        : `The ${visit} at ${name} fell below expectations today.${noteFragment}`;
+      detailedText = primaryTopics
+        ? `Somewhat disappointed with the ${primaryTopics} during my ${visit} at ${name}.${secClause}${noteFragment} Hope to see improvements next time.`
+        : `Somewhat disappointed with my ${visit} at ${name}.${noteFragment} Hope to see improvements next time.`;
+      personalText = primaryTopics
+        ? `Expected better from the ${primaryTopics} at ${name} today.${secClause}${noteFragment}`
+        : `Expected a better ${visit} at ${name} today.${noteFragment}`;
     } else {
-      if (topicEn) {
-        shortText = `Very disappointing experience with the ${topicEn} at ${name}.${noteFragment} 😞`;
-        detailedText = `Unsatisfied with the ${topicEn} during today's visit to ${name}.${noteFragment} Major improvements are needed 😞`;
-        personalText = `Really unhappy with the ${topicEn} at ${name} today.${noteFragment} Disappointed with how things went 😞`;
-      } else {
-        shortText = `Very disappointing experience today at ${name}.${noteFragment} 😞`;
-        detailedText = `Extremely unsatisfied with today's visit at ${name}.${noteFragment} Major improvements are needed in service and quality 😞`;
-        personalText = `Really unhappy with the experience today.${noteFragment} Disappointed with how things were handled at ${name} 😞`;
-      }
+      shortText = primaryTopics
+        ? `Very disappointing ${visit} at ${name} across the ${primaryTopics}.${secClause}${noteFragment}`
+        : `Very disappointing ${visit} at ${name} today.${noteFragment}`;
+      detailedText = primaryTopics
+        ? `Unsatisfied with the ${primaryTopics} during my ${visit} at ${name}.${secClause}${noteFragment} Significant improvements are needed.`
+        : `Unsatisfied with today's ${visit} at ${name}.${noteFragment} Significant improvements are needed.`;
+      personalText = primaryTopics
+        ? `Really unhappy with how the ${primaryTopics} went at ${name}.${secClause}${noteFragment}`
+        : `Really unhappy with today's ${visit} at ${name}.${noteFragment}`;
     }
   }
 
   return [
-    { id: 'opt1', focus: getStyleLabel('Short & Natural', lang), text: shortText },
-    { id: 'opt2', focus: getStyleLabel('Detailed & Expressive', lang), text: detailedText },
-    { id: 'opt3', focus: getStyleLabel('Simple & Personal', lang), text: personalText },
+    { id: 'opt1', focus: getStyleLabel('Short & Natural', normLang), text: shortText.trim() },
+    { id: 'opt2', focus: getStyleLabel('Detailed & Expressive', normLang), text: detailedText.trim() },
+    { id: 'opt3', focus: getStyleLabel('Simple & Personal', normLang), text: personalText.trim() },
   ];
 };
 
@@ -718,6 +854,9 @@ export default function CustomerReview({
   const [ideasError, setIdeasError] = useState(false);
   const [ideasOverloaded, setIdeasOverloaded] = useState(false);
   const isFetchingIdeasRef = useRef(false);
+  const latestIdeasRequestIdRef = useRef(0);
+  const latestGenerateRequestIdRef = useRef(0);
+  const isDraftManuallyEditedRef = useRef(false);
   const [selectedIdeaId, setSelectedIdeaId] = useState(() => initialDraft?.selectedIdeaId || null);
   const fetchIdeasDebounceRef = useRef(null);
 
@@ -1220,11 +1359,48 @@ export default function CustomerReview({
     }, 60);
   };
 
+  const invalidateStaleOnCategoryChange = (nextTopics, nextNothingSpecific) => {
+    latestIdeasRequestIdRef.current += 1;
+    latestGenerateRequestIdRef.current += 1;
+    if (ideasAbortRef.current) {
+      ideasAbortRef.current.abort();
+      ideasAbortRef.current = null;
+    }
+    if (generateAbortRef.current) {
+      generateAbortRef.current.abort();
+      generateAbortRef.current = null;
+    }
+    isFetchingIdeasRef.current = false;
+    setLoadingIdeas(false);
+    setIdeasError(false);
+    setIdeasOverloaded(false);
+    setIsRegenerating(false);
+    setGenerateOverloaded(false);
+    setShowQueueWaitBanner(false);
+    setDraftWarnings([]);
+
+    if (!isDraftManuallyEditedRef.current) {
+      setSelectedIdeaId(null);
+      setDraftReview('');
+      saveDraft(businessId, {
+        selectedTopics: nextTopics,
+        nothingSpecific: nextNothingSpecific,
+        selectedIdeaId: null,
+        draftReview: '',
+      });
+    } else {
+      saveDraft(businessId, {
+        selectedTopics: nextTopics,
+        nothingSpecific: nextNothingSpecific,
+      });
+    }
+  };
+
   const toggleTopic = (label) => {
     setNothingSpecific(false);
     setSelectedTopics((prev) => {
       const next = prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label];
-      saveDraft(businessId, { selectedTopics: next, nothingSpecific: false });
+      invalidateStaleOnCategoryChange(next, false);
       logEvent('aspects_selected', { aspects: next });
       return next;
     });
@@ -1233,28 +1409,29 @@ export default function CustomerReview({
   const handleNothingSpecific = () => {
     setNothingSpecific(true);
     setSelectedTopics([]);
-    saveDraft(businessId, { selectedTopics: [], nothingSpecific: true });
+    invalidateStaleOnCategoryChange([], true);
     logEvent('aspects_selected', { aspects: [] });
   };
 
-  // Dedicated fetcher for candidate ideas with concurrent lock and explicit retry
+  // Dedicated fetcher for candidate ideas with latest-request-ID protection and abort-on-change
   const fetchAiIdeas = async (isManualRetry = false) => {
     if (isSessionExpiredRef.current || isDeadlineReached()) {
       triggerSessionExpiry();
       return;
     }
     if (!customerSessionToken) return;
-    if (isFetchingIdeasRef.current) return;
-    isFetchingIdeasRef.current = true;
-    setLoadingIdeas(true);
-    setIdeasOverloaded(false);
-    if (isManualRetry) setIdeasError(false);
 
     if (ideasAbortRef.current) {
       ideasAbortRef.current.abort();
     }
+    const reqId = ++latestIdeasRequestIdRef.current;
     const controller = new AbortController();
     ideasAbortRef.current = controller;
+
+    isFetchingIdeasRef.current = true;
+    setLoadingIdeas(true);
+    setIdeasOverloaded(false);
+    if (isManualRetry) setIdeasError(false);
 
     try {
       const ideaHeaders = {
@@ -1276,12 +1453,18 @@ export default function CustomerReview({
           industry_id: industryId || undefined,
         }),
       });
+      if (reqId !== latestIdeasRequestIdRef.current || controller.signal.aborted) {
+        return;
+      }
       if (isSessionExpiredRef.current || isDeadlineReached()) {
         triggerSessionExpiry();
         return;
       }
       if (res.ok) {
         const data = await res.json();
+        if (reqId !== latestIdeasRequestIdRef.current || controller.signal.aborted) {
+          return;
+        }
         if (isSessionExpiredRef.current || isDeadlineReached()) {
           triggerSessionExpiry();
           return;
@@ -1297,6 +1480,7 @@ export default function CustomerReview({
       } else {
         if (res.status === 401) {
           const errData = await res.json().catch(() => ({}));
+          if (reqId !== latestIdeasRequestIdRef.current) return;
           if (isAuthExpiryError(extractSessionErrorCode(errData))) {
             triggerSessionExpiry();
             return;
@@ -1308,14 +1492,19 @@ export default function CustomerReview({
         setIdeasError(true);
       }
     } catch (err) {
+      if (reqId !== latestIdeasRequestIdRef.current || controller.signal.aborted) {
+        return;
+      }
       if (err?.name !== 'AbortError' && !isSessionExpiredRef.current) {
         setIdeasError(true);
       }
     } finally {
-      if (!isSessionExpiredRef.current) {
-        setLoadingIdeas(false);
+      if (reqId === latestIdeasRequestIdRef.current) {
+        isFetchingIdeasRef.current = false;
+        if (!isSessionExpiredRef.current) {
+          setLoadingIdeas(false);
+        }
       }
-      isFetchingIdeasRef.current = false;
     }
   };
 
@@ -1392,14 +1581,16 @@ export default function CustomerReview({
       triggerSessionExpiry();
       return;
     }
-    if (!customerSessionToken || isRegenerating) return;
-    setIsRegenerating(true);
-    setGenerateOverloaded(false);
+    if (!customerSessionToken) return;
     if (generateAbortRef.current) {
       generateAbortRef.current.abort();
     }
+    const genReqId = ++latestGenerateRequestIdRef.current;
     const controller = new AbortController();
     generateAbortRef.current = controller;
+
+    setIsRegenerating(true);
+    setGenerateOverloaded(false);
     try {
       const genHeaders = {
         'Content-Type': 'application/json',
@@ -1413,7 +1604,7 @@ export default function CustomerReview({
           business_id: businessId,
           business_name: businessName || undefined,
           rating,
-          aspects: selectedTopics,
+          aspects: nothingSpecific ? [] : selectedTopics,
           user_note: personalNote.trim(),
           selected_idea: draftReview || undefined,
           emoji_preference: 'light',
@@ -1421,12 +1612,16 @@ export default function CustomerReview({
           category: businessCategory,
         }),
       });
+      if (genReqId !== latestGenerateRequestIdRef.current || controller.signal.aborted) {
+        return;
+      }
       if (isSessionExpiredRef.current || isDeadlineReached()) {
         triggerSessionExpiry();
         return;
       }
       if (res.status === 401) {
         const errData = await res.json().catch(() => ({}));
+        if (genReqId !== latestGenerateRequestIdRef.current) return;
         if (isAuthExpiryError(extractSessionErrorCode(errData))) {
           triggerSessionExpiry();
           return;
@@ -1439,6 +1634,9 @@ export default function CustomerReview({
         return;
       }
       const data = await res.json();
+      if (genReqId !== latestGenerateRequestIdRef.current || controller.signal.aborted) {
+        return;
+      }
       if (isSessionExpiredRef.current || isDeadlineReached()) {
         triggerSessionExpiry();
         return;
@@ -1446,13 +1644,16 @@ export default function CustomerReview({
       if (data.review) {
         setShowQueueWaitBanner(false);
         setGenerateOverloaded(false);
+        isDraftManuallyEditedRef.current = false;
         setDraftReview(data.review);
         setDraftWarnings(Array.isArray(data.warnings) ? data.warnings : []);
         saveDraft(businessId, { draftReview: data.review });
       }
     } catch { /* keep current */ }
     finally {
-      if (!isSessionExpiredRef.current) setIsRegenerating(false);
+      if (genReqId === latestGenerateRequestIdRef.current && !isSessionExpiredRef.current) {
+        setIsRegenerating(false);
+      }
     }
   };
 
@@ -1751,6 +1952,7 @@ export default function CustomerReview({
       onSelectIdea: (idea) => handlePostDirectly(idea),
       draftReview,
       setDraftReview: (val) => {
+        isDraftManuallyEditedRef.current = Boolean(String(val || '').trim());
         setDraftReview(val);
         saveDraft(businessId, { draftReview: val });
       },
@@ -1761,7 +1963,13 @@ export default function CustomerReview({
       language,
       loadingIdeas,
       nothingSpecific,
-      setNothingSpecific,
+      setNothingSpecific: (val) => {
+        if (val) {
+          handleNothingSpecific();
+        } else {
+          setNothingSpecific(false);
+        }
+      },
     };
 
     return (
@@ -2259,6 +2467,7 @@ export default function CustomerReview({
                     value={draftReview}
                     onChange={(e) => {
                       const val = e.target.value;
+                      isDraftManuallyEditedRef.current = Boolean(val.trim());
                       setDraftReview(val);
                       if (draftWarnings.length > 0) setDraftWarnings([]);
                       saveDraft(businessId, { draftReview: val });

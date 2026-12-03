@@ -349,28 +349,39 @@ class ReviewService:
             "default_business" if req.business_id in ("default_business", "nasta_ghar", "nasta-ghar") else req.business_id
         )
         norm_lang = (req.language or "english").lower().strip()
-        sorted_aspects = sorted([a.strip() for a in (req.aspects or []) if a.strip()])
-        topics_key = ",".join(str(t) for t in (effective_topics or []))
+        from backend.app.core.dictionary.engine import (
+            deduplicate_aspects,
+            evaluate_category_coverage,
+            normalize_language_with_status,
+        )
+        clean_req_aspects = deduplicate_aspects(req.aspects or [], max_items=20)
+        sorted_aspect_keys = sorted(a.lower() for a in clean_req_aspects)
+        topics_key = ",".join(sorted(str(t).strip().lower() for t in (effective_topics or []) if str(t).strip()))
+        provider_name = type(review_generator.provider).__name__
+        CACHE_VERSION = "v2_multicat"
         ideas_cache_key = inference_guard.make_cache_key(
+            CACHE_VERSION,
             "ideas",
+            canonical_tenant,
             req.business_id,
             resolved_name,
             req.category or "",
             resolved_industry or "",
             topics_key,
             req.rating,
-            ",".join(sorted_aspects),
-            (req.user_note or "").strip()[:200],
+            "|".join(sorted_aspect_keys),
+            (req.user_note or "").strip(),
             norm_lang,
+            provider_name,
         )
         dict_ideas_cache_key = f"dict:{ideas_cache_key}"
 
         def _exec_dict_ideas() -> Dict[str, Any]:
-            from backend.app.core.dictionary.engine import compose_dictionary_ideas, normalize_language_with_status
+            from backend.app.core.dictionary.engine import compose_dictionary_ideas
             _, supported_lang = normalize_language_with_status(req.language or "english")
             raw_items = compose_dictionary_ideas(
                 rating=req.rating,
-                aspects=req.aspects or [],
+                aspects=clean_req_aspects,
                 user_note=req.user_note or "",
                 business_name=resolved_name,
                 language=req.language or "english",
@@ -387,11 +398,10 @@ class ReviewService:
             }
 
         def _exec_ai_ideas() -> Dict[str, Any]:
-            from backend.app.core.dictionary.engine import normalize_language_with_status
             _, supported_lang = normalize_language_with_status(req.language or "english")
             raw_ideas = review_generator.generate_ideas(
                 rating=req.rating,
-                aspects=req.aspects or [],
+                aspects=clean_req_aspects,
                 user_note=req.user_note or "",
                 business_name=resolved_name,
                 language=req.language or "english",
@@ -399,21 +409,26 @@ class ReviewService:
                 industry_id=resolved_industry,
                 effective_topics=effective_topics
             )
+            fallback_items = None
             out = []
             for item in raw_ideas:
                 text = item.get("text", "")
-                if not self.validate_script_fidelity(text, norm_lang):
-                    from backend.app.api.prompts import generate_candidate_ideas
-                    fallback_items = generate_candidate_ideas(
-                        rating=req.rating,
-                        aspects=req.aspects or [],
-                        user_note=req.user_note or "",
-                        business_name=resolved_name,
-                        language=req.language or "english",
-                        category=req.category,
-                        industry_id=resolved_industry,
-                    )
+                cov = evaluate_category_coverage(text, clean_req_aspects, req.language or "english")
+                if (not self.validate_script_fidelity(text, norm_lang)) or (clean_req_aspects and not cov["all_covered"]):
+                    if fallback_items is None:
+                        from backend.app.api.prompts import generate_candidate_ideas
+                        fallback_items = generate_candidate_ideas(
+                            rating=req.rating,
+                            aspects=clean_req_aspects,
+                            user_note=req.user_note or "",
+                            business_name=resolved_name,
+                            language=req.language or "english",
+                            category=req.category,
+                            industry_id=resolved_industry,
+                            effective_topics=effective_topics,
+                        )
                     match = next((f for f in fallback_items if f["id"] == item.get("id")), fallback_items[0] if fallback_items else item)
+                    item = dict(item)
                     item["text"] = match["text"]
                     item["focus"] = match.get("focus", item.get("focus"))
                 out.append(item)
@@ -554,8 +569,14 @@ class ReviewService:
             client_name=getattr(req, "business_name", None),
             language=req.language or "english"
         )
-        topics_key = ",".join(str(t) for t in (effective_topics or []))
+        from backend.app.core.dictionary.engine import deduplicate_aspects, evaluate_category_coverage
+        clean_req_aspects = deduplicate_aspects(req.aspects or [], max_items=20)
+        sorted_aspect_keys = sorted(a.lower() for a in clean_req_aspects)
+        topics_key = ",".join(sorted(str(t).strip().lower() for t in (effective_topics or []) if str(t).strip()))
+        provider_name = type(review_generator.provider).__name__
+        CACHE_VERSION = "v2_multicat"
         logical_cache_key = inference_guard.make_cache_key(
+            CACHE_VERSION,
             "gen_logical",
             canonical_tenant,
             req.business_id,
@@ -564,14 +585,15 @@ class ReviewService:
             resolved_industry or "",
             topics_key,
             req.rating,
-            ",".join(sorted(req.aspects or [])),
-            (req.user_note or "").strip()[:200],
-            (req.selected_idea or "").strip()[:200],
+            "|".join(sorted_aspect_keys),
+            (req.user_note or "").strip(),
+            (req.selected_idea or "").strip(),
             req.tone or "natural",
             req.length or "medium",
             req.dining_type or "dine_in",
             req.emoji_preference or "light",
-            req.language or "english",
+            (req.language or "english").lower().strip(),
+            provider_name,
         )
 
         max_attempts = 2
@@ -580,10 +602,10 @@ class ReviewService:
             budget_seconds = min(budget_seconds, max(0.05, session_expires_at - time.time()))
         overall_deadline = time.monotonic() + budget_seconds
 
-        def _synthesize_draft() -> tuple[str, str]:
+        def _synthesize_draft(missing_aspects: Optional[List[str]] = None) -> tuple[str, str]:
             gen_res = review_generator.generate(
                 rating=req.rating,
-                aspects=req.aspects or [],
+                aspects=clean_req_aspects,
                 user_note=req.user_note or "",
                 selected_idea=req.selected_idea,
                 tone=req.tone or "natural",
@@ -595,6 +617,7 @@ class ReviewService:
                 category=req.category,
                 industry_id=resolved_industry,
                 effective_topics=effective_topics,
+                missing_aspects=missing_aspects,
             )
             draft_text = gen_res["review"]
             prov = gen_res["provider"]
@@ -602,7 +625,7 @@ class ReviewService:
                 from backend.app.api.prompts import humanize_review_draft
                 draft_text = humanize_review_draft(
                     rating=req.rating,
-                    aspects=req.aspects or [],
+                    aspects=clean_req_aspects,
                     user_note=req.user_note or "",
                     selected_idea=req.selected_idea,
                     tone=req.tone or "natural",
@@ -630,7 +653,7 @@ class ReviewService:
             )
             dict_res = compose_dictionary_review(
                 rating=req.rating,
-                aspects=req.aspects or [],
+                aspects=clean_req_aspects,
                 user_note=req.user_note or "",
                 selected_idea=req.selected_idea,
                 tone=req.tone or "natural",
@@ -647,7 +670,7 @@ class ReviewService:
                 rating=req.rating,
                 review_text=dict_res["review"],
                 language=req.language or "english",
-                aspects=req.aspects or [],
+                aspects=clean_req_aspects,
                 user_note=req.user_note or "",
                 industry_id=dict_res.get("industry_id"),
                 conflict_warning=dict_res.get("conflict_warning"),
@@ -670,6 +693,7 @@ class ReviewService:
             provider = "engine"
             attempt = 0
             regenerated_attempts: List[int] = []
+            pending_missing: Optional[List[str]] = None
 
             while attempt < max_attempts:
                 if time.monotonic() >= overall_deadline:
@@ -683,13 +707,13 @@ class ReviewService:
                 elif is_external_llm:
                     # Bounded external retry within remaining deadline without holding CPU worker pool twice
                     draft, provider = inference_guard.run_external_llm_call(
-                        _synthesize_draft,
+                        lambda m=pending_missing: _synthesize_draft(missing_aspects=m),
                         overall_deadline_monotonic=overall_deadline,
                         session_expires_at=session_expires_at,
                         is_disconnected=is_disconnected,
                     )
                 else:
-                    draft, provider = _synthesize_draft()
+                    draft, provider = _synthesize_draft(missing_aspects=pending_missing)
 
                 # Direct NLP validation inside the single logical AQRM worker slot (never nested run_guarded)
                 try:
@@ -705,11 +729,30 @@ class ReviewService:
                     ):
                         return _exec_dict_generate()
                     raise
+
+                cov_check = evaluate_category_coverage(draft, clean_req_aspects, req.language or "english")
                 best_draft = draft
                 best_val = val_res
+                if clean_req_aspects and not cov_check["all_covered"]:
+                    # External Cloud providers handle bounded retry inside CloudLLMProvider; fall back immediately without second external call
+                    if is_external_llm:
+                        fb_res = _exec_dict_generate()
+                        fb_res["regenerated_attempts"] = regenerated_attempts
+                        return fb_res
+                    pending_missing = cov_check["missing"]
+                    regenerated_attempts.append(attempt)
+                    continue
                 if val_res.get("rating_consistent"):
                     break
+                pending_missing = None
                 regenerated_attempts.append(attempt)
+
+            # Bounded deterministic fallback if AI/Cloud output still lacks requested category coverage after max_attempts
+            final_cov = evaluate_category_coverage(best_draft, clean_req_aspects, req.language or "english")
+            if clean_req_aspects and not final_cov["all_covered"]:
+                fb_res = _exec_dict_generate()
+                fb_res["regenerated_attempts"] = regenerated_attempts
+                return fb_res
 
             return {
                 "draft": best_draft,
@@ -821,6 +864,7 @@ class ReviewService:
 
         is_consistent = best_val.get("rating_consistent", True)
         sentiment = best_val.get("sentiment", "Neutral")
+        coverage = evaluate_category_coverage(best_draft, clean_req_aspects, req.language or "english")
 
         self.record_event("review_generation_completed", session_id, {
             "business_id": req.business_id,
@@ -831,7 +875,10 @@ class ReviewService:
             "provider": provider,
             "generation_mode": generation_mode,
             "validation_mode": validation_mode,
-            "language": req.language or "english"
+            "language": req.language or "english",
+            "requested_aspects": coverage["requested"],
+            "covered_aspects": coverage["covered"],
+            "missing_aspects": coverage["missing"],
         })
 
         warnings = list(best_val.get("warnings", []))
@@ -846,7 +893,7 @@ class ReviewService:
             sentiment_confidence=best_val.get("confidence", 0.5),
             rating_consistent=is_consistent,
             warnings=warnings,
-            aspects_covered=req.aspects or [],
+            aspects_covered=coverage["covered"],
             dining_type=req.dining_type or "dine_in",
             table_number=req.table_number,
             generation_provider=provider,
