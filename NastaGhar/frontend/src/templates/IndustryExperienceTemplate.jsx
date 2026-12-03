@@ -4,7 +4,7 @@ import './industry-experience-template.css';
 
 const resolveAssetUrl = (value) => {
   if (!value || typeof value !== 'string') return '';
-  if (/^https?:\\/\\//i.test(value)) return value;
+  if (value.startsWith('https://') || value.startsWith('http://')) return value;
   return `${API_BASE}${value.startsWith('/') ? value : `/${value}`}`;
 };
 
