@@ -1,5 +1,18 @@
 import React, { useMemo, useState } from 'react';
+import { API_BASE } from '../lib/api';
 import './industry-experience-template.css';
+
+const resolveAssetUrl = (value) => {
+  if (!value || typeof value !== 'string') return '';
+  if (/^https?:\\/\\//i.test(value)) return value;
+  return `${API_BASE}${value.startsWith('/') ? value : `/${value}`}`;
+};
+
+const FONT_FAMILIES = {
+  editorial: 'Georgia, "Times New Roman", serif',
+  modern: 'Inter, ui-sans-serif, system-ui, sans-serif',
+  bold: 'Arial, Helvetica, sans-serif',
+};
 
 const clampPercent = (value, fallback) => {
   const parsed = Number(value);
@@ -26,8 +39,8 @@ export default function IndustryExperienceTemplate({ templateData, journeyState 
   const experience = templateData?.experience || {};
   const branding = templateData?.branding || {};
   const businessName = templateData?.businessName || 'Your Business';
-  const logo = branding.logoUrl || theme.logo_url || '';
-  const cover = branding.coverImageUrl || theme.cover_image_url || '';
+  const logo = resolveAssetUrl(branding.logoUrl || theme.logo_url || '');
+  const cover = resolveAssetUrl(branding.coverImageUrl || theme.cover_image_url || '');
   const accent = theme.primaryAccent || '#315B7D';
   const secondary = theme.secondaryAccent || '#D1AD73';
   const background = theme.backgroundColor || '#FAF7F2';
@@ -44,14 +57,15 @@ export default function IndustryExperienceTemplate({ templateData, journeyState 
     '--vt-background': background,
     '--vt-text': textColor,
     '--vt-overlay': `rgba(5, 11, 18, ${overlay})`,
-  }), [accent, secondary, background, textColor, overlay]);
+    '--vt-font': FONT_FAMILIES[theme.fontKey] || FONT_FAMILIES.modern,
+  }), [accent, secondary, background, textColor, overlay, theme.fontKey]);
 
   const handleGoogle = () => {
     if (onDirectGoogleHandoff) onDirectGoogleHandoff(draftReview);
   };
 
   return (
-    <main className={`vt-experience vt-experience--${style}`} style={shellStyle}>
+    <main className={`vt-experience vt-experience--${style} vt-experience--motion-${experience.animation || 'smooth'}`} style={shellStyle}>
       <section className="vt-experience-hero" style={cover ? { backgroundImage: `linear-gradient(110deg, rgba(5,11,18,.78), var(--vt-overlay)), url("${cover}")` } : undefined}>
         <div className="vt-experience-topline">
           <span className="vt-experience-mark">
