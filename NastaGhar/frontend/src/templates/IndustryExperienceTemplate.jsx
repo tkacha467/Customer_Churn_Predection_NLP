@@ -30,7 +30,7 @@ export default function IndustryExperienceTemplate({ templateData, journeyState 
     availableTopics = [], selectedTopics = [], toggleTopic,
     nothingSpecific, setNothingSpecific, personalNote, setPersonalNote,
     touchpointLabel, touchpointValue, ideas = [], loadingIdeas,
-    selectedIdeaId, onSelectIdea, draftReview, onDirectGoogleHandoff,
+    selectedIdeaId, onSelectIdea, draftReview, setDraftReview, onDirectGoogleHandoff,
     onOpenPrivateFeedback, t = {},
   } = journeyState;
 
@@ -200,7 +200,15 @@ export default function IndustryExperienceTemplate({ templateData, journeyState 
               </button>
             ))}
           </div>
-          <button type="button" className="vt-experience-google" onClick={handleGoogle} disabled={!draftReview}>
+          <label className="vt-experience-note-label" htmlFor="vt-experience-review-draft">{t.reviewEditor || 'Your review'} <span>({t.editable || 'you can edit this before sharing'})</span></label>
+          <textarea
+            id="vt-experience-review-draft"
+            rows="4"
+            value={draftReview || ''}
+            onChange={(event) => setDraftReview?.(event.target.value)}
+            placeholder="Select a review idea above or write your own review..."
+          />
+          <button type="button" className="vt-experience-google" onClick={handleGoogle} disabled={!String(draftReview || '').trim()}>
             {t.copyAndOpenGoogle || 'Copy review & continue to Google'} <span aria-hidden="true">↗</span>
           </button>
           <p className="vt-experience-privacy">{rating >= 4 ? t.privatePromptGood : t.privatePromptBad} <button type="button" onClick={onOpenPrivateFeedback}>{t.sendPrivateNote || 'Send private feedback'}</button></p>
