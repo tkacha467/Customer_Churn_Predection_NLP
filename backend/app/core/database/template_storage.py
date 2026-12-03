@@ -9,6 +9,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from backend.app.core.database.business_template_catalog import BUSINESS_EXPERIENCE_TEMPLATES
+
 class TemplateNotDeployableError(Exception):
     """Raised when attempting to deploy or assign a template without a production-ready renderer."""
     pass
@@ -73,6 +75,22 @@ DEFAULT_INDUSTRIES = [
         "slug": "clinic",
         "description": "Dental practices, outpatient clinics, diagnostics, and specialist doctors.",
         "icon": "🩺",
+        "status": "active"
+    },
+    {
+        "id": "ind_automotive",
+        "name": "Automotive Sales & Service",
+        "slug": "automotive",
+        "description": "Vehicle showrooms and automotive customer experiences.",
+        "icon": "🚘",
+        "status": "active"
+    },
+    {
+        "id": "ind_education",
+        "name": "Education & Coaching",
+        "slug": "education",
+        "description": "Coaching classes, academies, and learning centers.",
+        "icon": "🎓",
         "status": "active"
     }
 ]
@@ -996,6 +1014,19 @@ def init_template_schema(db: sqlite3.Connection) -> None:
     """)
     db.execute("CREATE INDEX IF NOT EXISTS idx_biz_configs_biz ON business_configurations(business_id)")
 
+    # Per-tenant customer-facing visual configuration. Drafts are never exposed publicly.
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS business_template_studio (
+            id TEXT PRIMARY KEY,
+            business_id TEXT UNIQUE NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            draft_config_json TEXT NOT NULL DEFAULT '{}',
+            published_config_json TEXT NOT NULL DEFAULT '{}',
+            updated_at REAL NOT NULL,
+            published_at REAL
+        )
+    """)
+    db.execute("CREATE INDEX IF NOT EXISTS idx_template_studio_business ON business_template_studio(business_id)")
+
 
 def seed_default_templates(db: sqlite3.Connection) -> None:
     """Idempotently seed default industries, four approved restaurant templates, and versions."""
@@ -1036,7 +1067,21 @@ def seed_default_templates(db: sqlite3.Connection) -> None:
             ) VALUES (?, ?, ?, ?, '1.0', 'published', ?, ?, 'system')
         """, (version_id, tpl["id"], tpl["version"], json.dumps(tpl["config"]), now, now))
 
-    # 3. Default business rule: preserve existing assignment if one exists; if none exists, assign restaurant_classic_bistro
+    # 3. Seed the 45 self-service business experience templates (15 business types x 3 styles).
+    # Healthcare designs are catalogued for preview only and remain blocked at publish time.
+    for tpl in BUSINESS_EXPERIENCE_TEMPLATES:
+        db.execute("""
+            INSERT OR IGNORE INTO templates (id, industry_id, name, slug, description, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, 'active', ?, ?)
+        """, (tpl["id"], tpl["industry_id"], tpl["name"], tpl["slug"], tpl["description"], now, now))
+        version_id = f"ver_{tpl['slug']}_{tpl['version'].replace('.', '_')}"
+        db.execute("""
+            INSERT OR IGNORE INTO template_versions (
+                id, template_id, version, configuration_json, schema_version, publication_status, published_at, created_at, created_by
+            ) VALUES (?, ?, ?, ?, '1.0', 'published', ?, ?, 'system')
+        """, (version_id, tpl["id"], tpl["version"], json.dumps(tpl["config"], ensure_ascii=False), now, now))
+
+    # 4. Default business rule: preserve existing assignment if one exists; if none exists, assign restaurant_classic_bistro
     existing_assignment = db.execute(
         "SELECT id, template_id FROM business_template_assignments WHERE business_id = 'default_business' AND status = 'active'"
     ).fetchone()
@@ -1458,6 +1503,163 @@ class TemplateRepository:
 
         return self.get_or_create_business_config(business_id)
 
+    # ── Owner-managed Product A experience studio ──────────────────────────────
+    def get_business_template_studio(self, business_id: str) -> Dict[str, Any]:
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            row = db.execute(
+                "SELECT * FROM business_template_studio WHERE business_id = ?",
+                (business_id,)
+            ).fetchone()
+        if not row:
+            return {"business_id": business_id, "draft": {}, "published": {}, "has_draft": False}
+        item = dict(row)
+        try:
+            draft = json.loads(item.get("draft_config_json") or "{}")
+        except Exception:
+            draft = {}
+        try:
+            published = json.loads(item.get("published_config_json") or "{}")
+        except Exception:
+            published = {}
+        return {
+            "business_id": business_id,
+            "draft": draft,
+            "published": published,
+            "has_draft": bool(draft),
+            "updated_at": item.get("updated_at"),
+            "published_at": item.get("published_at"),
+        }
+
+    def save_business_template_draft(self, business_id: str, config: Dict[str, Any]) -> Dict[str, Any]:
+        """Save an owner draft without altering the customer's currently published page."""
+        with self._connect() as db:
+            biz = db.execute("SELECT id, status FROM tenants WHERE id = ?", (business_id,)).fetchone()
+            if not biz or biz["status"] != "active":
+                raise ValueError("Business is missing or inactive.")
+            template_id = str(config.get("template_id") or "")
+            template = db.execute(
+                "SELECT id, status FROM templates WHERE id = ?", (template_id,)
+            ).fetchone()
+            if not template or template["status"] == "archived":
+                raise ValueError("Selected template is unavailable.")
+            version_id = config.get("version_id")
+            if version_id:
+                version = db.execute(
+                    "SELECT id FROM template_versions WHERE id = ? AND template_id = ? AND publication_status = 'published'",
+                    (version_id, template_id)
+                ).fetchone()
+            else:
+                version = db.execute(
+                    "SELECT id FROM template_versions WHERE template_id = ? AND publication_status = 'published' ORDER BY published_at DESC LIMIT 1",
+                    (template_id,)
+                ).fetchone()
+                version_id = version["id"] if version else None
+            if not version:
+                raise ValueError("Selected template has no published version.")
+            config["version_id"] = version_id
+            payload = json.dumps(config, ensure_ascii=False)
+            now = time.time()
+            existing = db.execute(
+                "SELECT id FROM business_template_studio WHERE business_id = ?", (business_id,)
+            ).fetchone()
+            if existing:
+                db.execute(
+                    "UPDATE business_template_studio SET draft_config_json = ?, updated_at = ? WHERE business_id = ?",
+                    (payload, now, business_id)
+                )
+            else:
+                db.execute(
+                    "INSERT INTO business_template_studio (id, business_id, draft_config_json, published_config_json, updated_at) VALUES (?, ?, ?, '{}', ?)",
+                    (str(uuid.uuid4()), business_id, payload, now)
+                )
+        return {"business_id": business_id, "status": "draft_saved", "updated_at": now, "template_id": config["template_id"]}
+
+    def publish_business_template_draft(self, business_id: str, published_by: str) -> Dict[str, Any]:
+        """Atomically publish the saved visual design and pin its immutable template version."""
+        manifest = get_frontend_template_manifest() or {}
+        templates_manifest = manifest.get("templates", {})
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            draft_row = db.execute(
+                "SELECT draft_config_json FROM business_template_studio WHERE business_id = ?",
+                (business_id,)
+            ).fetchone()
+            if not draft_row:
+                raise ValueError("No saved design draft exists.")
+            try:
+                draft = json.loads(draft_row["draft_config_json"] or "{}")
+            except Exception:
+                raise ValueError("Saved design draft is invalid.")
+            template_id = str(draft.get("template_id") or "")
+            version_id = str(draft.get("version_id") or "")
+            biz = db.execute("SELECT id, status FROM tenants WHERE id = ?", (business_id,)).fetchone()
+            if not biz or biz["status"] != "active":
+                raise ValueError("Business is missing or inactive.")
+            template = db.execute(
+                "SELECT id, slug, status, industry_id FROM templates WHERE id = ?", (template_id,)
+            ).fetchone()
+            if not template or template["status"] == "archived":
+                raise ValueError("Selected template is unavailable.")
+            meta = templates_manifest.get(template["slug"]) or templates_manifest.get(template_id) or {}
+            if meta.get("deployable") is False or meta.get("preview_only") is True:
+                raise TemplateNotDeployableError("This healthcare experience is preview-only and cannot be published until compliance review is completed.")
+            version = db.execute(
+                "SELECT id, publication_status FROM template_versions WHERE id = ? AND template_id = ?",
+                (version_id, template_id)
+            ).fetchone()
+            if not version or version["publication_status"] != "published":
+                raise ValueError("Selected template version is no longer publishable.")
+
+            now = time.time()
+            db.execute(
+                "UPDATE business_template_assignments SET status = 'superseded' WHERE business_id = ? AND status = 'active'",
+                (business_id,)
+            )
+            assignment_id = str(uuid.uuid4())
+            db.execute(
+                "INSERT INTO business_template_assignments (id, business_id, template_id, template_version_id, assigned_by, assigned_at, status) VALUES (?, ?, ?, ?, ?, ?, 'active')",
+                (assignment_id, business_id, template_id, version_id, published_by, now)
+            )
+
+            branding = draft.get("branding") or {}
+            theme = draft.get("theme") or {}
+            topics = draft.get("topics")
+            cfg = db.execute(
+                "SELECT id, logo_url, cover_image_url, primary_accent, custom_topics_json, localized_content_json, google_review_url FROM business_configurations WHERE business_id = ?",
+                (business_id,)
+            ).fetchone()
+            if not cfg:
+                tenant = db.execute("SELECT review_url, primary_accent FROM tenants WHERE id = ?", (business_id,)).fetchone()
+                cfg_id = str(uuid.uuid4())
+                db.execute(
+                    "INSERT INTO business_configurations (id, business_id, logo_url, cover_image_url, primary_accent, custom_topics_json, localized_content_json, google_review_url, status, created_at, updated_at) VALUES (?, ?, '', '', ?, '[]', '{}', ?, 'active', ?, ?)",
+                    (cfg_id, business_id, (tenant["primary_accent"] if tenant else "") or "#1B4332", (tenant["review_url"] if tenant else "") or "", now, now)
+                )
+                cfg = {"logo_url": "", "cover_image_url": "", "primary_accent": "#1B4332", "custom_topics_json": "[]"}
+            logo_url = branding.get("logo_url", cfg["logo_url"] or "")
+            cover_url = branding.get("cover_image_url", cfg["cover_image_url"] or "")
+            primary = theme.get("primaryAccent") or theme.get("primary_accent") or cfg["primary_accent"] or "#1B4332"
+            topics_json = json.dumps(topics, ensure_ascii=False) if isinstance(topics, list) and topics else (cfg["custom_topics_json"] or "[]")
+            db.execute(
+                "UPDATE business_configurations SET logo_url = ?, cover_image_url = ?, primary_accent = ?, custom_topics_json = ?, updated_at = ? WHERE business_id = ?",
+                (logo_url, cover_url, primary, topics_json, now, business_id)
+            )
+
+            draft_json = json.dumps(draft, ensure_ascii=False)
+            db.execute(
+                "UPDATE business_template_studio SET published_config_json = ?, published_at = ?, updated_at = ? WHERE business_id = ?",
+                (draft_json, now, now, business_id)
+            )
+        return {
+            "business_id": business_id,
+            "assignment_id": assignment_id,
+            "template_id": template_id,
+            "version_id": version_id,
+            "status": "published",
+            "published_at": now,
+        }
+
     def _resolve_unassigned_template_meta(self, category: Optional[str]) -> Dict[str, Any]:
         """Resolve an industry-appropriate fallback template when no active assignment exists."""
         from backend.app.core.industry_registry import resolve_industry
@@ -1595,12 +1797,16 @@ class TemplateRepository:
         # 2. Get business configuration overrides
         biz_cfg = self.get_or_create_business_config(t_dict["id"])
 
-        # 3. Compute effective topics: custom_topics if defined and non-empty, else template default topics
+        # 3. Read the separately stored published business experience. Drafts are intentionally excluded.
+        studio_state = self.get_business_template_studio(t_dict["id"])
+        published_studio = studio_state.get("published") or {}
+
+        # 4. Compute effective topics: custom_topics if defined and non-empty, else template default topics
         template_config = template_meta.get("config", {})
         default_topics = template_config.get("topics", RESTAURANT_DEFAULT_TOPICS)
         effective_topics = biz_cfg.get("custom_topics") if (biz_cfg.get("custom_topics") and len(biz_cfg["custom_topics"]) > 0) else default_topics
 
-        # 4. Compute effective theme
+        # 5. Compute effective theme
         base_theme = template_config.get("theme", {})
         effective_accent = biz_cfg.get("primary_accent") or t_dict.get("primary_accent") or base_theme.get("primary_accent") or base_theme.get("primaryAccent", "#1B4332")
         theme_merged = {
@@ -1614,7 +1820,7 @@ class TemplateRepository:
             "cover_image_url": biz_cfg.get("cover_image_url", ""),
         }
 
-        # 5. Effective Google Review URL (Strictly present for Anti-Gating compliance)
+        # 6. Effective Google Review URL (Strictly present for Anti-Gating compliance)
         effective_review_url = (
             biz_cfg.get("google_review_url")
             or t_dict.get("review_url")
@@ -1625,7 +1831,7 @@ class TemplateRepository:
             )
         )
 
-        # 6. Localized content merge
+        # 7. Localized content merge
         merged_localized = {
             **template_config.get("localized_content", {}),
             **biz_cfg.get("localized_content", {})
@@ -1634,6 +1840,14 @@ class TemplateRepository:
         compat_flags = None
         if t_dict["id"] in ("default_business", "nasta_ghar"):
             compat_flags = {"legacy_experience": "nasta_ghar_canvas_world"}
+
+        # Apply only configuration data saved by this tenant's latest successful publish.
+        studio_theme = published_studio.get("theme") or {}
+        for key in ("secondaryAccent", "backgroundColor", "textColor", "fontKey", "templateStyle"):
+            if studio_theme.get(key):
+                theme_merged[key] = studio_theme[key]
+        studio_experience = published_studio.get("experience") or template_config.get("experience", {})
+        studio_branding = published_studio.get("branding") or {}
 
         return {
             "businessId": t_dict["id"],
@@ -1653,6 +1867,12 @@ class TemplateRepository:
                 "version": template_meta["version"]
             },
             "theme": theme_merged,
+            "experience": studio_experience,
+            "branding": {
+                "logoUrl": biz_cfg.get("logo_url", ""),
+                "coverImageUrl": biz_cfg.get("cover_image_url", ""),
+            },
+            "businessType": published_studio.get("business_type") or template_config.get("business_type"),
             "layout": template_config.get("layout", {}),
             "components": list(template_config.get("components", [
                 "business_header", "rating_selector", "topic_selector",
