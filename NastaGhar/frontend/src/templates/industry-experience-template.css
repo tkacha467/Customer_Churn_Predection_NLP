@@ -12,7 +12,15 @@
   transition: background-color .25s ease, color .25s ease;
 }
 .vt-experience * { box-sizing: border-box; }
-.vt-experience--modern { color: #F8FAFC; }
+.vt-experience--classic .vt-experience-hero { border-radius:26px; }
+.vt-experience--modern { color:#F8FAFC; }
+.vt-experience--modern .vt-experience-hero { min-height:440px; border-radius:18px; border-bottom:4px solid var(--vt-secondary); }
+.vt-experience--modern .vt-experience-panel { background:#1B293B; border-color:rgba(255,255,255,.12); }
+.vt-experience--modern .vt-experience-section-heading h2 { color:#F8FAFC; }
+.vt-experience--bold .vt-experience-hero { min-height:455px; border-radius:12px; }
+.vt-experience--bold .vt-experience-hero h1 { text-transform:uppercase; letter-spacing:-.055em; }
+.vt-experience--bold .vt-experience-panel { border-left:5px solid var(--vt-primary); border-radius:12px; }
+.vt-experience--bold .vt-experience-google { border-radius:10px; text-transform:uppercase; letter-spacing:.04em; }
 .vt-experience-hero {
   min-height: clamp(330px, 54vh, 560px);
   position: relative;
