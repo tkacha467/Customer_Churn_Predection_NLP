@@ -930,10 +930,65 @@ def validate_strict_template_table(db: sqlite3.Connection, table_name: str, cont
             )
 
 
+def validate_business_template_studio_schema(
+    db: sqlite3.Connection, env: str, db_path_str: str, *, allow_missing: bool = False
+) -> None:
+    """Validate the additive per-tenant draft/published design table without changing the legacy five-table contract."""
+    table_name = "business_template_studio"
+    exists = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table_name,)
+    ).fetchone()
+    if not exists:
+        if allow_missing:
+            return
+        raise RuntimeError(
+            "Database schema unmigrated: missing required table 'business_template_studio'. "
+            f"Run 'scripts/migrate_template_subsystem.py --database {db_path_str}' before starting in '{env}'."
+        )
+
+    expected = [
+        ("id", "TEXT", 0, None, 1),
+        ("business_id", "TEXT", 1, None, 0),
+        ("draft_config_json", "TEXT", 1, "'{}'", 0),
+        ("published_config_json", "TEXT", 1, "'{}'", 0),
+        ("updated_at", "REAL", 1, None, 0),
+        ("published_at", "REAL", 0, None, 0),
+    ]
+    actual = db.execute(f"PRAGMA table_info({table_name})").fetchall()
+    actual_shape = [(row[1], row[2].upper(), row[3], row[4], row[5]) for row in actual]
+    if actual_shape != expected:
+        raise RuntimeError(
+            f"Incompatible '{table_name}' schema in environment '{env}': "
+            f"expected {expected}, got {actual_shape}. "
+            f"Repair using a reviewed migration; do not start the application against this schema."
+        )
+
+    foreign_keys = db.execute(f"PRAGMA foreign_key_list({table_name})").fetchall()
+    expected_fks = [("business_id", "tenants", "id", "CASCADE")]
+    actual_fks = [(row[3], row[2], row[4], row[6].upper()) for row in foreign_keys]
+    if actual_fks != expected_fks:
+        raise RuntimeError(
+            f"Incompatible '{table_name}' foreign keys in environment '{env}': "
+            f"expected {expected_fks}, got {actual_fks}."
+        )
+
+    indexes = db.execute(f"PRAGMA index_list({table_name})").fetchall()
+    if not any(row[1] == "idx_template_studio_business" for row in indexes):
+        raise RuntimeError(
+            f"Database schema unmigrated: missing index 'idx_template_studio_business' on '{table_name}'. "
+            f"Run 'scripts/migrate_template_subsystem.py --database {db_path_str}'."
+        )
+    if not any(row[2] == 1 and [col[2] for col in db.execute(f"PRAGMA index_info({row[1]})").fetchall()] == ["business_id"] for row in indexes):
+        raise RuntimeError(
+            f"Incompatible '{table_name}' schema in environment '{env}': business_id must be UNIQUE."
+        )
+
+
 def validate_strict_template_schema(db: sqlite3.Connection, env: str, db_path_str: str) -> None:
-    """Strictly validates all five dynamic industry template tables against their authoritative schema."""
+    """Strictly validates the five legacy template tables and Product A's additive studio table."""
     for table_name, contract in TEMPLATE_SCHEMA_CONTRACT.items():
         validate_strict_template_table(db, table_name, contract, env, db_path_str)
+    validate_business_template_studio_schema(db, env, db_path_str)
 
 def init_template_schema(db: sqlite3.Connection) -> None:
     """Create additive tables and indexes for Dynamic Industry Template system."""
