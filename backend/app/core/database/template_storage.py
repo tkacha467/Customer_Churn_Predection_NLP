@@ -1595,24 +1595,32 @@ class TemplateRepository:
                 raise ValueError("Business is missing or inactive.")
             template_id = str(config.get("template_id") or "")
             template = db.execute(
-                "SELECT id, status FROM templates WHERE id = ?", (template_id,)
+                "SELECT id, status, slug FROM templates WHERE id = ?", (template_id,)
             ).fetchone()
             if not template or template["status"] == "archived":
                 raise ValueError("Selected template is unavailable.")
+            if not str(template["slug"]).startswith("business_"):
+                raise ValueError("Only Product A self-service business experience templates can be customized here.")
             version_id = config.get("version_id")
             if version_id:
                 version = db.execute(
-                    "SELECT id FROM template_versions WHERE id = ? AND template_id = ? AND publication_status = 'published'",
+                    "SELECT id, configuration_json FROM template_versions WHERE id = ? AND template_id = ? AND publication_status = 'published'",
                     (version_id, template_id)
                 ).fetchone()
             else:
                 version = db.execute(
-                    "SELECT id FROM template_versions WHERE template_id = ? AND publication_status = 'published' ORDER BY published_at DESC LIMIT 1",
+                    "SELECT id, configuration_json FROM template_versions WHERE template_id = ? AND publication_status = 'published' ORDER BY published_at DESC LIMIT 1",
                     (template_id,)
                 ).fetchone()
                 version_id = version["id"] if version else None
             if not version:
                 raise ValueError("Selected template has no published version.")
+            try:
+                version_config = json.loads(version["configuration_json"] or "{}")
+            except Exception:
+                raise ValueError("Selected template configuration is invalid.")
+            if version_config.get("business_type") != config.get("business_type"):
+                raise ValueError("Business type does not match the selected template.")
             config["version_id"] = version_id
             payload = json.dumps(config, ensure_ascii=False)
             now = time.time()
