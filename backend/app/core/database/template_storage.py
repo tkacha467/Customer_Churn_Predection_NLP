@@ -1937,6 +1937,7 @@ class TemplateRepository:
                 "coverImageUrl": biz_cfg.get("cover_image_url", ""),
             },
             "businessType": published_studio.get("business_type") or template_config.get("business_type"),
+            "businessTypeIcon": template_config.get("business_type_icon"),
             "layout": template_config.get("layout", {}),
             "components": list(template_config.get("components", [
                 "business_header", "rating_selector", "topic_selector",
