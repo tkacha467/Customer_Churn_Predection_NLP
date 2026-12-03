@@ -492,13 +492,22 @@ class BusinessTemplateStudioDraftRequest(BaseModel):
             if value is not None and (not isinstance(value, str) or len(value) > max_length):
                 raise ValueError(f"{key} must be text no longer than {max_length} characters.")
 
+        if not self.topics:
+            raise ValueError("At least one review category must remain enabled.")
         if len(self.topics) > 15:
             raise ValueError("A maximum of 15 review topics is allowed.")
+        seen_topic_labels = set()
         for index, topic in enumerate(self.topics):
             if not isinstance(topic, dict) or not isinstance(topic.get("label"), str):
                 raise ValueError(f"Topic {index + 1} must include a text label.")
+            normalized_label = topic["label"].strip().casefold()
+            if not normalized_label:
+                raise ValueError(f"Topic {index + 1} label cannot be empty.")
             if len(topic["label"]) > 60:
                 raise ValueError(f"Topic {index + 1} label exceeds 60 characters.")
+            if normalized_label in seen_topic_labels:
+                raise ValueError("Review category labels must be unique.")
+            seen_topic_labels.add(normalized_label)
 
         hotspots = self.experience.get("hotspots", [])
         if not isinstance(hotspots, list) or len(hotspots) > 8:
@@ -561,6 +570,7 @@ class PublicBusinessConfigResponse(BaseModel):
     experience: Dict[str, Any] = Field(default_factory=dict)
     branding: Dict[str, Any] = Field(default_factory=dict)
     businessType: Optional[str] = None
+    businessTypeIcon: Optional[str] = None
     layout: Dict[str, Any] = Field(default_factory=dict)
     components: List[str] = Field(default_factory=list)
     topics: List[Dict[str, Any]]
