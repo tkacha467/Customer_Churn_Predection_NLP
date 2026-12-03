@@ -7,7 +7,11 @@
       "slug": "restaurant_classic_bistro",
       "industry": "restaurant",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantClassicBistro"
     },
     "restaurant_classic": {
@@ -15,7 +19,11 @@
       "slug": "restaurant_classic",
       "industry": "restaurant",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantClassicBistro"
     },
     "tpl_restaurant_classic": {
@@ -23,7 +31,11 @@
       "slug": "tpl_restaurant_classic",
       "industry": "restaurant",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantClassicBistro"
     },
     "restaurant_modern_urban": {
@@ -31,7 +43,11 @@
       "slug": "restaurant_modern_urban",
       "industry": "restaurant",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantModernUrban"
     },
     "tpl_restaurant_modern_urban": {
@@ -39,7 +55,11 @@
       "slug": "tpl_restaurant_modern_urban",
       "industry": "restaurant",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantModernUrban"
     },
     "restaurant_luxury_dining": {
@@ -47,7 +67,11 @@
       "slug": "restaurant_luxury_dining",
       "industry": "restaurant",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantLuxuryDining"
     },
     "tpl_restaurant_luxury_dining": {
@@ -55,7 +79,11 @@
       "slug": "tpl_restaurant_luxury_dining",
       "industry": "restaurant",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantLuxuryDining"
     },
     "restaurant_cafe_playful": {
@@ -63,7 +91,11 @@
       "slug": "restaurant_cafe_playful",
       "industry": "restaurant",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantCafePlayful"
     },
     "restaurant_premium": {
@@ -71,7 +103,11 @@
       "slug": "restaurant_premium",
       "industry": "restaurant",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantCafePlayful"
     },
     "tpl_restaurant_premium": {
@@ -79,7 +115,11 @@
       "slug": "tpl_restaurant_premium",
       "industry": "restaurant",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantCafePlayful"
     },
     "restaurant_sweet_dessert": {
@@ -88,7 +128,11 @@
       "industry": "restaurant",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantSweetDessert"
     },
     "tpl_restaurant_sweet_dessert": {
@@ -97,16 +141,23 @@
       "industry": "restaurant",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RestaurantSweetDessert"
     },
-
     "salon_spa_sanctuary": {
       "name": "Spa & Wellness Sanctuary",
       "slug": "salon_spa_sanctuary",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "SalonSpaSanctuary"
     },
     "tpl_salon_spa_sanctuary": {
@@ -114,7 +165,11 @@
       "slug": "tpl_salon_spa_sanctuary",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "SalonSpaSanctuary"
     },
     "salon_barber_lounge": {
@@ -122,7 +177,11 @@
       "slug": "salon_barber_lounge",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "BarberGroomingLounge"
     },
     "tpl_salon_barber_lounge": {
@@ -130,7 +189,11 @@
       "slug": "tpl_salon_barber_lounge",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "BarberGroomingLounge"
     },
     "salon_nail_lash": {
@@ -138,7 +201,11 @@
       "slug": "salon_nail_lash",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "NailLashStudio"
     },
     "tpl_salon_nail_lash": {
@@ -146,7 +213,11 @@
       "slug": "tpl_salon_nail_lash",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "NailLashStudio"
     },
     "salon_skincare_lab": {
@@ -154,7 +225,11 @@
       "slug": "salon_skincare_lab",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "SkincareAestheticLab"
     },
     "tpl_salon_skincare_lab": {
@@ -162,7 +237,11 @@
       "slug": "tpl_salon_skincare_lab",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "SkincareAestheticLab"
     },
     "salon_bridal_glam": {
@@ -170,7 +249,11 @@
       "slug": "salon_bridal_glam",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "BridalGlamStudio"
     },
     "tpl_salon_bridal_glam": {
@@ -178,7 +261,11 @@
       "slug": "tpl_salon_bridal_glam",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "BridalGlamStudio"
     },
     "salon_beauty_makeup": {
@@ -186,7 +273,11 @@
       "slug": "salon_beauty_makeup",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "BridalGlamStudio"
     },
     "tpl_salon_beauty_makeup": {
@@ -194,7 +285,11 @@
       "slug": "tpl_salon_beauty_makeup",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "BridalGlamStudio"
     },
     "salon_hair_modern": {
@@ -202,7 +297,11 @@
       "slug": "salon_hair_modern",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "SkincareAestheticLab"
     },
     "tpl_salon_hair_modern": {
@@ -210,7 +309,11 @@
       "slug": "tpl_salon_hair_modern",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "SkincareAestheticLab"
     },
     "salon_classic": {
@@ -218,7 +321,11 @@
       "slug": "salon_classic",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "SalonSpaSanctuary"
     },
     "tpl_salon_classic": {
@@ -226,7 +333,11 @@
       "slug": "tpl_salon_classic",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "SalonSpaSanctuary"
     },
     "salon_premium": {
@@ -234,7 +345,11 @@
       "slug": "salon_premium",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "BridalGlamStudio"
     },
     "tpl_salon_premium": {
@@ -242,16 +357,23 @@
       "slug": "tpl_salon_premium",
       "industry": "salon",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "BridalGlamStudio"
     },
-
     "retail_fashion_boutique": {
       "name": "Fashion Boutique & Haute Couture",
       "slug": "retail_fashion_boutique",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailFashionBoutique"
     },
     "tpl_retail_fashion_boutique": {
@@ -259,7 +381,11 @@
       "slug": "tpl_retail_fashion_boutique",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailFashionBoutique"
     },
     "retail_streetwear_drop": {
@@ -267,7 +393,11 @@
       "slug": "retail_streetwear_drop",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailStreetwearDrop"
     },
     "tpl_retail_streetwear_drop": {
@@ -275,7 +405,11 @@
       "slug": "tpl_retail_streetwear_drop",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailStreetwearDrop"
     },
     "retail_artisanal_home": {
@@ -283,7 +417,11 @@
       "slug": "retail_artisanal_home",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailArtisanalHome"
     },
     "tpl_retail_artisanal_home": {
@@ -291,7 +429,11 @@
       "slug": "tpl_retail_artisanal_home",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailArtisanalHome"
     },
     "retail_organic_pantry": {
@@ -299,7 +441,11 @@
       "slug": "retail_organic_pantry",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailOrganicPantry"
     },
     "tpl_retail_organic_pantry": {
@@ -307,7 +453,11 @@
       "slug": "tpl_retail_organic_pantry",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailOrganicPantry"
     },
     "retail_tech_gadgets": {
@@ -315,7 +465,11 @@
       "slug": "retail_tech_gadgets",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailTechGadgets"
     },
     "tpl_retail_tech_gadgets": {
@@ -323,7 +477,11 @@
       "slug": "tpl_retail_tech_gadgets",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailTechGadgets"
     },
     "retail_boutique": {
@@ -331,7 +489,11 @@
       "slug": "retail_boutique",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailFashionBoutique"
     },
     "retail_general": {
@@ -339,16 +501,23 @@
       "slug": "retail_general",
       "industry": "retail",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "RetailArtisanalHome"
     },
-
     "hotel_heritage_resort": {
       "name": "Heritage Palace & Grand Resort",
       "slug": "hotel_heritage_resort",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelHeritageResort"
     },
     "tpl_hotel_heritage_resort": {
@@ -356,7 +525,11 @@
       "slug": "tpl_hotel_heritage_resort",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelHeritageResort"
     },
     "hotel_urban_boutique": {
@@ -364,7 +537,11 @@
       "slug": "hotel_urban_boutique",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelUrbanBoutique"
     },
     "tpl_hotel_urban_boutique": {
@@ -372,7 +549,11 @@
       "slug": "tpl_hotel_urban_boutique",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelUrbanBoutique"
     },
     "hotel_eco_retreat": {
@@ -380,7 +561,11 @@
       "slug": "hotel_eco_retreat",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelEcoRetreat"
     },
     "tpl_hotel_eco_retreat": {
@@ -388,7 +573,11 @@
       "slug": "tpl_hotel_eco_retreat",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelEcoRetreat"
     },
     "hotel_business_suite": {
@@ -396,7 +585,11 @@
       "slug": "hotel_business_suite",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelBusinessSuite"
     },
     "tpl_hotel_business_suite": {
@@ -404,7 +597,11 @@
       "slug": "tpl_hotel_business_suite",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelBusinessSuite"
     },
     "hotel_cozy_inn": {
@@ -412,7 +609,11 @@
       "slug": "hotel_cozy_inn",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelCozyInn"
     },
     "tpl_hotel_cozy_inn": {
@@ -420,7 +621,11 @@
       "slug": "tpl_hotel_cozy_inn",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelCozyInn"
     },
     "hotel_classic": {
@@ -428,7 +633,11 @@
       "slug": "hotel_classic",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelHeritageResort"
     },
     "tpl_hotel_classic": {
@@ -436,7 +645,11 @@
       "slug": "tpl_hotel_classic",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelHeritageResort"
     },
     "hotel_premium": {
@@ -444,7 +657,11 @@
       "slug": "hotel_premium",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelBusinessSuite"
     },
     "tpl_hotel_premium": {
@@ -452,16 +669,23 @@
       "slug": "tpl_hotel_premium",
       "industry": "hotel",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "HotelBusinessSuite"
     },
-
     "fitness_iron_forge": {
       "name": "Iron Forge Strength & CrossFit",
       "slug": "fitness_iron_forge",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessIronForge"
     },
     "tpl_fitness_iron_forge": {
@@ -469,7 +693,11 @@
       "slug": "tpl_fitness_iron_forge",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessIronForge"
     },
     "fitness_zen_studio": {
@@ -477,7 +705,11 @@
       "slug": "fitness_zen_studio",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessZenStudio"
     },
     "tpl_fitness_zen_studio": {
@@ -485,7 +717,11 @@
       "slug": "tpl_fitness_zen_studio",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessZenStudio"
     },
     "fitness_modern_club": {
@@ -493,7 +729,11 @@
       "slug": "fitness_modern_club",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessModernClub"
     },
     "tpl_fitness_modern_club": {
@@ -501,7 +741,11 @@
       "slug": "tpl_fitness_modern_club",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessModernClub"
     },
     "fitness_combat_ring": {
@@ -509,7 +753,11 @@
       "slug": "fitness_combat_ring",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessCombatRing"
     },
     "tpl_fitness_combat_ring": {
@@ -517,7 +765,11 @@
       "slug": "tpl_fitness_combat_ring",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessCombatRing"
     },
     "fitness_athletic_turf": {
@@ -525,7 +777,11 @@
       "slug": "fitness_athletic_turf",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessAthleticTurf"
     },
     "tpl_fitness_athletic_turf": {
@@ -533,7 +789,11 @@
       "slug": "tpl_fitness_athletic_turf",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessAthleticTurf"
     },
     "fitness_gym": {
@@ -541,17 +801,24 @@
       "slug": "fitness_gym",
       "industry": "fitness",
       "deployable": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "FitnessIronForge"
     },
-
     "clinic_multi_specialty": {
       "name": "Multi-Specialty Medical Center",
       "slug": "clinic_multi_specialty",
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicMultiSpecialty"
     },
     "tpl_clinic_multi_specialty": {
@@ -560,7 +827,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicMultiSpecialty"
     },
     "clinic_dental_studio": {
@@ -569,7 +840,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicDentalStudio"
     },
     "tpl_clinic_dental_studio": {
@@ -578,7 +853,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicDentalStudio"
     },
     "clinic_physio_rehab": {
@@ -587,7 +866,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicPhysioRehab"
     },
     "tpl_clinic_physio_rehab": {
@@ -596,7 +879,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicPhysioRehab"
     },
     "clinic_wellness_preventive": {
@@ -605,7 +892,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicWellnessPreventive"
     },
     "tpl_clinic_wellness_preventive": {
@@ -614,7 +905,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicWellnessPreventive"
     },
     "clinic_diagnostic_lab": {
@@ -623,7 +918,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicDiagnosticLab"
     },
     "tpl_clinic_diagnostic_lab": {
@@ -632,7 +931,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicDiagnosticLab"
     },
     "clinic_classic": {
@@ -641,7 +944,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicMultiSpecialty"
     },
     "tpl_clinic_classic": {
@@ -650,7 +957,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicMultiSpecialty"
     },
     "clinic_premium": {
@@ -659,7 +970,11 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicDentalStudio"
     },
     "tpl_clinic_premium": {
@@ -668,8 +983,687 @@
       "industry": "clinic",
       "deployable": false,
       "preview_only": true,
-      "locales": ["en", "hi", "gu"],
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
       "component": "ClinicDentalStudio"
+    },
+    "business_restaurant_classic": {
+      "name": "Restaurant — Classic",
+      "slug": "business_restaurant_classic",
+      "industry": "restaurant",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_restaurant_classic",
+      "business_type": "restaurant"
+    },
+    "business_restaurant_modern": {
+      "name": "Restaurant — Modern",
+      "slug": "business_restaurant_modern",
+      "industry": "restaurant",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_restaurant_modern",
+      "business_type": "restaurant"
+    },
+    "business_restaurant_bold": {
+      "name": "Restaurant — Bold",
+      "slug": "business_restaurant_bold",
+      "industry": "restaurant",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_restaurant_bold",
+      "business_type": "restaurant"
+    },
+    "business_cafe_classic": {
+      "name": "Cafe — Classic",
+      "slug": "business_cafe_classic",
+      "industry": "restaurant",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_cafe_classic",
+      "business_type": "cafe"
+    },
+    "business_cafe_modern": {
+      "name": "Cafe — Modern",
+      "slug": "business_cafe_modern",
+      "industry": "restaurant",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_cafe_modern",
+      "business_type": "cafe"
+    },
+    "business_cafe_bold": {
+      "name": "Cafe — Bold",
+      "slug": "business_cafe_bold",
+      "industry": "restaurant",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_cafe_bold",
+      "business_type": "cafe"
+    },
+    "business_barber_shop_classic": {
+      "name": "Barber Shop — Classic",
+      "slug": "business_barber_shop_classic",
+      "industry": "salon",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_barber_shop_classic",
+      "business_type": "barber_shop"
+    },
+    "business_barber_shop_modern": {
+      "name": "Barber Shop — Modern",
+      "slug": "business_barber_shop_modern",
+      "industry": "salon",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_barber_shop_modern",
+      "business_type": "barber_shop"
+    },
+    "business_barber_shop_bold": {
+      "name": "Barber Shop — Bold",
+      "slug": "business_barber_shop_bold",
+      "industry": "salon",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_barber_shop_bold",
+      "business_type": "barber_shop"
+    },
+    "business_gym_fitness_classic": {
+      "name": "Gym & Fitness — Classic",
+      "slug": "business_gym_fitness_classic",
+      "industry": "fitness",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_gym_fitness_classic",
+      "business_type": "gym_fitness"
+    },
+    "business_gym_fitness_modern": {
+      "name": "Gym & Fitness — Modern",
+      "slug": "business_gym_fitness_modern",
+      "industry": "fitness",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_gym_fitness_modern",
+      "business_type": "gym_fitness"
+    },
+    "business_gym_fitness_bold": {
+      "name": "Gym & Fitness — Bold",
+      "slug": "business_gym_fitness_bold",
+      "industry": "fitness",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_gym_fitness_bold",
+      "business_type": "gym_fitness"
+    },
+    "business_shopping_mall_classic": {
+      "name": "Shopping Center / Mall — Classic",
+      "slug": "business_shopping_mall_classic",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_shopping_mall_classic",
+      "business_type": "shopping_mall"
+    },
+    "business_shopping_mall_modern": {
+      "name": "Shopping Center / Mall — Modern",
+      "slug": "business_shopping_mall_modern",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_shopping_mall_modern",
+      "business_type": "shopping_mall"
+    },
+    "business_shopping_mall_bold": {
+      "name": "Shopping Center / Mall — Bold",
+      "slug": "business_shopping_mall_bold",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_shopping_mall_bold",
+      "business_type": "shopping_mall"
+    },
+    "business_clothing_store_classic": {
+      "name": "Clothing Store — Classic",
+      "slug": "business_clothing_store_classic",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_clothing_store_classic",
+      "business_type": "clothing_store"
+    },
+    "business_clothing_store_modern": {
+      "name": "Clothing Store — Modern",
+      "slug": "business_clothing_store_modern",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_clothing_store_modern",
+      "business_type": "clothing_store"
+    },
+    "business_clothing_store_bold": {
+      "name": "Clothing Store — Bold",
+      "slug": "business_clothing_store_bold",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_clothing_store_bold",
+      "business_type": "clothing_store"
+    },
+    "business_shoe_store_classic": {
+      "name": "Shoe Store — Classic",
+      "slug": "business_shoe_store_classic",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_shoe_store_classic",
+      "business_type": "shoe_store"
+    },
+    "business_shoe_store_modern": {
+      "name": "Shoe Store — Modern",
+      "slug": "business_shoe_store_modern",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_shoe_store_modern",
+      "business_type": "shoe_store"
+    },
+    "business_shoe_store_bold": {
+      "name": "Shoe Store — Bold",
+      "slug": "business_shoe_store_bold",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_shoe_store_bold",
+      "business_type": "shoe_store"
+    },
+    "business_dental_care_classic": {
+      "name": "Dental Care — Classic",
+      "slug": "business_dental_care_classic",
+      "industry": "clinic",
+      "deployable": false,
+      "preview_only": true,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_dental_care_classic",
+      "business_type": "dental_care"
+    },
+    "business_dental_care_modern": {
+      "name": "Dental Care — Modern",
+      "slug": "business_dental_care_modern",
+      "industry": "clinic",
+      "deployable": false,
+      "preview_only": true,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_dental_care_modern",
+      "business_type": "dental_care"
+    },
+    "business_dental_care_bold": {
+      "name": "Dental Care — Bold",
+      "slug": "business_dental_care_bold",
+      "industry": "clinic",
+      "deployable": false,
+      "preview_only": true,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_dental_care_bold",
+      "business_type": "dental_care"
+    },
+    "business_salon_spa_classic": {
+      "name": "Salon & Spa — Classic",
+      "slug": "business_salon_spa_classic",
+      "industry": "salon",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_salon_spa_classic",
+      "business_type": "salon_spa"
+    },
+    "business_salon_spa_modern": {
+      "name": "Salon & Spa — Modern",
+      "slug": "business_salon_spa_modern",
+      "industry": "salon",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_salon_spa_modern",
+      "business_type": "salon_spa"
+    },
+    "business_salon_spa_bold": {
+      "name": "Salon & Spa — Bold",
+      "slug": "business_salon_spa_bold",
+      "industry": "salon",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_salon_spa_bold",
+      "business_type": "salon_spa"
+    },
+    "business_hotel_hospitality_classic": {
+      "name": "Hotel & Hospitality — Classic",
+      "slug": "business_hotel_hospitality_classic",
+      "industry": "hotel",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_hotel_hospitality_classic",
+      "business_type": "hotel_hospitality"
+    },
+    "business_hotel_hospitality_modern": {
+      "name": "Hotel & Hospitality — Modern",
+      "slug": "business_hotel_hospitality_modern",
+      "industry": "hotel",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_hotel_hospitality_modern",
+      "business_type": "hotel_hospitality"
+    },
+    "business_hotel_hospitality_bold": {
+      "name": "Hotel & Hospitality — Bold",
+      "slug": "business_hotel_hospitality_bold",
+      "industry": "hotel",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_hotel_hospitality_bold",
+      "business_type": "hotel_hospitality"
+    },
+    "business_hospital_healthcare_classic": {
+      "name": "Hospital & Healthcare — Classic",
+      "slug": "business_hospital_healthcare_classic",
+      "industry": "clinic",
+      "deployable": false,
+      "preview_only": true,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_hospital_healthcare_classic",
+      "business_type": "hospital_healthcare"
+    },
+    "business_hospital_healthcare_modern": {
+      "name": "Hospital & Healthcare — Modern",
+      "slug": "business_hospital_healthcare_modern",
+      "industry": "clinic",
+      "deployable": false,
+      "preview_only": true,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_hospital_healthcare_modern",
+      "business_type": "hospital_healthcare"
+    },
+    "business_hospital_healthcare_bold": {
+      "name": "Hospital & Healthcare — Bold",
+      "slug": "business_hospital_healthcare_bold",
+      "industry": "clinic",
+      "deployable": false,
+      "preview_only": true,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_hospital_healthcare_bold",
+      "business_type": "hospital_healthcare"
+    },
+    "business_automobile_showroom_classic": {
+      "name": "Automobile Showroom — Classic",
+      "slug": "business_automobile_showroom_classic",
+      "industry": "automotive",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_automobile_showroom_classic",
+      "business_type": "automobile_showroom"
+    },
+    "business_automobile_showroom_modern": {
+      "name": "Automobile Showroom — Modern",
+      "slug": "business_automobile_showroom_modern",
+      "industry": "automotive",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_automobile_showroom_modern",
+      "business_type": "automobile_showroom"
+    },
+    "business_automobile_showroom_bold": {
+      "name": "Automobile Showroom — Bold",
+      "slug": "business_automobile_showroom_bold",
+      "industry": "automotive",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_automobile_showroom_bold",
+      "business_type": "automobile_showroom"
+    },
+    "business_coaching_classes_classic": {
+      "name": "Coaching Classes — Classic",
+      "slug": "business_coaching_classes_classic",
+      "industry": "education",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_coaching_classes_classic",
+      "business_type": "coaching_classes"
+    },
+    "business_coaching_classes_modern": {
+      "name": "Coaching Classes — Modern",
+      "slug": "business_coaching_classes_modern",
+      "industry": "education",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_coaching_classes_modern",
+      "business_type": "coaching_classes"
+    },
+    "business_coaching_classes_bold": {
+      "name": "Coaching Classes — Bold",
+      "slug": "business_coaching_classes_bold",
+      "industry": "education",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_coaching_classes_bold",
+      "business_type": "coaching_classes"
+    },
+    "business_electronics_store_classic": {
+      "name": "Electronics Store — Classic",
+      "slug": "business_electronics_store_classic",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_electronics_store_classic",
+      "business_type": "electronics_store"
+    },
+    "business_electronics_store_modern": {
+      "name": "Electronics Store — Modern",
+      "slug": "business_electronics_store_modern",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_electronics_store_modern",
+      "business_type": "electronics_store"
+    },
+    "business_electronics_store_bold": {
+      "name": "Electronics Store — Bold",
+      "slug": "business_electronics_store_bold",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_electronics_store_bold",
+      "business_type": "electronics_store"
+    },
+    "business_grocery_store_classic": {
+      "name": "Grocery Store — Classic",
+      "slug": "business_grocery_store_classic",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_grocery_store_classic",
+      "business_type": "grocery_store"
+    },
+    "business_grocery_store_modern": {
+      "name": "Grocery Store — Modern",
+      "slug": "business_grocery_store_modern",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_grocery_store_modern",
+      "business_type": "grocery_store"
+    },
+    "business_grocery_store_bold": {
+      "name": "Grocery Store — Bold",
+      "slug": "business_grocery_store_bold",
+      "industry": "retail",
+      "deployable": true,
+      "preview_only": false,
+      "locales": [
+        "en",
+        "hi",
+        "gu"
+      ],
+      "component": "IndustryExperienceTemplate",
+      "id": "tpl_business_grocery_store_bold",
+      "business_type": "grocery_store"
     }
   }
 }
