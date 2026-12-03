@@ -33,6 +33,7 @@ PROD_DB_PATH = (REPO_ROOT / "Project_Files" / "Data" / "nasta-ghar" / "reviews.s
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from backend.app.core.database.business_template_catalog import BUSINESS_EXPERIENCE_TEMPLATES
 from backend.app.core.database.template_storage import (
     TEMPLATE_SCHEMA_CONTRACT,
     init_template_schema,
@@ -164,11 +165,43 @@ def validate_existing_template_schema(conn: sqlite3.Connection, db_path_str: str
     except RuntimeError as exc:
         raise ValueError(f"Incompatible existing 'business_template_studio' table: {exc}") from exc
 
-    all_exist = (
+    schema_exists = (
         all(tbl in existing_tables for tbl in TEMPLATE_SCHEMA_CONTRACT)
         and "business_template_studio" in existing_tables
     )
-    return all_exist
+    catalog_seeded = False
+    if schema_exists:
+        expected_template_ids = {item["id"] for item in BUSINESS_EXPERIENCE_TEMPLATES}
+        expected_version_ids = {
+            f"ver_{item['slug']}_{item['version'].replace('.', '_')}"
+            for item in BUSINESS_EXPERIENCE_TEMPLATES
+        }
+        expected_industry_ids = {item["industry_id"] for item in BUSINESS_EXPERIENCE_TEMPLATES}
+        template_ids = {
+            row[0] for row in conn.execute(
+                "SELECT id FROM templates WHERE id IN (" + ",".join("?" for _ in expected_template_ids) + ")",
+                tuple(sorted(expected_template_ids)),
+            ).fetchall()
+        }
+        version_ids = {
+            row[0] for row in conn.execute(
+                "SELECT id FROM template_versions WHERE id IN (" + ",".join("?" for _ in expected_version_ids) + ")",
+                tuple(sorted(expected_version_ids)),
+            ).fetchall()
+        }
+        industry_ids = {
+            row[0] for row in conn.execute(
+                "SELECT id FROM industries WHERE id IN (" + ",".join("?" for _ in expected_industry_ids) + ")",
+                tuple(sorted(expected_industry_ids)),
+            ).fetchall()
+        }
+        catalog_seeded = (
+            template_ids == expected_template_ids
+            and version_ids == expected_version_ids
+            and industry_ids == expected_industry_ids
+        )
+
+    return schema_exists and catalog_seeded
 
 
 def verify_template_schema(conn: sqlite3.Connection, db_path_str: str) -> Dict[str, Any]:
