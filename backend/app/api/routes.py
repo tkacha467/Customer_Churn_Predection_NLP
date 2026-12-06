@@ -90,6 +90,7 @@ from backend.app.schemas import (
     TenantOnboardingRequest,
     TenantOnboardingResponse,
     TenantStatusUpdateRequest,
+    TenantRemoveRequest,
     TenantEntitlementsUpdateRequest,
     ALLOWED_ANALYTICS_EVENTS,
     BusinessProfileResponse,
@@ -106,6 +107,8 @@ from backend.app.schemas import (
     DocumentMetadataResponse,
     DocumentUpdateRequest,
     PublicDigitalCardResponse,
+    CardStudioSaveRequest,
+    CardStudioResetRequest,
     PublicDocumentItem,
 )
 from backend.app.api.service import review_service
@@ -1502,7 +1505,7 @@ async def get_business_by_domain(domain: str):
     info = google_review_manager.get_review_url(tenant["id"])
     if not info:
         raise HTTPException(status_code=404, detail=f"Business configuration for '{tenant['id']}' not found.")
-    if info.get("status") == "suspended":
+    if info.get("status") != "active":
         raise HTTPException(status_code=403, detail=f"Business '{tenant['id']}' is inactive or suspended.")
     if not check_tenant_entitlement(tenant["id"], ENTITLEMENT_REVIEW_MANAGER):
         raise HTTPException(
@@ -2045,7 +2048,138 @@ async def list_tenants_admin(
     ctx: TenantContext = Depends(require_platform_admin)
 ):
     store = get_store()
-    return store.list_tenants()
+    return store.list_tenants(include_removed=False)
+
+
+@router.get("/platform/tenants/removed")
+async def list_removed_tenants_admin(
+    ctx: TenantContext = Depends(require_platform_admin)
+):
+    store = get_store()
+    return store.list_removed_tenants()
+
+
+@router.post("/platform/tenants/{business_id}/remove")
+async def remove_tenant_admin(
+    business_id: str,
+    req: TenantRemoveRequest,
+    ctx: TenantContext = Depends(require_platform_admin)
+):
+    valid_id = validate_business_id(business_id)
+    if req.confirm_tenant_id.strip().lower() != valid_id.lower():
+        raise HTTPException(
+            status_code=400,
+            detail="Confirmation tenant ID does not match the target tenant ID."
+        )
+
+    store = get_store()
+    existing_tenant = store.get_tenant(valid_id)
+
+    def _emit_removal_audit(res: Dict[str, Any]) -> None:
+        emit_security_event(
+            event_type="TENANT_ACCOUNT_REMOVED",
+            severity=SecuritySeverity.HIGH,
+            actor_id=ctx.user_id,
+            tenant_id=valid_id,
+            action_taken="SOFT_DELETED",
+            outcome="ACCOUNT_REMOVED",
+            details={
+                "tenant_id": valid_id,
+                "business_name": res.get("business_name"),
+                "previous_status": res.get("previous_status"),
+                "new_status": "removed",
+                "removed_by": ctx.email,
+                "removed_at": res.get("deleted_at"),
+            },
+        )
+
+    try:
+        result = store.remove_tenant(
+            tenant_id=valid_id,
+            admin_email=ctx.email,
+            admin_user_id=ctx.user_id,
+            on_before_commit=_emit_removal_audit,
+        )
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except Exception:
+        logger.exception(f"Unexpected error removing tenant '{valid_id}'")
+        raise HTTPException(
+            status_code=500,
+            detail="Tenant removal failed due to an internal error. No changes were applied."
+        )
+
+    google_review_manager.update_business_config(
+        business_id=valid_id,
+        google_review_url=(existing_tenant or {}).get("review_url", ""),
+        status="removed"
+    )
+    try:
+        from backend.app.core.qr.qr_client import get_qr_client
+        slug = result.get("slug")
+        if slug:
+            get_qr_client().deactivate_qrs(
+                tenant_slug=slug,
+                reason=f"Platform admin '{ctx.email}' removed tenant account"
+            )
+    except Exception as e:
+        logger.warning(f"Failed to deactivate QRs for removed tenant '{valid_id}': {e}")
+
+    return result
+
+
+@router.post("/platform/tenants/{business_id}/restore")
+async def restore_tenant_admin(
+    business_id: str,
+    ctx: TenantContext = Depends(require_platform_admin)
+):
+    valid_id = validate_business_id(business_id)
+    store = get_store()
+
+    def _emit_restore_audit(res: Dict[str, Any]) -> None:
+        emit_security_event(
+            event_type="TENANT_ACCOUNT_RESTORED",
+            severity=SecuritySeverity.MEDIUM,
+            actor_id=ctx.user_id,
+            tenant_id=valid_id,
+            action_taken="RESTORED_SUSPENDED",
+            outcome="ACCOUNT_RESTORED",
+            details={
+                "tenant_id": valid_id,
+                "business_name": res.get("business_name"),
+                "new_status": "suspended",
+                "restored_by": ctx.email,
+                "restored_at": res.get("restored_at"),
+            },
+        )
+
+    try:
+        result = store.restore_tenant(
+            tenant_id=valid_id,
+            admin_email=ctx.email,
+            admin_user_id=ctx.user_id,
+            on_before_commit=_emit_restore_audit,
+        )
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except Exception:
+        logger.exception(f"Unexpected error restoring tenant '{valid_id}'")
+        raise HTTPException(
+            status_code=500,
+            detail="Tenant restoration failed due to an internal error. No changes were applied."
+        )
+
+    tenant_after = store.get_tenant(valid_id)
+    google_review_manager.update_business_config(
+        business_id=valid_id,
+        google_review_url=(tenant_after or {}).get("review_url", ""),
+        status="suspended"
+    )
+    return result
 
 
 @router.patch("/platform/tenants/{business_id}/status")
@@ -2059,6 +2193,11 @@ async def update_tenant_status(
     tenant = store.get_tenant(valid_id)
     if not tenant:
         raise HTTPException(status_code=404, detail=f"Tenant '{valid_id}' not found.")
+    if tenant.get("status") == "removed" or tenant.get("deleted_at") is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Removed tenants must be restored via the Removed Accounts workflow before changing status."
+        )
 
     tenant["status"] = req.status
     store.upsert_tenant(tenant)
@@ -2340,6 +2479,7 @@ async def get_public_digital_card(
         instagram_url=profile.get("instagram_url", ""),
         facebook_url=profile.get("facebook_url", ""),
         youtube_url=profile.get("youtube_url", ""),
+        linkedin_url=profile.get("linkedin_url", ""),
         logo_path=profile.get("logo_path", ""),
         cover_image_path=profile.get("cover_image_path", ""),
         background_preset=profile.get("background_preset", ""),
@@ -2348,7 +2488,82 @@ async def get_public_digital_card(
         show_review_button=show_review,
         google_review_url=google_review_url,
         documents=doc_items,
+        card_studio=profile.get("card_studio"),
     )
+
+
+# ---------------------------------------------------------
+# Master Admin Product B Digital Card Studio Endpoints
+# ---------------------------------------------------------
+
+@router.get("/platform/businesses/{business_id}/card-studio")
+async def get_card_studio_admin(
+    business_id: str,
+    ctx: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    valid_id = validate_business_id(business_id)
+    try:
+        return store.get_card_studio_state(valid_id)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.put("/platform/businesses/{business_id}/card-studio/draft")
+async def save_card_studio_draft_admin(
+    business_id: str,
+    req: CardStudioSaveRequest,
+    ctx: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    valid_id = validate_business_id(business_id)
+    profile_updates = req.profile.model_dump(exclude_unset=True) if req.profile else {}
+    # Draft save must not alter publication status
+    profile_updates.pop("is_published", None)
+    try:
+        return store.save_card_studio_draft(
+            tenant_id=valid_id,
+            profile_updates=profile_updates,
+            studio_config=req.studio_config,
+        )
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/platform/businesses/{business_id}/card-studio/publish")
+async def publish_card_studio_admin(
+    business_id: str,
+    req: CardStudioSaveRequest,
+    ctx: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    valid_id = validate_business_id(business_id)
+    profile_updates = req.profile.model_dump(exclude_unset=True) if req.profile else {}
+    try:
+        return store.publish_card_studio(
+            tenant_id=valid_id,
+            profile_updates=profile_updates,
+            studio_config=req.studio_config,
+        )
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/platform/businesses/{business_id}/card-studio/reset-default")
+async def reset_card_studio_default_admin(
+    business_id: str,
+    req: Optional[CardStudioResetRequest] = None,
+    ctx: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    valid_id = validate_business_id(business_id)
+    try:
+        return store.reset_card_studio_default(
+            tenant_id=valid_id,
+            template_id=(req.template_id if req and req.template_id else "premium_minimal"),
+        )
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 
 @router.get("/businesses/{business_id}/card/qr-info")

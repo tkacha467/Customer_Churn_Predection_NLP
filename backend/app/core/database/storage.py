@@ -6,7 +6,7 @@ import sqlite3
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Optional, Dict, List
+from typing import Any, Callable, Optional, Dict, List
 
 
 def _normalize_profile_url(url: Optional[str]) -> str:
@@ -158,6 +158,9 @@ class ReviewStore:
                 domain TEXT DEFAULT '',
                 slug TEXT DEFAULT NULL,
                 entitlements_json TEXT DEFAULT '["review_manager"]',
+                deleted_at REAL DEFAULT NULL,
+                deleted_by TEXT DEFAULT NULL,
+                previous_status TEXT DEFAULT NULL,
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL
             )
@@ -235,6 +238,7 @@ class ReviewStore:
                 instagram_url TEXT DEFAULT '',
                 facebook_url TEXT DEFAULT '',
                 youtube_url TEXT DEFAULT '',
+                linkedin_url TEXT DEFAULT '',
                 logo_path TEXT DEFAULT '',
                 cover_image_path TEXT DEFAULT '',
                 background_preset TEXT DEFAULT '',
@@ -243,6 +247,8 @@ class ReviewStore:
                 brand_accent TEXT DEFAULT NULL,
                 timezone TEXT DEFAULT 'Asia/Kolkata',
                 custom_links_json TEXT DEFAULT '[]',
+                card_studio_draft_json TEXT DEFAULT '{}',
+                card_studio_published_json TEXT DEFAULT '{}',
                 is_published INTEGER NOT NULL DEFAULT 0,
                 show_review_button INTEGER NOT NULL DEFAULT 1,
                 created_at REAL NOT NULL,
@@ -275,6 +281,9 @@ class ReviewStore:
             "ALTER TABLE tenants ADD COLUMN domain TEXT DEFAULT ''",
             "ALTER TABLE tenants ADD COLUMN slug TEXT DEFAULT NULL",
             "ALTER TABLE tenants ADD COLUMN entitlements_json TEXT DEFAULT '[\"review_manager\"]'",
+            "ALTER TABLE tenants ADD COLUMN deleted_at REAL DEFAULT NULL",
+            "ALTER TABLE tenants ADD COLUMN deleted_by TEXT DEFAULT NULL",
+            "ALTER TABLE tenants ADD COLUMN previous_status TEXT DEFAULT NULL",
             "ALTER TABLE users ADD COLUMN is_platform_admin INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE business_profiles ADD COLUMN display_name TEXT DEFAULT ''",
             "ALTER TABLE business_profiles ADD COLUMN category TEXT DEFAULT ''",
@@ -289,6 +298,9 @@ class ReviewStore:
             "ALTER TABLE business_profiles ADD COLUMN background_preset TEXT DEFAULT ''",
             "ALTER TABLE business_profiles ADD COLUMN overlay_opacity REAL DEFAULT 0.75",
             "ALTER TABLE business_profiles ADD COLUMN primary_accent TEXT DEFAULT '#078BFF'",
+            "ALTER TABLE business_profiles ADD COLUMN linkedin_url TEXT DEFAULT ''",
+            "ALTER TABLE business_profiles ADD COLUMN card_studio_draft_json TEXT DEFAULT '{}'",
+            "ALTER TABLE business_profiles ADD COLUMN card_studio_published_json TEXT DEFAULT '{}'",
         ):
             try:
                 db.execute(stmt)
@@ -299,6 +311,7 @@ class ReviewStore:
         db.execute("CREATE INDEX IF NOT EXISTS idx_tickets_tenant_created ON private_tickets(tenant_id, created_at DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_preview_events_tenant_created ON preview_analytics_events(tenant_id, created_at DESC)")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_tenants_slug ON tenants(slug)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_tenants_status_deleted ON tenants(status, deleted_at)")
 
         count = db.execute("SELECT COUNT(*) FROM tenants").fetchone()[0]
         if count == 0:
@@ -463,10 +476,15 @@ class ReviewStore:
             t_pks = [r[1] for r in t_col_info if r[5] > 0]
             missing_t_cols = expected_c - t_cols
             unexpected_t_cols = t_cols - expected_c
-            # Permitted backward-compatible optional columns in Phase 2
+            # Permitted backward-compatible optional columns in Phase 2 / Soft-Delete / Card Studio
             if table_name == "tenants":
-                missing_t_cols = missing_t_cols - {"slug"}
-                unexpected_t_cols = unexpected_t_cols - {"slug"}
+                optional_cols = {"slug", "deleted_at", "deleted_by", "previous_status"}
+                missing_t_cols = missing_t_cols - optional_cols
+                unexpected_t_cols = unexpected_t_cols - optional_cols
+            elif table_name == "business_profiles":
+                bp_optional = {"linkedin_url", "card_studio_draft_json", "card_studio_published_json"}
+                missing_t_cols = missing_t_cols - bp_optional
+                unexpected_t_cols = unexpected_t_cols - bp_optional
             if missing_t_cols or unexpected_t_cols:
                 raise RuntimeError(
                     f"Incompatible '{table_name}' table schema in environment '{env}': "
@@ -743,9 +761,14 @@ class ReviewStore:
             row = db.execute("SELECT 1 FROM tenants WHERE slug = ?", (target_id.lower(),)).fetchone()
             return row is not None
 
-    def list_tenants(self) -> List[Dict[str, Any]]:
+    def list_tenants(self, include_removed: bool = False) -> List[Dict[str, Any]]:
         with self._connect() as db:
-            rows = db.execute("""
+            cols = {r["name"] for r in db.execute("PRAGMA table_info(tenants)").fetchall()}
+            has_deleted_col = "deleted_at" in cols
+            where_clause = ""
+            if not include_removed:
+                where_clause = "WHERE t.status != 'removed' AND t.deleted_at IS NULL" if has_deleted_col else "WHERE t.status != 'removed'"
+            rows = db.execute(f"""
                 SELECT t.*, 
                        COALESCE(NULLIF(bp.display_name, ''), t.business_name) AS business_name,
                        COALESCE(NULLIF(bp.category, ''), t.category) AS category,
@@ -758,6 +781,7 @@ class ReviewStore:
                        (SELECT COUNT(*) FROM tenant_documents td WHERE td.tenant_id = t.id) AS document_count
                 FROM tenants t 
                 LEFT JOIN business_profiles bp ON bp.tenant_id = t.id
+                {where_clause}
                 ORDER BY t.created_at ASC
             """).fetchall()
             result = []
@@ -766,6 +790,171 @@ class ReviewStore:
                 d["topics"] = json.loads(d.get("topics_json") or "[]")
                 d["entitlements"] = json.loads(d.get("entitlements_json") or '["review_manager"]')
                 result.append(d)
+            return result
+
+    def list_removed_tenants(self) -> List[Dict[str, Any]]:
+        with self._connect() as db:
+            cols = {r["name"] for r in db.execute("PRAGMA table_info(tenants)").fetchall()}
+            has_deleted_col = "deleted_at" in cols
+            where_clause = "WHERE t.status = 'removed' OR t.deleted_at IS NOT NULL" if has_deleted_col else "WHERE t.status = 'removed'"
+            order_clause = "ORDER BY COALESCE(t.deleted_at, t.updated_at) DESC" if has_deleted_col else "ORDER BY t.updated_at DESC"
+            rows = db.execute(f"""
+                SELECT t.*,
+                       COALESCE(NULLIF(bp.display_name, ''), t.business_name) AS business_name,
+                       COALESCE(NULLIF(bp.category, ''), t.category) AS category,
+                       COALESCE(NULLIF(bp.branch_name, ''), t.branch) AS branch,
+                       COALESCE(NULLIF(bp.description, ''), t.description) AS description,
+                       (SELECT u.email FROM tenant_memberships tm JOIN users u ON u.id = tm.user_id WHERE tm.tenant_id = t.id AND tm.role = 'owner' LIMIT 1) AS owner_email,
+                       (SELECT u.display_name FROM tenant_memberships tm JOIN users u ON u.id = tm.user_id WHERE tm.tenant_id = t.id AND tm.role = 'owner' LIMIT 1) AS owner_name
+                FROM tenants t
+                LEFT JOIN business_profiles bp ON bp.tenant_id = t.id
+                {where_clause}
+                {order_clause}
+            """).fetchall()
+            result = []
+            for r in rows:
+                d = dict(r)
+                d["topics"] = json.loads(d.get("topics_json") or "[]")
+                d["entitlements"] = json.loads(d.get("entitlements_json") or '["review_manager"]')
+                result.append(d)
+            return result
+
+    def remove_tenant(
+        self,
+        tenant_id: str,
+        admin_email: str,
+        admin_user_id: str,
+        on_before_commit: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Atomically soft-deletes a suspended tenant inside a BEGIN IMMEDIATE transaction.
+        Preserves all historical analytics, reviews, audit logs, documents, and memberships.
+        Supports both migrated schemas (with deleted_at/deleted_by/previous_status) and
+        pre-migration authoritative schemas (updating status = 'removed' safely).
+        """
+        target_id = "default_business" if tenant_id in ("default_business", "nasta_ghar", "nasta-ghar") else tenant_id
+        now = time.time()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            cols = {r["name"] for r in db.execute("PRAGMA table_info(tenants)").fetchall()}
+            has_soft_delete_cols = {"deleted_at", "deleted_by", "previous_status"}.issubset(cols)
+
+            row = db.execute("SELECT * FROM tenants WHERE id = ?", (target_id,)).fetchone()
+            if not row:
+                row = db.execute("SELECT * FROM tenants WHERE slug = ?", (target_id.lower(),)).fetchone()
+            if not row:
+                raise LookupError(f"Tenant '{target_id}' not found.")
+
+            tenant = dict(row)
+            actual_id = tenant["id"]
+            current_status = tenant.get("status")
+            if current_status == "removed" or tenant.get("deleted_at") is not None:
+                raise ValueError(f"Tenant '{actual_id}' is already removed.")
+            if current_status != "suspended":
+                raise ValueError("Suspend this account before removing it.")
+
+            if has_soft_delete_cols:
+                cur = db.execute("""
+                    UPDATE tenants
+                    SET previous_status = status,
+                        status = 'removed',
+                        deleted_at = ?,
+                        deleted_by = ?,
+                        updated_at = ?
+                    WHERE id = ? AND status = 'suspended' AND deleted_at IS NULL
+                """, (now, admin_email, now, actual_id))
+            else:
+                cur = db.execute("""
+                    UPDATE tenants
+                    SET status = 'removed',
+                        updated_at = ?
+                    WHERE id = ? AND status = 'suspended'
+                """, (now, actual_id))
+
+            if cur.rowcount != 1:
+                raise ValueError(f"Tenant '{actual_id}' state changed concurrently; removal aborted.")
+
+            # Revoke all active sessions for the removed tenant
+            db.execute("""
+                UPDATE sessions
+                SET revoked_at = ?
+                WHERE active_tenant_id = ? AND revoked_at IS NULL
+            """, (now, actual_id))
+
+            result = {
+                "tenant_id": actual_id,
+                "business_name": tenant.get("business_name", actual_id),
+                "previous_status": current_status,
+                "status": "removed",
+                "deleted_at": now,
+                "deleted_by": admin_email,
+                "deleted_by_user_id": admin_user_id,
+                "slug": tenant.get("slug"),
+            }
+            if on_before_commit is not None:
+                on_before_commit(result)
+            return result
+
+    def restore_tenant(
+        self,
+        tenant_id: str,
+        admin_email: str,
+        admin_user_id: str,
+        on_before_commit: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Atomically restores a soft-deleted tenant into 'suspended' status.
+        Restored accounts never auto-reactivate; explicit reactivation is required.
+        """
+        target_id = "default_business" if tenant_id in ("default_business", "nasta_ghar", "nasta-ghar") else tenant_id
+        now = time.time()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            cols = {r["name"] for r in db.execute("PRAGMA table_info(tenants)").fetchall()}
+            has_soft_delete_cols = {"deleted_at", "deleted_by", "previous_status"}.issubset(cols)
+
+            row = db.execute("SELECT * FROM tenants WHERE id = ?", (target_id,)).fetchone()
+            if not row:
+                row = db.execute("SELECT * FROM tenants WHERE slug = ?", (target_id.lower(),)).fetchone()
+            if not row:
+                raise LookupError(f"Tenant '{target_id}' not found.")
+
+            tenant = dict(row)
+            actual_id = tenant["id"]
+            if tenant.get("status") != "removed" and tenant.get("deleted_at") is None:
+                raise ValueError(f"Tenant '{actual_id}' is not in removed state.")
+
+            if has_soft_delete_cols:
+                cur = db.execute("""
+                    UPDATE tenants
+                    SET status = 'suspended',
+                        deleted_at = NULL,
+                        deleted_by = NULL,
+                        previous_status = NULL,
+                        updated_at = ?
+                    WHERE id = ? AND (status = 'removed' OR deleted_at IS NOT NULL)
+                """, (now, actual_id))
+            else:
+                cur = db.execute("""
+                    UPDATE tenants
+                    SET status = 'suspended',
+                        updated_at = ?
+                    WHERE id = ? AND status = 'removed'
+                """, (now, actual_id))
+
+            if cur.rowcount != 1:
+                raise ValueError(f"Tenant '{actual_id}' state changed concurrently; restore aborted.")
+
+            result = {
+                "tenant_id": actual_id,
+                "business_name": tenant.get("business_name", actual_id),
+                "status": "suspended",
+                "restored_by": admin_email,
+                "restored_by_user_id": admin_user_id,
+                "restored_at": now,
+            }
+            if on_before_commit is not None:
+                on_before_commit(result)
             return result
 
     def get_tenant_admin_details(self, tenant_id: str) -> Optional[Dict[str, Any]]:
@@ -1003,7 +1192,7 @@ class ReviewStore:
                 """, (tenant_data["business_name"], now, tenant_id))
 
         res_tenant = self.get_tenant(tenant_id)
-        if res_tenant and res_tenant.get("status") in ("inactive", "suspended"):
+        if res_tenant and res_tenant.get("status") in ("inactive", "suspended", "removed"):
             try:
                 from backend.app.core.qr.qr_client import get_qr_client
                 slug = res_tenant.get("slug")
@@ -1492,6 +1681,20 @@ class ReviewStore:
             data["background_preset"] = data.get("background_preset") or ""
             data["overlay_opacity"] = float(data.get("overlay_opacity") if data.get("overlay_opacity") is not None else 0.75)
             data["primary_accent"] = data.get("primary_accent") or "#078BFF"
+            data["linkedin_url"] = data.get("linkedin_url") or ""
+            from backend.app.core.templates.card_studio_catalog import (
+                build_default_card_studio_config,
+                normalize_card_studio_config,
+            )
+            try:
+                raw_pub_cs = json.loads(data.get("card_studio_published_json") or "{}")
+            except Exception:
+                raw_pub_cs = {}
+            data["card_studio"] = (
+                normalize_card_studio_config(raw_pub_cs)
+                if raw_pub_cs
+                else build_default_card_studio_config()
+            )
             return data
 
     def upsert_business_profile(self, tenant_id: str, profile_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -1521,6 +1724,7 @@ class ReviewStore:
             instagram_url = _normalize_profile_url(profile_data.get("instagram_url") if profile_data.get("instagram_url") is not None else existing.get("instagram_url", ""))
             facebook_url = _normalize_profile_url(profile_data.get("facebook_url") if profile_data.get("facebook_url") is not None else existing.get("facebook_url", ""))
             youtube_url = _normalize_profile_url(profile_data.get("youtube_url") if profile_data.get("youtube_url") is not None else existing.get("youtube_url", ""))
+            linkedin_url = _normalize_profile_url(profile_data.get("linkedin_url") if profile_data.get("linkedin_url") is not None else existing.get("linkedin_url", ""))
             logo_path = profile_data.get("logo_path") if profile_data.get("logo_path") is not None else existing.get("logo_path", "")
             cover_image_path = profile_data.get("cover_image_path") if profile_data.get("cover_image_path") is not None else existing.get("cover_image_path", "")
             background_preset = str(profile_data.get("background_preset") or "").strip() if profile_data.get("background_preset") is not None else existing.get("background_preset", "")
@@ -1553,6 +1757,7 @@ class ReviewStore:
             instagram_url = _normalize_profile_url(profile_data.get("instagram_url") or "")
             facebook_url = _normalize_profile_url(profile_data.get("facebook_url") or "")
             youtube_url = _normalize_profile_url(profile_data.get("youtube_url") or "")
+            linkedin_url = _normalize_profile_url(profile_data.get("linkedin_url") or "")
             logo_path = profile_data.get("logo_path") or ""
             cover_image_path = profile_data.get("cover_image_path") or ""
             background_preset = str(profile_data.get("background_preset") or "").strip()
@@ -1607,6 +1812,12 @@ class ReviewStore:
                 custom_links_json, is_published, show_review_button, created_at, now
             ))
 
+            bp_cols = {r["name"] for r in db.execute("PRAGMA table_info(business_profiles)").fetchall()}
+            if "linkedin_url" in bp_cols:
+                db.execute("""
+                    UPDATE business_profiles SET linkedin_url = ? WHERE tenant_id = ?
+                """, (linkedin_url, target_id))
+
             # Mirror canonical shared fields to legacy tenants table
             tenant_sync = {}
             if display_name:
@@ -1633,6 +1844,165 @@ class ReviewStore:
                 (1 if is_published else 0, now, target_id)
             )
             return cur.rowcount > 0
+
+    def get_card_studio_state(self, tenant_id: str) -> Dict[str, Any]:
+        from backend.app.core.templates.card_studio_catalog import (
+            CARD_STUDIO_TEMPLATES,
+            build_default_card_studio_config,
+            get_card_design_options,
+            normalize_card_studio_config,
+        )
+        target_id = "default_business" if tenant_id in ("default_business", "nasta_ghar", "nasta-ghar") else tenant_id
+        tenant = self.get_tenant(target_id)
+        if not tenant:
+            raise LookupError(f"Tenant '{target_id}' not found.")
+        profile = self.get_business_profile(target_id) or {}
+
+        raw_draft = {}
+        raw_pub = {}
+        try:
+            raw_draft = json.loads(profile.get("card_studio_draft_json") or "{}")
+        except Exception:
+            raw_draft = {}
+        try:
+            raw_pub = json.loads(profile.get("card_studio_published_json") or "{}")
+        except Exception:
+            raw_pub = {}
+
+        draft_cfg = normalize_card_studio_config(raw_draft) if raw_draft else (
+            normalize_card_studio_config(raw_pub) if raw_pub else build_default_card_studio_config()
+        )
+        pub_cfg = normalize_card_studio_config(raw_pub) if raw_pub else None
+        has_unpublished = bool(raw_draft) and (draft_cfg != pub_cfg or bool(raw_draft.get("draft_profile")))
+
+        draft_profile_overlay = raw_draft.get("draft_profile") if isinstance(raw_draft.get("draft_profile"), dict) else {}
+        base_profile = {
+            "display_name": profile.get("display_name") or tenant.get("business_name", ""),
+            "category": profile.get("category") or tenant.get("category", ""),
+            "description": profile.get("description") or tenant.get("description", ""),
+            "tagline": profile.get("tagline", ""),
+            "welcome_message": profile.get("welcome_message", ""),
+            "opening_hours": profile.get("opening_hours", ""),
+            "email": profile.get("email", ""),
+            "phone_number": profile.get("phone_number", ""),
+            "website_url": profile.get("website_url", ""),
+            "address": profile.get("address", ""),
+            "map_url": profile.get("map_url", ""),
+            "whatsapp_url": profile.get("whatsapp_url", ""),
+            "whatsapp_group_url": profile.get("whatsapp_group_url", ""),
+            "instagram_url": profile.get("instagram_url", ""),
+            "facebook_url": profile.get("facebook_url", ""),
+            "youtube_url": profile.get("youtube_url", ""),
+            "linkedin_url": profile.get("linkedin_url", ""),
+            "logo_path": profile.get("logo_path", ""),
+            "cover_image_path": profile.get("cover_image_path", ""),
+            "custom_links": profile.get("custom_links", []),
+            "show_review_button": bool(profile.get("show_review_button", True)),
+            "google_review_url": tenant.get("review_url", ""),
+        }
+        for k, v in draft_profile_overlay.items():
+            if k in base_profile and v is not None:
+                base_profile[k] = v
+
+        docs = self.list_tenant_documents(target_id, published_only=False)
+        return {
+            "business_id": target_id,
+            "business_name": base_profile.get("display_name") or tenant.get("business_name", target_id),
+            "slug": tenant.get("slug"),
+            "category": base_profile.get("category") or tenant.get("category", ""),
+            "is_published": bool(profile.get("is_published", False)),
+            "has_unpublished_changes": has_unpublished,
+            "profile": base_profile,
+            "documents": docs,
+            "draft_config": draft_cfg,
+            "published_config": pub_cfg,
+            "templates": CARD_STUDIO_TEMPLATES,
+            "design_options": get_card_design_options(),
+        }
+
+    def save_card_studio_draft(
+        self,
+        tenant_id: str,
+        profile_updates: Optional[Dict[str, Any]],
+        studio_config: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        from backend.app.core.templates.card_studio_catalog import normalize_card_studio_config
+        target_id = "default_business" if tenant_id in ("default_business", "nasta_ghar", "nasta-ghar") else tenant_id
+        if not self.tenant_exists(target_id):
+            raise KeyError(f"Cannot manage business profile: Tenant '{target_id}' does not exist.")
+        if not self.get_business_profile(target_id):
+            self.upsert_business_profile(target_id, {"is_published": False})
+        normalized = normalize_card_studio_config(studio_config)
+        if profile_updates:
+            normalized["draft_profile"] = dict(profile_updates)
+        now = time.time()
+        with self._connect() as db:
+            bp_cols = {r["name"] for r in db.execute("PRAGMA table_info(business_profiles)").fetchall()}
+            if "card_studio_draft_json" in bp_cols:
+                db.execute(
+                    "UPDATE business_profiles SET card_studio_draft_json = ?, updated_at = ? WHERE tenant_id = ?",
+                    (json.dumps(normalized), now, target_id),
+                )
+        return self.get_card_studio_state(target_id)
+
+    def publish_card_studio(
+        self,
+        tenant_id: str,
+        profile_updates: Optional[Dict[str, Any]],
+        studio_config: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        from backend.app.core.templates.card_studio_catalog import normalize_card_studio_config
+        target_id = "default_business" if tenant_id in ("default_business", "nasta_ghar", "nasta-ghar") else tenant_id
+        normalized = normalize_card_studio_config(studio_config)
+        updates = dict(profile_updates or {})
+        updates["is_published"] = True
+        self.upsert_business_profile(target_id, updates)
+        now = time.time()
+        serialized = json.dumps(normalized)
+        with self._connect() as db:
+            bp_cols = {r["name"] for r in db.execute("PRAGMA table_info(business_profiles)").fetchall()}
+            if {"card_studio_draft_json", "card_studio_published_json"}.issubset(bp_cols):
+                db.execute(
+                    """
+                    UPDATE business_profiles
+                    SET card_studio_draft_json = ?,
+                        card_studio_published_json = ?,
+                        primary_accent = ?,
+                        is_published = 1,
+                        updated_at = ?
+                    WHERE tenant_id = ?
+                    """,
+                    (
+                        serialized,
+                        serialized,
+                        normalized["theme"]["primary_color"],
+                        now,
+                        target_id,
+                    ),
+                )
+        return self.get_card_studio_state(target_id)
+
+    def reset_card_studio_default(
+        self,
+        tenant_id: str,
+        template_id: str = "premium_minimal",
+    ) -> Dict[str, Any]:
+        from backend.app.core.templates.card_studio_catalog import build_default_card_studio_config
+        target_id = "default_business" if tenant_id in ("default_business", "nasta_ghar", "nasta-ghar") else tenant_id
+        if not self.tenant_exists(target_id):
+            raise LookupError(f"Tenant '{target_id}' not found.")
+        if not self.get_business_profile(target_id):
+            self.upsert_business_profile(target_id, {})
+        default_cfg = build_default_card_studio_config(template_id)
+        now = time.time()
+        with self._connect() as db:
+            bp_cols = {r["name"] for r in db.execute("PRAGMA table_info(business_profiles)").fetchall()}
+            if "card_studio_draft_json" in bp_cols:
+                db.execute(
+                    "UPDATE business_profiles SET card_studio_draft_json = ?, updated_at = ? WHERE tenant_id = ?",
+                    (json.dumps(default_cfg), now, target_id),
+                )
+        return self.get_card_studio_state(target_id)
 
     # ---------------------------------------------------------
     # Canonical Shared Business Profile Operations (Phase 2 Subpart 2C)

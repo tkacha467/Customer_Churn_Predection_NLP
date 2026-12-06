@@ -332,6 +332,10 @@ class TenantStatusUpdateRequest(BaseModel):
     status: str = Field(..., pattern=r"^(active|suspended|inactive)$")
 
 
+class TenantRemoveRequest(BaseModel):
+    confirm_tenant_id: str = Field(..., min_length=1, description="Must match the target tenant ID exactly")
+
+
 class TenantEntitlementsUpdateRequest(BaseModel):
     entitlements: List[str] = Field(..., description="Module entitlements for the tenant")
 
@@ -363,6 +367,9 @@ def normalize_url(url: Optional[str]) -> str:
     stripped = url.strip()
     if not stripped:
         return ""
+    lowered = stripped.lower()
+    if lowered.startswith(("javascript:", "data:", "vbscript:")):
+        raise ValueError(f"Unsafe URL scheme is not permitted: '{stripped}'")
     if not stripped.startswith(("http://", "https://")):
         return f"https://{stripped}"
     return stripped
@@ -433,6 +440,7 @@ class BusinessProfileUpdateRequest(BaseModel):
     instagram_url: Optional[str] = Field(default=None, max_length=500)
     facebook_url: Optional[str] = Field(default=None, max_length=500)
     youtube_url: Optional[str] = Field(default=None, max_length=500)
+    linkedin_url: Optional[str] = Field(default=None, max_length=500)
     logo_path: Optional[str] = Field(default=None, max_length=500)
     cover_image_path: Optional[str] = Field(default=None, max_length=500)
     background_preset: Optional[str] = Field(default=None, max_length=100)
@@ -442,7 +450,7 @@ class BusinessProfileUpdateRequest(BaseModel):
     is_published: Optional[bool] = None
     show_review_button: Optional[bool] = None
 
-    @field_validator("website_url", "map_url", "whatsapp_url", "whatsapp_group_url", "instagram_url", "facebook_url", "youtube_url", mode="before")
+    @field_validator("website_url", "map_url", "whatsapp_url", "whatsapp_group_url", "instagram_url", "facebook_url", "youtube_url", "linkedin_url", mode="before")
     @classmethod
     def normalize_link_fields(cls, v: Any) -> Optional[str]:
         if v is None:
@@ -533,6 +541,7 @@ class PublicDigitalCardResponse(BaseModel):
     instagram_url: str = ""
     facebook_url: str = ""
     youtube_url: str = ""
+    linkedin_url: str = ""
     logo_path: str = ""
     cover_image_path: str = ""
     background_preset: str = ""
@@ -542,6 +551,16 @@ class PublicDigitalCardResponse(BaseModel):
     show_review_button: bool = True
     google_review_url: str = ""
     documents: List[PublicDocumentItem] = Field(default_factory=list)
+    card_studio: Optional[Dict[str, Any]] = None
+
+
+class CardStudioSaveRequest(BaseModel):
+    profile: Optional[BusinessProfileUpdateRequest] = None
+    studio_config: Dict[str, Any] = Field(default_factory=dict)
+
+
+class CardStudioResetRequest(BaseModel):
+    template_id: Optional[str] = Field(default="premium_minimal", max_length=64)
 
 
 # ---------------------------------------------------------------------------

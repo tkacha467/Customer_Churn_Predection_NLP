@@ -5,9 +5,26 @@ import {
 } from './IndustryVisuals';
 import {
   getContrastTextColor,
+  isDarkColor,
   resolveBorderRadius,
   resolveFontFamily,
 } from './studioCatalog';
+
+function sanitizeHex(val) {
+  const s = String(val || '').trim();
+  return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(s) ? s : '';
+}
+
+function hexToRgba(hex, alpha = 1) {
+  const clean = sanitizeHex(hex).replace('#', '');
+  if (!clean) return '';
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '';
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 /**
  * DynamicStudioTemplate — 70% Full-Bleed Hero Image + 30% Light Frosted-Glass Panel
@@ -174,6 +191,7 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
   const bodyFont = resolveFontFamily(theme.body_font_key || theme.bodyFontKey || 'lato');
 
   const layoutVariant = (layout.layout_variant || 'editorial_split').toLowerCase();
+  const headerStyle = (layout.header_style || 'centered_crest').toLowerCase();
   const ratingStyle = (layout.rating_style || 'classic_stars').toLowerCase();
   const topicStyle = (layout.topic_style || 'outlined_chips').toLowerCase();
   const buttonStyle = (layout.button_style || 'solid').toLowerCase();
@@ -225,9 +243,9 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
           ctaBg: '#09090B',
           ctaSolid: '#09090B',
           ctaText: '#FFFFFF',
-          ctaRadius: '14px',
+          ctaRadius: resolveBorderRadius(buttonShape || 'rounded'),
           ctaShadow: '0 8px 22px -4px rgba(9, 9, 11, 0.36)',
-          panelRadius: '24px',
+          panelRadius: '20px',
           emblemDark: true,
         }
       : {
@@ -255,33 +273,102 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
           emblemDark: true,
         };
 
-  // Apply authoritative Master Admin / theme accent when configured
-  const rawThemeAccent = String(
-    theme.primary_accent ||
-      theme.primaryAccent ||
-      theme.button_color ||
-      theme.buttonColor ||
-      theme.primary_color ||
-      theme.primaryColor ||
-      ''
-  ).trim();
-  const explicitAccent = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rawThemeAccent)
-    ? rawThemeAccent
-    : '';
+  // Apply authoritative Master Admin / theme tokens independently
+  const explicitPrimary = sanitizeHex(
+    theme.primary_color || theme.primaryColor || theme.primary_accent || theme.primaryAccent
+  );
+  const explicitSecondary = sanitizeHex(
+    theme.secondary_color || theme.secondaryColor || theme.secondary_accent || theme.secondaryAccent
+  );
+  const explicitButton = sanitizeHex(theme.button_color || theme.buttonColor) || explicitPrimary;
+  const explicitBg = sanitizeHex(theme.background_color || theme.backgroundColor);
+  const explicitSurface = sanitizeHex(theme.card_surface_color || theme.cardSurfaceColor);
+  const explicitText = sanitizeHex(theme.text_color || theme.textColor);
+  const explicitBorder = sanitizeHex(theme.border_color || theme.borderColor);
+
+  const isBgDark = explicitBg ? isDarkColor(explicitBg) : false;
+  const isTextLight = explicitText ? !isDarkColor(explicitText) : isBgDark;
+  const surfaceConflictsWithText = explicitSurface
+    ? (isTextLight ? !isDarkColor(explicitSurface) : isDarkColor(explicitSurface))
+    : false;
+  const usableSurface = surfaceConflictsWithText ? '' : explicitSurface;
+
+  const effectiveGlassBg = usableSurface
+    ? (hexToRgba(usableSurface, 0.90) || usableSurface)
+    : (explicitBg || isTextLight)
+      ? (isTextLight
+          ? (explicitBg ? (hexToRgba(explicitBg, 0.86) || 'rgba(20, 24, 34, 0.88)') : 'rgba(20, 24, 34, 0.88)')
+          : 'rgba(255, 255, 255, 0.90)')
+      : basePalette.glassBg;
+  const effectiveStepGlassBg = usableSurface
+    ? (hexToRgba(usableSurface, 0.95) || usableSurface)
+    : (explicitBg || isTextLight)
+      ? (isTextLight
+          ? (explicitBg ? (hexToRgba(explicitBg, 0.92) || 'rgba(24, 28, 38, 0.94)') : 'rgba(24, 28, 38, 0.94)')
+          : 'rgba(255, 255, 255, 0.95)')
+      : basePalette.stepGlassBg;
+  const effectiveBorder = explicitBorder
+    || (explicitPrimary ? `${explicitPrimary}33` : basePalette.stepBorder);
+
+  const resolvedPanelRadius =
+    layoutVariant === 'modern_hero'
+      ? '16px'
+      : layoutVariant === 'minimal_zen'
+        ? '22px'
+        : basePalette.panelRadius;
 
   const palette = {
     ...basePalette,
-    ...(explicitAccent
+    panelRadius: resolvedPanelRadius,
+    ...(explicitBg
       ? {
-          accentInk: explicitAccent,
-          stepBorder: `${explicitAccent}33`,
-          subtleFill: `${explicitAccent}12`,
-          ctaBg: explicitAccent,
-          ctaSolid: explicitAccent,
-          ctaText: getContrastTextColor(explicitAccent),
-          ctaShadow: `0 10px 24px -4px ${explicitAccent}55`,
+          stageBg: explicitBg,
+          outerBackdrop: explicitPrimary
+            ? `radial-gradient(circle at 50% 15%, ${hexToRgba(explicitPrimary, 0.16)} 0%, transparent 58%), ${explicitBg}`
+            : explicitBg,
+          glassBg: effectiveGlassBg,
+          stepGlassBg: effectiveStepGlassBg,
+          glassBorder: explicitBorder || (isBgDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.86)'),
+        }
+      : explicitSurface
+        ? {
+            glassBg: effectiveGlassBg,
+            stepGlassBg: effectiveStepGlassBg,
+          }
+        : {}),
+    ...(explicitText
+      ? {
+          headingInk: explicitText,
+          textInk: explicitText,
+          mutedInk: hexToRgba(explicitText, 0.72) || explicitText,
         }
       : {}),
+    ...(explicitPrimary
+      ? {
+          accentInk: explicitPrimary,
+          stepBorder: effectiveBorder,
+          subtleFill: `${explicitPrimary}14`,
+        }
+      : {}),
+    ...(explicitSecondary
+      ? {
+          starLit: explicitSecondary,
+          starOff: hexToRgba(explicitSecondary, 0.28) || basePalette.starOff,
+        }
+      : explicitPrimary
+        ? {
+            starLit: explicitPrimary,
+          }
+        : {}),
+    ...(explicitButton
+      ? {
+          ctaBg: explicitButton,
+          ctaSolid: explicitButton,
+          ctaText: getContrastTextColor(explicitButton),
+          ctaShadow: `0 10px 24px -4px ${explicitButton}55`,
+        }
+      : {}),
+    ctaRadius: resolveBorderRadius(buttonShape || (isModernTheme ? 'rounded' : 'pill')),
   };
 
   const btnRadius = palette.ctaRadius;
@@ -315,6 +402,7 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
         backgroundColor: 'transparent',
         color: palette.ctaSolid,
         border: `2px solid ${palette.ctaSolid}`,
+        boxShadow: 'none',
       };
     }
     if (buttonStyle === 'soft') {
@@ -323,18 +411,28 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
         backgroundColor: `${palette.ctaSolid}1F`,
         color: palette.ctaSolid,
         border: `1px solid ${palette.ctaSolid}55`,
+        boxShadow: 'none',
+      };
+    }
+    if (buttonStyle === 'elevated') {
+      return {
+        ...base,
+        background: palette.ctaBg,
+        color: palette.ctaText,
+        border: explicitButton ? `1px solid ${explicitButton}88` : 'none',
+        boxShadow: `0 14px 28px -4px ${palette.ctaSolid}66, inset 0 1px 0 rgba(255,255,255,0.28)`,
       };
     }
     return {
       ...base,
       background: palette.ctaBg,
       color: palette.ctaText,
-      border: explicitAccent
-        ? `1px solid ${explicitAccent}66`
+      border: explicitButton
+        ? `1px solid ${explicitButton}66`
         : isPremiumTheme
           ? '1px solid rgba(251, 191, 36, 0.45)'
           : 'none',
-      boxShadow: palette.ctaShadow,
+      boxShadow: `0 4px 12px -2px ${palette.ctaSolid}3D`,
     };
   };
 
@@ -611,11 +709,24 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
     );
   };
 
-  // ── UNIFIED 70/30 INITIAL SCREEN (HERO 70% TOP + LIGHT GLASS PANEL 30% BOTTOM) ──
+  // ── UNIFIED HERO + GLASS PANEL (RESPONDS TO LAYOUT STRUCTURE & HEADER STYLE) ──
+  const isCompactHeroLayout = layoutVariant === 'minimal_zen' || headerStyle === 'left_minimal';
+  const heroHeightOverride = isCompactHeroLayout
+    ? { height: isForcedMobile ? '210px' : '230px' }
+    : headerStyle === 'hero_banner'
+      ? { height: isForcedMobile ? '520px' : '580px' }
+      : undefined;
+
+  const isHorizontalHeader = headerStyle === 'left_minimal' || headerStyle === 'split_showcase';
+
   const renderInitialHeroAndGlass = () => (
     <div className="vt-initial-hero-layout" data-testid="studio-initial-screen">
-      {/* TOP ~70%: Full-bleed edge-to-edge business photograph */}
-      <div className="vt-split70-hero" data-testid="studio-hero-banner">
+      {/* TOP: Full-bleed edge-to-edge business photograph */}
+      <div
+        className="vt-split70-hero"
+        data-testid="studio-hero-banner"
+        style={heroHeightOverride}
+      >
         {renderCoverMedia(`${bizName} hospitality`)}
         <div
           aria-hidden="true"
@@ -628,7 +739,7 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
         />
       </div>
 
-      {/* BOTTOM ~30%: Light frosted-glass panel overlapping hero lower edge */}
+      {/* BOTTOM: Frosted-glass panel overlapping hero lower edge */}
       <div
         className="vt-glass-panel"
         data-testid="studio-glass-panel"
@@ -641,39 +752,56 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
           borderTopRightRadius: palette.panelRadius,
         }}
       >
-        <header data-testid="step-business-intro" style={{ textAlign: 'center' }}>
+        <header
+          data-testid="step-business-intro"
+          data-header-style={headerStyle}
+          style={
+            isHorizontalHeader
+              ? {
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: headerStyle === 'split_showcase' ? 'space-between' : 'flex-start',
+                  flexDirection: headerStyle === 'split_showcase' ? 'row-reverse' : 'row',
+                  gap: '12px',
+                  textAlign: 'left',
+                }
+              : { textAlign: 'center' }
+          }
+        >
           {renderLogoLockup()}
-          <h1
-            style={{
-              fontFamily: headingFont,
-              fontSize: 'clamp(1.26rem, 4.8vw, 1.54rem)',
-              fontWeight: isModernTheme ? 800 : 700,
-              color: palette.headingInk,
-              margin: 0,
-              lineHeight: 1.14,
-              letterSpacing: isModernTheme ? '-0.025em' : '0.005em',
-            }}
-          >
-            {bizName}
-          </h1>
-          {tagline && (
-            <p
+          <div style={isHorizontalHeader ? { minWidth: 0, flex: 1 } : undefined}>
+            <h1
               style={{
-                margin: '2px 0 0',
-                fontSize: '0.76rem',
-                fontWeight: isTraditionalTheme ? 600 : 500,
-                fontStyle: isTraditionalTheme ? 'italic' : 'normal',
-                color: palette.accentInk,
-                letterSpacing: isModernTheme ? '0.02em' : '0.01em',
-                lineHeight: 1.25,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
+                fontFamily: headingFont,
+                fontSize: 'clamp(1.26rem, 4.8vw, 1.54rem)',
+                fontWeight: isModernTheme ? 800 : 700,
+                color: palette.headingInk,
+                margin: 0,
+                lineHeight: 1.14,
+                letterSpacing: isModernTheme ? '-0.025em' : '0.005em',
               }}
             >
-              {tagline}
-            </p>
-          )}
+              {bizName}
+            </h1>
+            {tagline && (
+              <p
+                style={{
+                  margin: '2px 0 0',
+                  fontSize: '0.76rem',
+                  fontWeight: isTraditionalTheme ? 600 : 500,
+                  fontStyle: isTraditionalTheme ? 'italic' : 'normal',
+                  color: palette.accentInk,
+                  letterSpacing: isModernTheme ? '0.02em' : '0.01em',
+                  lineHeight: 1.25,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {tagline}
+              </p>
+            )}
+          </div>
         </header>
 
         {renderStarsAndPrompt()}
@@ -1213,6 +1341,9 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
       className={`vt-page-container vt-studio-template vt-dir-${designDirection} vt-layout-${layoutVariant} ${isForcedMobile ? 'vt-forced-mobile' : ''} ${isJourneyExpanded ? 'vt-expanded' : ''}`}
       data-template-id={templateData?.template?.id || 'studio'}
       data-category-slug={categorySlug}
+      data-layout-variant={layoutVariant}
+      data-button-style={buttonStyle}
+      data-button-shape={buttonShape}
       style={{
         background: isForcedMobile ? palette.stageBg : palette.outerBackdrop,
         minHeight: isForcedMobile ? 'auto' : '100dvh',

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch } from '../lib/api';
 import TemplateManager from './admin/TemplateManager';
 import AdminTemplateStudio from './admin/AdminTemplateStudio';
+import AdminDigitalCardStudio from './admin/AdminDigitalCardStudio';
 import AdminBusinessAppearance from './admin/AdminBusinessAppearance';
 import SecurityShieldDashboard from './admin/SecurityShieldDashboard';
 import {
@@ -19,6 +20,8 @@ import {
   CheckCircleIcon,
   PauseCircleIcon,
   UserIcon,
+  TrashIcon,
+  RotateCcwIcon,
 } from './admin/AdminIcons';
 import './admin/VajraAdmin.css';
 
@@ -39,7 +42,10 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
 
   // Tenant list state
   const [tenants, setTenants] = useState([]);
+  const [removedTenants, setRemovedTenants] = useState([]);
   const [isLoadingTenants, setIsLoadingTenants] = useState(false);
+  const [isLoadingRemoved, setIsLoadingRemoved] = useState(false);
+  const [showRemovedView, setShowRemovedView] = useState(false);
   const [tenantError, setTenantError] = useState('');
 
   // Filtering & Search
@@ -51,9 +57,13 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [actionMessage, setActionMessage] = useState({ type: '', text: '' });
 
-  // Detail Modal / Drawer & Status Confirmation
+  // Detail Modal / Drawer & Status / Removal Confirmation
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [confirmStatusTenant, setConfirmStatusTenant] = useState(null);
+  const [removeModalTenant, setRemoveModalTenant] = useState(null);
+  const [removeConfirmInput, setRemoveConfirmInput] = useState('');
+  const [removeError, setRemoveError] = useState('');
+  const [isRemoving, setIsRemoving] = useState(false);
   const [adminTab, setAdminTab] = useState('tenants'); // 'tenants' | 'studio' | 'appearance' | 'templates' | 'security'
   const [studioTenantId, setStudioTenantId] = useState('');
 
@@ -117,11 +127,28 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
     }
   }, [authSession]);
 
+  const fetchRemovedTenants = useCallback(async () => {
+    if (!authSession?.user?.is_platform_admin) return;
+    setIsLoadingRemoved(true);
+    try {
+      const res = await apiFetch('/api/platform/tenants/removed');
+      if (res.ok) {
+        const data = await res.json();
+        setRemovedTenants(Array.isArray(data) ? data : []);
+      }
+    } catch {
+      // ignore secondary list errors
+    } finally {
+      setIsLoadingRemoved(false);
+    }
+  }, [authSession]);
+
   useEffect(() => {
     if (authSession?.user?.is_platform_admin) {
       fetchTenants();
+      fetchRemovedTenants();
     }
-  }, [authSession, fetchTenants]);
+  }, [authSession, fetchTenants, fetchRemovedTenants]);
 
   // Handle Admin Login
   const handleLogin = async (e) => {
@@ -159,6 +186,80 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
     }
     setAuthSession(null);
     setTenants([]);
+    setRemovedTenants([]);
+  };
+
+  // Handle Soft-Delete (Remove Account) for suspended tenant
+  const handleConfirmRemoveTenant = async (e) => {
+    e.preventDefault();
+    if (!removeModalTenant) return;
+    const expectedId = removeModalTenant.id;
+    if (removeConfirmInput.trim().toLowerCase() !== expectedId.toLowerCase()) {
+      setRemoveError(`Please type "${expectedId}" exactly to confirm account removal.`);
+      return;
+    }
+
+    setIsRemoving(true);
+    setRemoveError('');
+    setActionMessage({ type: '', text: '' });
+    try {
+      const res = await apiFetch(`/api/platform/tenants/${encodeURIComponent(expectedId)}/remove`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm_tenant_id: removeConfirmInput.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setTenants((prev) => prev.filter((t) => t.id !== expectedId));
+        if (selectedTenant?.id === expectedId) {
+          setSelectedTenant(null);
+        }
+        setRemoveModalTenant(null);
+        setRemoveConfirmInput('');
+        await fetchRemovedTenants();
+        setActionMessage({
+          type: 'success',
+          text: `Tenant '${expectedId}' removed from active operations. Historical records preserved in Removed Accounts.`,
+        });
+      } else {
+        setRemoveError(data.detail || 'Failed to remove tenant account.');
+        if (res.status === 401 || res.status === 403) {
+          verifySession();
+        }
+      }
+    } catch {
+      setRemoveError('Network error while removing tenant account.');
+    } finally {
+      setIsRemoving(false);
+    }
+  };
+
+  // Handle Restore Account (returns tenant in suspended state)
+  const handleRestoreTenant = async (tenant) => {
+    setActionLoadingId(tenant.id);
+    setActionMessage({ type: '', text: '' });
+    try {
+      const res = await apiFetch(`/api/platform/tenants/${encodeURIComponent(tenant.id)}/restore`, {
+        method: 'POST',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        await Promise.all([fetchTenants(), fetchRemovedTenants()]);
+        setActionMessage({
+          type: 'success',
+          text: `Tenant '${tenant.id}' restored in SUSPENDED state. Explicit reactivation is required before it can go live.`,
+        });
+      } else {
+        setActionMessage({ type: 'error', text: data.detail || 'Failed to restore tenant account.' });
+        if (res.status === 401 || res.status === 403) {
+          verifySession();
+        }
+      }
+    } catch {
+      setActionMessage({ type: 'error', text: 'Network error while restoring tenant account.' });
+    } finally {
+      setActionLoadingId(null);
+    }
   };
 
   // Handle Status Toggle (active <-> suspended)
@@ -552,6 +653,17 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
           </button>
           <button
             type="button"
+            data-testid="admin-nav-tab-card-studio"
+            className={`admin-nav-tab ${adminTab === 'card_studio' ? 'active' : ''}`}
+            onClick={() => setAdminTab('card_studio')}
+            role="tab"
+            aria-selected={adminTab === 'card_studio'}
+          >
+            <CardIcon size={16} />
+            <span>Digital Card Studio</span>
+          </button>
+          <button
+            type="button"
             data-testid="admin-nav-tab-appearance"
             className={`admin-nav-tab ${adminTab === 'appearance' ? 'active' : ''}`}
             onClick={() => setAdminTab('appearance')}
@@ -598,6 +710,13 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
               fetchTenants();
             }}
             onOpenCustomerPreview={(tid) => onNavigateToReview && onNavigateToReview(tid)}
+          />
+        ) : adminTab === 'card_studio' ? (
+          <AdminDigitalCardStudio
+            tenants={tenants}
+            selectedBusinessId={studioTenantId}
+            onChangeBusinessId={(tid) => setStudioTenantId(tid)}
+            onOpenCardPreview={(tid) => onNavigateToCard && onNavigateToCard(tid)}
           />
         ) : adminTab === 'appearance' ? (
           <AdminBusinessAppearance
@@ -728,13 +847,26 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
           <div className="admin-top-actions">
             <button
               type="button"
+              className={`vajra-btn ${showRemovedView ? 'vajra-btn-primary' : 'vajra-btn-secondary'}`}
+              data-testid="toggle-removed-accounts-btn"
+              onClick={() => setShowRemovedView((prev) => !prev)}
+              title="View and restore removed tenant accounts"
+            >
+              <TrashIcon size={16} />
+              <span>Removed Accounts ({removedTenants.length})</span>
+            </button>
+            <button
+              type="button"
               className="vajra-btn vajra-btn-secondary"
-              onClick={fetchTenants}
-              disabled={isLoadingTenants}
+              onClick={() => {
+                fetchTenants();
+                fetchRemovedTenants();
+              }}
+              disabled={isLoadingTenants || isLoadingRemoved}
               title="Refresh tenant list"
             >
               <RefreshIcon size={16} />
-              <span>{isLoadingTenants ? 'Refreshing…' : 'Refresh'}</span>
+              <span>{isLoadingTenants || isLoadingRemoved ? 'Refreshing…' : 'Refresh'}</span>
             </button>
             <button
               type="button"
@@ -751,12 +883,105 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
           </div>
         </div>
 
-        {/* Tenants Table */}
+        {/* Tenants Table or Removed Accounts Table */}
         {tenantError && (
           <div className="admin-alert admin-alert-danger" role="alert">
             ⚠️ {tenantError}
           </div>
         )}
+
+        {showRemovedView ? (
+          <div className="admin-table-container" data-testid="removed-accounts-section">
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--vajra-admin-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--vajra-admin-text)' }}>
+                  Removed Tenant Accounts ({removedTenants.length})
+                </h2>
+                <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--vajra-admin-text-muted)' }}>
+                  Soft-deleted accounts are blocked from logins and public access while preserving historical analytics, reviews, and audit logs. Restoring an account returns it in a suspended state.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="vajra-btn vajra-btn-sm vajra-btn-secondary"
+                onClick={() => setShowRemovedView(false)}
+              >
+                Back to Tenant Directory
+              </button>
+            </div>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Tenant ID &amp; Name</th>
+                  <th>Owner Account</th>
+                  <th>Removal Date</th>
+                  <th>Removed By</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {isLoadingRemoved && removedTenants.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="table-empty-cell">Loading removed accounts…</td>
+                  </tr>
+                ) : removedTenants.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="table-empty-cell">No removed tenant accounts.</td>
+                  </tr>
+                ) : (
+                  removedTenants.map((rt) => {
+                    const isRestoring = actionLoadingId === rt.id;
+                    const removedDateStr = rt.deleted_at
+                      ? new Date(rt.deleted_at * 1000).toLocaleString()
+                      : (rt.updated_at ? new Date(rt.updated_at * 1000).toLocaleString() : '—');
+                    return (
+                      <tr key={rt.id} className="tenant-row-suspended" data-testid={`removed-row-${rt.id}`}>
+                        <td className="tenant-identity-col" data-label="Tenant ID & Name">
+                          <div className="tenant-name-line">
+                            <strong>{rt.business_name}</strong>
+                            <span className="status-pill status-suspended">Removed</span>
+                          </div>
+                          <div className="tenant-id-line">
+                            <code>{rt.id}</code>
+                          </div>
+                        </td>
+                        <td className="tenant-owner-col" data-label="Owner Account">
+                          {rt.owner_email ? (
+                            <div className="owner-info">
+                              <span className="owner-email" title={rt.owner_email}>{rt.owner_email}</span>
+                              {rt.owner_name && <small>{rt.owner_name}</small>}
+                            </div>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td data-label="Removal Date">
+                          <span style={{ fontSize: '12.5px', color: 'var(--vajra-admin-text)' }}>{removedDateStr}</span>
+                        </td>
+                        <td data-label="Removed By">
+                          <span style={{ fontSize: '12.5px', color: 'var(--vajra-admin-text-muted)' }}>{rt.deleted_by || '—'}</span>
+                        </td>
+                        <td data-label="Actions">
+                          <button
+                            type="button"
+                            className="vajra-btn vajra-btn-sm vajra-btn-secondary"
+                            data-testid={`restore-account-${rt.id}`}
+                            disabled={isRestoring}
+                            onClick={() => handleRestoreTenant(rt)}
+                            title="Restore account into suspended state"
+                          >
+                            <RotateCcwIcon size={14} />
+                            <span>{isRestoring ? 'Restoring…' : 'Restore Account'}</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
 
         <div className="admin-table-container">
           <table className="admin-table">
@@ -796,6 +1021,7 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                 filteredTenants.map((t) => {
                   const pkgKey = getPackageKey(t.entitlements);
                   const isSuspended = t.status === 'suspended';
+                  const isActive = t.status === 'active';
                   const isActionLoading = actionLoadingId === t.id;
 
                   return (
@@ -960,6 +1186,22 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                             <BriefcaseIcon size={14} />
                             <span>Portal</span>
                           </button>
+                          <button
+                            type="button"
+                            className="vajra-btn vajra-btn-sm vajra-btn-danger"
+                            data-testid={`remove-account-${t.id}`}
+                            aria-label={`Remove Account ${t.id}`}
+                            disabled={isActionLoading || isActive}
+                            title={isActive ? 'Suspend this account before removing it.' : 'Remove Account'}
+                            onClick={() => {
+                              setRemoveModalTenant(t);
+                              setRemoveConfirmInput('');
+                              setRemoveError('');
+                            }}
+                          >
+                            <TrashIcon size={14} />
+                            <span>Remove</span>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -969,6 +1211,7 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             </tbody>
           </table>
         </div>
+        )}
         </>
         )}
       </main>
@@ -1353,6 +1596,95 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                 {confirmStatusTenant.status === 'active' ? 'Confirm Suspend' : 'Confirm Reactivate'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── REMOVE ACCOUNT CONFIRMATION MODAL ────────────────────────────── */}
+      {removeModalTenant && (
+        <div className="admin-modal-backdrop" onClick={() => !isRemoving && setRemoveModalTenant(null)}>
+          <div className="admin-modal admin-modal-confirm" role="dialog" aria-modal="true" data-testid="remove-account-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-header">
+              <div>
+                <h2>Remove Tenant Account</h2>
+                <p className="admin-modal-sub">
+                  Soft-delete suspended account from active operations
+                </p>
+              </div>
+              <button
+                type="button"
+                className="admin-modal-close"
+                onClick={() => !isRemoving && setRemoveModalTenant(null)}
+                aria-label="Close removal dialog"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="detail-section" style={{ marginBottom: '14px' }}>
+              <div className="detail-grid">
+                <div><strong>Business Name:</strong> {removeModalTenant.business_name}</div>
+                <div><strong>Tenant ID:</strong> <code>{removeModalTenant.id}</code></div>
+                <div><strong>Owner Email:</strong> {removeModalTenant.owner_email || 'No owner assigned'}</div>
+                <div>
+                  <strong>Current Status:</strong>{' '}
+                  <span className="status-pill status-suspended">{removeModalTenant.status}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="admin-alert admin-alert-danger" role="alert" style={{ marginBottom: '14px' }}>
+              This account is currently suspended and will be removed from normal operation. Owner logins and public access will remain blocked, while historical analytics, reviews, audit logs, and documents are preserved for audit and recovery.
+            </div>
+
+            <form onSubmit={handleConfirmRemoveTenant}>
+              <label className="admin-form-group" style={{ marginBottom: '12px' }}>
+                <span className="admin-label-text">
+                  Type <code>{removeModalTenant.id}</code> to confirm account removal
+                </span>
+                <input
+                  type="text"
+                  className="admin-input"
+                  data-testid="remove-confirm-input"
+                  value={removeConfirmInput}
+                  onChange={(e) => {
+                    setRemoveConfirmInput(e.target.value);
+                    if (removeError) setRemoveError('');
+                  }}
+                  placeholder={removeModalTenant.id}
+                  autoFocus
+                />
+              </label>
+
+              {removeError && (
+                <div className="admin-alert admin-alert-danger" role="alert" style={{ marginBottom: '12px' }}>
+                  {removeError}
+                </div>
+              )}
+
+              <div className="admin-modal-footer">
+                <button
+                  type="button"
+                  className="vajra-btn vajra-btn-secondary"
+                  onClick={() => setRemoveModalTenant(null)}
+                  disabled={isRemoving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="vajra-btn vajra-btn-danger"
+                  data-testid="confirm-account-removal-btn"
+                  disabled={
+                    isRemoving ||
+                    removeConfirmInput.trim().toLowerCase() !== removeModalTenant.id.toLowerCase()
+                  }
+                >
+                  <TrashIcon size={15} />
+                  <span>{isRemoving ? 'Removing…' : 'Confirm Account Removal'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
