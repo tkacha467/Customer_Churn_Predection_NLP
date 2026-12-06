@@ -1,7 +1,104 @@
 /**
- * VRAJA AI Digital Card — Appearance & Background Preset Registry
- * Provides curated, royalty-free background presets and brand accent options.
+ * VAJRA AI Digital Card — Appearance, URL Safety & Preset Helpers
+ * Provides curated, royalty-free background presets, brand accent helpers,
+ * and strict external/asset URL sanitization for the public card UI.
  */
+
+const SAFE_HEX_REGEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const EXPLICIT_SCHEME_REGEX = /^([a-zA-Z][a-zA-Z0-9+.-]*):/;
+
+/**
+ * Validates and normalizes an external http(s) URL before rendering links.
+ * Rejects dangerous protocols such as javascript:, data:, vbscript:, or file:.
+ */
+export function sanitizeExternalUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.startsWith('//')) return '';
+
+  const schemeMatch = trimmed.match(EXPLICIT_SCHEME_REGEX);
+  let candidate = trimmed;
+  if (schemeMatch) {
+    const scheme = schemeMatch[1].toLowerCase();
+    if (scheme !== 'http' && scheme !== 'https') {
+      return '';
+    }
+  } else {
+    candidate = `https://${trimmed}`;
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return '';
+    }
+    if (!parsed.hostname) {
+      return '';
+    }
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Extracts a clean display hostname (without www.) for safe http(s) links.
+ */
+export function extractDomainLabel(safeUrl) {
+  if (!safeUrl) return '';
+  try {
+    const parsed = new URL(safeUrl);
+    return parsed.hostname.replace(/^www\./i, '');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Validates relative image paths (/api/..., /uploads/...) or safe http(s) URLs.
+ */
+export function sanitizeAssetUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed.replace(/["'()<>]/g, '');
+  }
+  const external = sanitizeExternalUrl(trimmed);
+  return external ? external.replace(/["'()<>]/g, '') : '';
+}
+
+/**
+ * Validates a CSS hex color (#RGB or #RRGGBB) with a safe default fallback.
+ */
+export function sanitizeHexColor(rawColor, fallback = '#078BFF') {
+  if (!rawColor || typeof rawColor !== 'string') return fallback;
+  const trimmed = rawColor.trim();
+  if (!SAFE_HEX_REGEX.test(trimmed)) return fallback;
+  if (trimmed.length === 4) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toUpperCase();
+  }
+  return trimmed.toUpperCase();
+}
+
+export function hexToRgba(hexColor, alpha = 1) {
+  const safeHex = sanitizeHexColor(hexColor, '#078BFF');
+  const r = parseInt(safeHex.slice(1, 3), 16);
+  const g = parseInt(safeHex.slice(3, 5), 16);
+  const b = parseInt(safeHex.slice(5, 7), 16);
+  const clampedAlpha = Math.max(0, Math.min(1, Number(alpha) || 0));
+  return `rgba(${r}, ${g}, ${b}, ${clampedAlpha})`;
+}
+
+export function getContrastTextColor(hexColor) {
+  const safeHex = sanitizeHexColor(hexColor, '#078BFF');
+  const r = parseInt(safeHex.slice(1, 3), 16);
+  const g = parseInt(safeHex.slice(3, 5), 16);
+  const b = parseInt(safeHex.slice(5, 7), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.62 ? '#0F172A' : '#FFFFFF';
+}
 
 export const ACCENT_PRESETS = [
   { id: 'electric_blue', label: 'Electric Blue', hex: '#078BFF', border: '#078BFF' },
@@ -15,8 +112,8 @@ export const ACCENT_PRESETS = [
 export const BACKGROUND_PRESETS = [
   {
     id: 'default_navy',
-    name: 'VRAJA Midnight (Default)',
-    category: 'VRAJA Core',
+    name: 'VAJRA Midnight (Default)',
+    category: 'VAJRA Core',
     description: 'Layered midnight navy with subtle electric-blue ambiance',
     backgroundCss: 'linear-gradient(135deg, #061329 0%, #0b1f43 55%, #081a38 100%)',
     previewGradient: 'linear-gradient(135deg, #061329, #0b1f43, #078bff)',
@@ -83,17 +180,19 @@ export const BACKGROUND_PRESETS = [
  * Computes the hero header style based on cover photo, preset, and overlay opacity.
  */
 export function getHeaderBackgroundStyle(coverImagePath, presetId, overlayOpacity = 0.75) {
-  const safeOpacity = typeof overlayOpacity === 'number' && !isNaN(overlayOpacity)
-    ? Math.max(0.15, Math.min(0.95, overlayOpacity))
+  const numericOpacity = Number(overlayOpacity);
+  const safeOpacity = !Number.isNaN(numericOpacity)
+    ? Math.max(0.0, Math.min(0.95, numericOpacity))
     : 0.75;
 
-  const baseGradient = `linear-gradient(180deg, rgba(6, 19, 41, ${safeOpacity}) 0%, rgba(11, 31, 67, ${Math.min(0.98, safeOpacity + 0.12)}) 100%)`;
+  const baseGradient = `linear-gradient(180deg, rgba(6, 19, 41, ${safeOpacity}) 0%, rgba(11, 31, 67, ${Math.min(0.98, safeOpacity + 0.14)}) 100%)`;
 
-  // 1. If tenant uploaded a custom cover image or photo
-  if (coverImagePath && coverImagePath.trim()) {
-    const url = coverImagePath.trim();
+  // 1. If tenant uploaded a custom cover image or photo (validated against XSS/unsafe schemes)
+  const safeCoverUrl = sanitizeAssetUrl(coverImagePath);
+  if (safeCoverUrl) {
     return {
-      backgroundImage: `${baseGradient}, url("${url}")`,
+      backgroundColor: '#061329',
+      backgroundImage: `${baseGradient}, url("${safeCoverUrl}")`,
       backgroundSize: 'cover',
       backgroundPosition: 'center',
       backgroundRepeat: 'no-repeat',
@@ -105,21 +204,44 @@ export function getHeaderBackgroundStyle(coverImagePath, presetId, overlayOpacit
   if (preset) {
     if (preset.id === 'solid_navy') {
       return {
-        background: '#061329',
+        backgroundColor: '#061329',
+        backgroundImage: 'none',
       };
     }
     return {
+      backgroundColor: '#061329',
       backgroundImage: `${baseGradient}, ${preset.backgroundCss}`,
       backgroundSize: 'cover',
       backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat',
     };
   }
 
-  // 3. Default VRAJA Midnight fallback
+  // 3. Default VAJRA Midnight fallback
   const defaultPreset = BACKGROUND_PRESETS[0];
   return {
+    backgroundColor: '#061329',
     backgroundImage: `${baseGradient}, ${defaultPreset.backgroundCss}`,
     backgroundSize: 'cover',
     backgroundPosition: 'center',
+    backgroundRepeat: 'no-repeat',
+  };
+}
+
+/**
+ * Computes the outer ambient backdrop style matching the configured background preset.
+ */
+export function getViewportBackgroundStyle(presetId) {
+  const preset = BACKGROUND_PRESETS.find((p) => p.id === presetId);
+  if (!preset) return {};
+  if (preset.id === 'solid_navy') {
+    return {
+      backgroundColor: '#061329',
+      backgroundImage: 'none',
+    };
+  }
+  return {
+    backgroundColor: '#061329',
+    backgroundImage: preset.backgroundCss,
   };
 }

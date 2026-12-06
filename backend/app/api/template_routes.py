@@ -279,6 +279,15 @@ async def update_business_template_config(
             localized_content=req.localized_content,
             google_review_url=req.google_review_url
         )
+        if req.primary_accent:
+            tenant = store.get_tenant(business_id)
+            if tenant:
+                from backend.app.core.tenants.google_reviews import google_review_manager
+                google_review_manager.update_business_config(
+                    business_id=business_id,
+                    google_review_url=req.google_review_url if req.google_review_url is not None else tenant.get("review_url", ""),
+                    primary_accent=req.primary_accent,
+                )
         return {"status": "success", "data": updated}
     except Exception as e:
         logger.error(f"Failed to update template configuration for business '{business_id}': {e}")

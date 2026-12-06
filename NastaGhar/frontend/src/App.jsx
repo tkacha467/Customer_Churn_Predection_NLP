@@ -94,15 +94,33 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const navigateToProductB = (tenantId, editor = false) => {
-    const base = (import.meta.env.VITE_PRODUCT_B_BASE_URL || window.location.origin).replace(/\/+$/, '');
-    const route = editor ? `/owner/${encodeURIComponent(tenantId)}/card` : `/b/${encodeURIComponent(tenantId)}/card`;
-    window.location.assign(`${base}${route}`);
+  const getProductBBaseUrl = () => {
+    const envBase = import.meta.env.VITE_PRODUCT_B_BASE_URL;
+    if (envBase) return envBase.replace(/\/+$/, '');
+    if (['127.0.0.1', 'localhost'].includes(window.location.hostname)) {
+      return `${window.location.protocol}//${window.location.hostname}:5174`;
+    }
+    return window.location.origin.replace(/\/+$/, '');
+  };
+
+  const navigateToProductB = (tenantId) => {
+    const base = getProductBBaseUrl();
+    const targetTenant = tenantId || businessId || 'default_business';
+    const route = `/b/${encodeURIComponent(targetTenant)}/card`;
+    window.open(`${base}${route}`, '_blank', 'noopener,noreferrer');
   };
 
   const navigateToView = (view, preview = false) => {
-    if (view === 'card' || view === 'card-editor') {
-      navigateToProductB(businessId, view === 'card-editor');
+    if (view === 'card') {
+      navigateToProductB(businessId);
+      return;
+    }
+    if (view === 'card-editor') {
+      const targetPath = businessId !== 'default_business'
+        ? `/owner/${encodeURIComponent(businessId)}?tab=card-editor`
+        : '/owner?tab=card-editor';
+      window.history.pushState({}, '', targetPath);
+      setActiveView('owner');
       return;
     }
     setActiveView(view);
@@ -151,7 +169,7 @@ function App() {
           onSwitchToOwner={() => navigateToView('owner')}
         />
         <footer className="ng-footer">
-          <span>Powered by ChurnLens • Google Review Assistant</span>
+          <span>Powered by Vajra Tech</span>
         </footer>
       </div>
     );
@@ -162,9 +180,14 @@ function App() {
     <PortalSessionProvider initialBusinessId={businessId}>
       <PortalAuthGate initialBusinessId={businessId}>
         <UnifiedClientPortal
-          onPreviewReview={() => navigateToView('customer', true)}
-          onPreviewCard={() => navigateToProductB(businessId, false)}
-          onLaunchCardStudio={() => navigateToProductB(businessId, true)}
+          onPreviewReview={(tid) => {
+            const target = tid || businessId || 'default_business';
+            const reviewRoute = target !== 'default_business'
+              ? `/b/${encodeURIComponent(target)}/review?preview=true`
+              : '/review?preview=true';
+            window.open(reviewRoute, '_blank', 'noopener,noreferrer');
+          }}
+          onPreviewCard={(tid) => navigateToProductB(tid || businessId)}
         />
       </PortalAuthGate>
     </PortalSessionProvider>

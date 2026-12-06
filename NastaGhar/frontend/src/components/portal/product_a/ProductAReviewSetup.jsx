@@ -13,7 +13,6 @@ import {
   RefreshIcon,
   PlusIcon,
   CheckIcon,
-  ResetIcon,
   ExternalLinkIcon,
   ProfileIcon,
   CloseIcon,
@@ -188,7 +187,6 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
         description,
         google_review_url: googleReviewUrl,
         topics,
-        primary_accent: primaryAccent,
       };
 
       const res = await apiFetch(`/api/businesses/${encodeURIComponent(businessId)}/config`, {
@@ -251,20 +249,6 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
     const res = validateUrl(googleReviewUrl);
     setUrlValidation(res);
   };
-
-  const handleResetAccent = () => {
-    if (!canEdit) return;
-    setPrimaryAccent('#174D3A');
-  };
-
-  const presetSwatches = [
-    { label: 'VRAJA Emerald', value: '#174D3A' },
-    { label: 'Muted Gold', value: '#C6A66B' },
-    { label: 'Restaurant Sunset', value: '#f97316' },
-    { label: 'Deep Indigo', value: '#1E3A8A' },
-    { label: 'Crimson Wine', value: '#991B1B' },
-    { label: 'Classic Charcoal', value: '#26352D' },
-  ];
 
   if (isLoading) {
     return (
@@ -606,100 +590,19 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
           )}
         </AdminCard>
 
-        {/* SECTION 5: Customer Review Experience Theme & Live Preview Card */}
+        {/* SECTION 5: Read-Only Customer Review Experience Preview */}
         <AdminCard
-          title="Customer Review Experience Theme"
-          subtitle="Customize the primary accent color used in the customer-facing Google Review assistant (/review). The Owner Panel interface strictly retains the VRAJA AI emerald palette."
+          title="Customer Review Experience Preview (Platform-Managed Theme)"
+          subtitle="Theme, colors, and templates on the customer review flow (/review) are centrally configured by the VAJRA AI Platform Admin team."
         >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '28px', alignItems: 'start' }}>
-            
-            {/* Left Column: Theme Color Controls */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="vraja-form-group">
-                <label className="vraja-form-label">Primary Accent Color</label>
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                  <input
-                    type="color"
-                    value={primaryAccent}
-                    onChange={(e) => setPrimaryAccent(e.target.value)}
-                    disabled={!canEdit}
-                    style={{
-                      width: '44px',
-                      height: '42px',
-                      padding: '2px',
-                      border: '1px solid #D9E2DB',
-                      borderRadius: '8px',
-                      cursor: canEdit ? 'pointer' : 'default',
-                      backgroundColor: '#FFFFFF',
-                    }}
-                  />
-                  <input
-                    type="text"
-                    className="vraja-input"
-                    value={primaryAccent}
-                    onChange={(e) => setPrimaryAccent(e.target.value)}
-                    disabled={!canEdit}
-                    style={{ width: '130px', fontFamily: 'monospace', fontWeight: 600 }}
-                  />
-                  {canEdit && (
-                    <AdminButton
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleResetAccent}
-                      icon={<ResetIcon size={12} />}
-                      title="Reset customer accent to VRAJA Emerald"
-                    >
-                      Reset Default
-                    </AdminButton>
-                  )}
-                </div>
-                <span className="vraja-form-hint">
-                  Applied to buttons, star highlights, and headers on the guest review page.
-                </span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#174D3A' }}>
+                Centralized Brand &amp; Template Control
               </div>
-
-              {/* Preset Swatches */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: '#718078' }}>
-                  Recommended Color Presets:
-                </span>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  {presetSwatches.map((swatch) => (
-                    <button
-                      key={swatch.value}
-                      type="button"
-                      onClick={() => canEdit && setPrimaryAccent(swatch.value)}
-                      title={swatch.label}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        padding: '4px 10px',
-                        borderRadius: '6px',
-                        border: primaryAccent.toLowerCase() === swatch.value.toLowerCase() ? `2px solid ${swatch.value}` : '1px solid #D9E2DB',
-                        backgroundColor: '#FFFFFF',
-                        cursor: canEdit ? 'pointer' : 'default',
-                        fontSize: '12px',
-                        fontWeight: 500,
-                        color: '#26352D',
-                        boxShadow: primaryAccent.toLowerCase() === swatch.value.toLowerCase() ? `0 0 0 2px rgba(23, 77, 58, 0.2)` : 'none',
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: '12px',
-                          height: '12px',
-                          borderRadius: '50%',
-                          backgroundColor: swatch.value,
-                          display: 'inline-block',
-                        }}
-                      />
-                      {swatch.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <p style={{ margin: 0, fontSize: '13px', color: '#5F6F66', lineHeight: 1.55 }}>
+                Your customer-facing accent color ({primaryAccent}) and layout template are managed exclusively by VAJRA AI Administrators to guarantee consistent quality and security.
+              </p>
             </div>
 
             {/* Right Column: Authentic Live Customer Preview */}

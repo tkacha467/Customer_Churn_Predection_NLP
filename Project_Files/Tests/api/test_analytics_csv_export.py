@@ -131,8 +131,11 @@ def test_export_analytics_csv_empty_dataset(analytics_csv_env):
     assert "event_type" in lines[0]
 
 
-def test_export_analytics_csv_scoped_to_tenant(analytics_csv_env):
+def test_export_analytics_csv_scoped_to_tenant(analytics_csv_env, monkeypatch):
     """Verifies strict tenant isolation: Tenant A only sees Tenant A events."""
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("VAJRA_SIMULATE_PRODUCTION_EVENT", "1")
+    monkeypatch.setenv("ALLOW_LOCALHOST_CUSTOMER_ANALYTICS", "true")
     store = analytics_csv_env["store"]
     now = analytics_csv_env["base_time"]
 
@@ -165,8 +168,11 @@ def test_export_analytics_csv_scoped_to_tenant(analytics_csv_env):
     assert res_cross.status_code == 403
 
 
-def test_export_analytics_csv_formula_injection_defense(analytics_csv_env):
+def test_export_analytics_csv_formula_injection_defense(analytics_csv_env, monkeypatch):
     """Verifies that cells starting with =, +, -, @, \\t are escaped with a leading quote."""
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("VAJRA_SIMULATE_PRODUCTION_EVENT", "1")
+    monkeypatch.setenv("ALLOW_LOCALHOST_CUSTOMER_ANALYTICS", "true")
     store = analytics_csv_env["store"]
     now = analytics_csv_env["base_time"]
 

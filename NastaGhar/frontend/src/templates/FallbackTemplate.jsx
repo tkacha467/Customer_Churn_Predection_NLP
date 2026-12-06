@@ -18,8 +18,6 @@ export default function FallbackTemplate({ templateData, journeyState }) {
     setNothingSpecific,
     personalNote,
     setPersonalNote,
-    touchpointLabel,
-    touchpointValue,
     ideas,
     loadingIdeas,
     selectedIdeaId,
@@ -28,6 +26,10 @@ export default function FallbackTemplate({ templateData, journeyState }) {
     setDraftReview,
     onDirectGoogleHandoff,
     onOpenPrivateFeedback,
+    showFeedbackChoice = false,
+    onDismissFeedbackChoice = () => {},
+    privateSent = false,
+    localizeTopic = (lbl) => lbl,
     language,
     t,
   } = journeyState;
@@ -39,11 +41,6 @@ export default function FallbackTemplate({ templateData, journeyState }) {
     <div className="vt-template vt-fallback-container" style={{ maxWidth: '640px', margin: '0 auto', padding: '16px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
       <header className="vt-header" style={{ textAlign: 'center', marginBottom: '24px' }}>
         <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0F172A', margin: '0 0 6px 0' }}>{bizName}</h1>
-        {touchpointValue && (
-          <span style={{ fontSize: '0.85rem', color: '#64748B', backgroundColor: '#F1F5F9', padding: '3px 10px', borderRadius: '12px' }}>
-            {touchpointLabel}: {touchpointValue}
-          </span>
-        )}
       </header>
 
       {/* Rating Section */}
@@ -89,6 +86,21 @@ export default function FallbackTemplate({ templateData, journeyState }) {
         <div style={{ fontSize: '1rem', fontWeight: 600, color: '#475569' }}>
           {ratingLabel?.emoji} {ratingLabel?.text}
         </div>
+        {showFeedbackChoice && !privateSent && (
+          <div style={{ marginTop: '12px', padding: '12px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #CBD5E1', textAlign: 'left' }}>
+            <p style={{ margin: '0 0 8px 0', fontSize: '0.86rem', color: '#334155' }}>
+              {t.feedbackChoiceQuestion || 'We value your feedback. Would you also like to share a private message with the business?'}
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <button type="button" onClick={onOpenPrivateFeedback} style={{ padding: '6px 12px', borderRadius: '8px', border: `1px solid ${accent}`, background: `${accent}14`, color: accent, fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}>
+                {t.yesSendFeedback || 'Yes, send private feedback'}
+              </button>
+              <button type="button" onClick={onDismissFeedbackChoice} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer' }}>
+                {t.noContinue || 'No, continue'}
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Topics Section */}
@@ -117,7 +129,7 @@ export default function FallbackTemplate({ templateData, journeyState }) {
                 }}
               >
                 <span>{top.icon}</span>
-                <span>{top.label}</span>
+                <span>{localizeTopic(top.label)}</span>
               </button>
             );
           })}
@@ -195,6 +207,9 @@ export default function FallbackTemplate({ templateData, journeyState }) {
         >
           {t.sendPrivateNote}
         </button>
+        <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', fontSize: '0.75rem', color: '#64748B' }}>
+          <span>Powered by Vajra Tech</span>
+        </div>
       </footer>
     </div>
   );

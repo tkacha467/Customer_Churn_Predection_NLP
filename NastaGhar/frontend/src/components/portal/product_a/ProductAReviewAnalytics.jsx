@@ -37,11 +37,11 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
     reviews_copied: 0,
     qr_scans: 0,
     conversion_rate_percent: 0,
-    rating_overview: { average_rating: 5.0, total_ratings: 0, distribution: {} },
+    rating_overview: { average_rating: null, total_ratings: 0, distribution: {} },
     rating_distribution: {},
     sentiment_distribution: {},
-    peak_usage_time: '13:00 – 14:00',
-    busiest_day: 'Sunday',
+    peak_usage_time: 'No data yet',
+    busiest_day: 'No data yet',
     timezone: 'Asia/Kolkata',
     hourly_distribution: {},
     weekly_distribution: {},
@@ -367,7 +367,31 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
           </div>
         )}
 
-        {/* Core Metrics Overview */}
+        {!errorMsg && analytics?.provenance_summary?.has_unverified_historical_data && (
+          <div
+            role="note"
+            data-testid="historical-provenance-warning"
+            style={{
+              padding: '12px 16px',
+              backgroundColor: '#FEF7E6',
+              border: '1px solid #F9DF9C',
+              borderRadius: '8px',
+              color: '#945B09',
+              fontSize: '13px',
+              lineHeight: 1.5,
+            }}
+          >
+            <strong>Historical Provenance Notice:</strong>{' '}
+            {analytics.provenance_summary.historical_warning ||
+              'Historical records created before server-side event provenance tracking have unknown origin and are not confirmed customer activity.'}{' '}
+            ({analytics.provenance_summary.historical_unknown_events} unverified legacy event
+            {analytics.provenance_summary.historical_unknown_events === 1 ? '' : 's'} in range.)
+          </div>
+        )}
+
+        {/* Core Metrics Overview (hidden when API fails to avoid displaying false zeros) */}
+        {!errorMsg && (
+          <>
         <div className="vraja-kpi-grid">
           <AdminKpi
             label="QR Sessions Scanned"
@@ -391,13 +415,35 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
             icon={<span>⭐</span>}
             goldIcon
           />
-          <AdminKpi
-            label="Draft-to-Maps Conversion"
-            value={`${analytics.conversion_rate_percent || 0}%`}
-            trend="Completion rate"
-            trendDirection="positive"
-            icon={<span>🎯</span>}
-          />
+          {(() => {
+            const eligibleGen = analytics.eligible_generation_sessions ?? 0;
+            const totalGen = analytics.total_generations || 0;
+            const hasVerified = eligibleGen > 0;
+            const label = hasVerified
+              ? 'Draft-to-Link Conversion'
+              : totalGen > 0
+                ? 'Google Clicks / Drafts'
+                : 'Draft-to-Link Conversion';
+            const rateValue = hasVerified
+              ? (analytics.conversion_rate_percent ?? 0)
+              : totalGen > 0
+                ? (analytics.volume_conversion_rate_percent ?? ((analytics.google_clicks || 0) / totalGen) * 100)
+                : 0;
+            const trendText = hasVerified
+              ? `${analytics.eligible_handoff_sessions ?? 0} of ${eligibleGen} sessions`
+              : totalGen > 0
+                ? 'Volume ratio (no session funnel)'
+                : 'No drafts in period';
+            return (
+              <AdminKpi
+                label={label}
+                value={`${Number(rateValue).toFixed(1)}%`}
+                trend={trendText}
+                trendDirection="positive"
+                icon={<span>🎯</span>}
+              />
+            );
+          })()}
         </div>
 
         {/* Hourly Usage Analysis (24-Hour Distribution) */}
@@ -513,7 +559,13 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
         </div>
 
         {/* Customer Rating Distribution */}
-        <AdminCard title="Customer Rating Distribution" subtitle="5★ down to 1★ review rating breakdown">
+        <AdminCard
+          title="Customer Rating Distribution"
+          subtitle={
+            analytics.rating_overview?.source_note ||
+            'Customer-selected ratings during review assistant sessions (deduplicated per session; not published Google reviews)'
+          }
+        >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '14px' }}>
             {[5, 4, 3, 2, 1].map((stars) => {
               const count = (analytics.rating_distribution || {})[String(stars)] || 0;
@@ -545,6 +597,8 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
             })}
           </div>
         </AdminCard>
+          </>
+        )}
       </div>
     </div>
   );

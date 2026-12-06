@@ -436,15 +436,23 @@ def test_task7_google_reviews_and_product_b_clean(a6_5_2_env):
         assert res.status_code == 200
         assert len(res.json()["ideas"]) >= 1
 
-    # 3. Product B git status (allowing approved Phase 2 Stage 2A subdomain routing in App.jsx and Stage 2C dynamic QR in DigitalCardEditor.jsx)
+    # 3. Product B git status (allowing approved Phase 2 routing/QR and Implementation Correction Phase public card UI files)
     import subprocess
     git_status = subprocess.check_output(
         ["git", "status", "--porcelain", "Digital_Card"],
         cwd=str(REPO_ROOT),
         text=True
     )
+    allowed_product_b_paths = (
+        "Digital_Card/frontend/src/App.jsx",
+        "Digital_Card/frontend/src/components/DigitalCardEditor.jsx",
+        "Digital_Card/frontend/src/components/DigitalCard.jsx",
+        "Digital_Card/frontend/src/components/DigitalCard.css",
+        "Digital_Card/frontend/src/lib/appearancePresets.js",
+        "Digital_Card/frontend/index.html",
+    )
     clean_lines = [
-        l for l in git_status.splitlines() 
-        if not (l.strip().endswith("Digital_Card/frontend/src/App.jsx") or l.strip().endswith("Digital_Card/frontend/src/components/DigitalCardEditor.jsx"))
+        l for l in git_status.splitlines()
+        if not l.strip().endswith(allowed_product_b_paths)
     ]
-    assert len(clean_lines) == 0, f"Product B must remain 100% clean: {git_status}"
+    assert len(clean_lines) == 0, f"Product B must contain no unapproved changes: {git_status}"

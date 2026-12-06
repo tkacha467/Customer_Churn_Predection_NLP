@@ -1458,6 +1458,50 @@ class TemplateRepository:
 
         return self.get_or_create_business_config(business_id)
 
+    def sync_review_studio_accent(self, business_id: str, primary_accent: str) -> None:
+        """Synchronizes primary accent color inside any existing review_ui_studios config JSON."""
+        clean_accent = (primary_accent or "").strip()
+        if not clean_accent:
+            return
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            tbl = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_ui_studios'"
+            ).fetchone()
+            if not tbl:
+                return
+            row = db.execute(
+                "SELECT draft_config_json, published_config_json FROM review_ui_studios WHERE business_id = ?",
+                (business_id,),
+            ).fetchone()
+            if not row:
+                return
+            updates = []
+            params: List[Any] = []
+            for col in ("draft_config_json", "published_config_json"):
+                raw_json = row[col]
+                if not raw_json:
+                    continue
+                try:
+                    cfg = json.loads(raw_json)
+                except Exception:
+                    continue
+                if isinstance(cfg, dict):
+                    theme = cfg.setdefault("theme", {})
+                    theme["primary_color"] = clean_accent
+                    theme["primary_accent"] = clean_accent
+                    theme["button_color"] = clean_accent
+                    updates.append(f"{col} = ?")
+                    params.append(json.dumps(cfg))
+            if updates:
+                updates.append("updated_at = ?")
+                params.append(time.time())
+                params.append(business_id)
+                db.execute(
+                    f"UPDATE review_ui_studios SET {', '.join(updates)} WHERE business_id = ?",
+                    tuple(params),
+                )
+
     def _resolve_unassigned_template_meta(self, category: Optional[str]) -> Dict[str, Any]:
         """Resolve an industry-appropriate fallback template when no active assignment exists."""
         from backend.app.core.industry_registry import resolve_industry
@@ -1565,12 +1609,142 @@ class TemplateRepository:
         """
         with self._connect() as db:
             db.row_factory = sqlite3.Row
+            tenant_cols = {c[1] for c in db.execute("PRAGMA table_info(tenants)").fetchall()}
             tenant = db.execute("SELECT * FROM tenants WHERE id = ?", (business_id,)).fetchone()
+            if not tenant and "slug" in tenant_cols:
+                tenant = db.execute("SELECT * FROM tenants WHERE slug = ?", (business_id,)).fetchone()
             if not tenant:
                 # Case C: Nonexistent business ID -> Raise ValueError (mapped to HTTP 404)
                 raise ValueError(f"Business '{business_id}' not found")
 
             t_dict = dict(tenant)
+
+        # Fetch optional client-managed content (enabled aspects & offerings only — never touches design/theme)
+        client_content = None
+        try:
+            from backend.app.core.database.review_content_storage import ReviewContentRepository
+            content_repo = ReviewContentRepository(self._connect)
+            client_content = content_repo.get_public_enabled_content(t_dict["id"])
+        except Exception:
+            client_content = None
+
+        # 0. Check for published Multi-Industry Review UI Studio configuration first
+        try:
+            from backend.app.core.database.review_studio_storage import ReviewStudioRepository
+            studio_repo = ReviewStudioRepository(self._connect)
+            pub_studio = studio_repo.get_published_studio_for_public(t_dict["id"])
+        except Exception:
+            pub_studio = None
+
+        if pub_studio:
+            s_cfg = pub_studio["config"]
+            s_theme = dict(s_cfg.get("theme") or {})
+            s_branding = dict(s_cfg.get("branding") or {})
+            s_layout = dict(s_cfg.get("layout") or {})
+            s_tpl = pub_studio["template"]
+            s_cat = pub_studio["category"]
+
+            # Normalize camelCase + snake_case theme keys for seamless frontend consumption
+            primary_col = s_theme.get("primary_color") or s_theme.get("primary_accent") or "#1B4332"
+            secondary_col = s_theme.get("secondary_color") or s_theme.get("secondary_accent") or "#C5A059"
+            bg_col = s_theme.get("background_color") or "#FAF7F2"
+            surf_col = s_theme.get("card_surface_color") or "#FFFFFF"
+            txt_col = s_theme.get("text_color") or "#1A241E"
+            btn_col = s_theme.get("button_color") or primary_col
+            border_col = s_theme.get("border_color") or "#E5DEC9"
+            logo_url = s_branding.get("logo_url") or pub_studio["tenant"].get("_shared_logo", "")
+            cover_url = s_branding.get("cover_image_url") or ""
+
+            theme_out = {
+                **s_theme,
+                "primary_accent": primary_col,
+                "primaryAccent": primary_col,
+                "primary_color": primary_col,
+                "primaryColor": primary_col,
+                "secondary_accent": secondary_col,
+                "secondaryAccent": secondary_col,
+                "secondary_color": secondary_col,
+                "secondaryColor": secondary_col,
+                "background_color": bg_col,
+                "backgroundColor": bg_col,
+                "card_surface_color": surf_col,
+                "cardSurfaceColor": surf_col,
+                "text_color": txt_col,
+                "textColor": txt_col,
+                "button_color": btn_col,
+                "buttonColor": btn_col,
+                "border_color": border_col,
+                "borderColor": border_col,
+                "logo_url": logo_url,
+                "cover_image_url": cover_url,
+            }
+            branding_out = {
+                **s_branding,
+                "logo_url": logo_url,
+                "logoUrl": logo_url,
+                "cover_image_url": cover_url,
+                "coverImageUrl": cover_url,
+                "cover_position": s_branding.get("cover_position", "50% 50%"),
+                "coverPosition": s_branding.get("cover_position", "50% 50%"),
+                "cover_zoom": float(s_branding.get("cover_zoom", 1.0) or 1.0),
+                "coverZoom": float(s_branding.get("cover_zoom", 1.0) or 1.0),
+                "cover_height": s_branding.get("cover_height", "standard"),
+                "coverHeight": s_branding.get("cover_height", "standard"),
+                "tagline": s_branding.get("tagline", ""),
+            }
+            eff_url = (
+                s_cfg.get("google_review_url")
+                or t_dict.get("review_url")
+                or (
+                    "https://search.google.com/local/writereview?placeid=ChIJZeK7NwDLWTkR1pOxt51jLro"
+                    if t_dict["id"] in ("default_business", "nasta_ghar")
+                    else ""
+                )
+            )
+            compat_flags = {"legacy_experience": "nasta_ghar_canvas_world"} if t_dict["id"] in ("default_business", "nasta_ghar") else None
+
+            return {
+                "businessId": t_dict["id"],
+                "businessName": s_cfg.get("business_name") or t_dict.get("business_name", "Nasta Ghar"),
+                "category": s_cat.get("name") or t_dict.get("category", "Restaurant"),
+                "googleReviewUrl": eff_url,
+                "antiGatingCompliant": True,
+                "industry": {
+                    "slug": s_cat.get("canonical_industry_id") or s_cat.get("slug", "restaurant"),
+                    "studioCategorySlug": s_cat.get("slug", "restaurant"),
+                    "name": s_cat.get("name", "Restaurant"),
+                    "icon": s_cat.get("icon", "🍽️"),
+                },
+                "template": {
+                    "id": s_tpl["id"],
+                    "name": s_tpl["name"],
+                    "slug": s_tpl.get("slug") or s_tpl["id"],
+                    "design_direction": s_tpl.get("design_direction", "classic"),
+                    "is_studio_template": True,
+                    "version": str(s_tpl.get("version", "1.0.0")),
+                },
+                "theme": theme_out,
+                "layout": s_layout,
+                "branding": branding_out,
+                "industryVisual": s_cfg.get("industry_visual", {}),
+                "studioVersion": pub_studio.get("published_version", 1),
+                "components": list(s_cfg.get("components") or [
+                    "business_header", "rating_selector", "topic_selector",
+                    "personal_note", "ai_suggestions", "review_editor",
+                    "google_handoff", "private_feedback",
+                ]),
+                "topics": (
+                    [{"label": a["label"], "icon": a.get("icon", "✨"), "description": a.get("description", "")} for a in client_content["aspects"]]
+                    if client_content and len(client_content.get("aspects") or []) > 0
+                    else (s_cfg.get("topics") or RESTAURANT_DEFAULT_TOPICS)
+                ),
+                "catalogItems": client_content["items"] if client_content else [],
+                "ratingLabels": s_cfg.get("rating_labels") or {},
+                "experienceLabels": s_cfg.get("experience_labels") or {},
+                "localizedContent": s_cfg.get("localized_content") or {},
+                "compatibility_flags": compat_flags,
+                "compatibilityFlags": compat_flags,
+            }
 
         # 1. Resolve exact pinned template assignment for this tenant
         assignment = self.get_active_business_assignment(t_dict["id"])
@@ -1600,9 +1774,21 @@ class TemplateRepository:
         default_topics = template_config.get("topics", RESTAURANT_DEFAULT_TOPICS)
         effective_topics = biz_cfg.get("custom_topics") if (biz_cfg.get("custom_topics") and len(biz_cfg["custom_topics"]) > 0) else default_topics
 
-        # 4. Compute effective theme
+        # 4. Compute effective theme (prefer newest update if tenants & business_configurations differ)
         base_theme = template_config.get("theme", {})
-        effective_accent = biz_cfg.get("primary_accent") or t_dict.get("primary_accent") or base_theme.get("primary_accent") or base_theme.get("primaryAccent", "#1B4332")
+        tenant_accent = (t_dict.get("primary_accent") or "").strip()
+        cfg_accent = (biz_cfg.get("primary_accent") or "").strip()
+        tenant_updated = float(t_dict.get("updated_at") or 0.0)
+        cfg_updated = float(biz_cfg.get("updated_at") or 0.0)
+        if tenant_accent and tenant_updated > cfg_updated:
+            effective_accent = tenant_accent
+        else:
+            effective_accent = (
+                cfg_accent
+                or tenant_accent
+                or base_theme.get("primary_accent")
+                or base_theme.get("primaryAccent", "#1B4332")
+            )
         theme_merged = {
             **base_theme,
             "primary_accent": effective_accent,
@@ -1659,7 +1845,12 @@ class TemplateRepository:
                 "personal_note", "ai_suggestions", "review_editor",
                 "google_handoff", "private_feedback"
             ])) if "google_handoff" in template_config.get("components", ["google_handoff"]) else list(template_config.get("components", [])) + ["google_handoff"],
-            "topics": effective_topics,
+            "topics": (
+                [{"label": a["label"], "icon": a.get("icon", "✨"), "description": a.get("description", "")} for a in client_content["aspects"]]
+                if client_content and len(client_content.get("aspects") or []) > 0
+                else effective_topics
+            ),
+            "catalogItems": client_content["items"] if client_content else [],
             "ratingLabels": template_config.get("rating_labels") or template_config.get("ratingLabels", {}),
             "experienceLabels": template_config.get("experience_labels") or template_config.get("experienceLabels", {}),
             "localizedContent": merged_localized,

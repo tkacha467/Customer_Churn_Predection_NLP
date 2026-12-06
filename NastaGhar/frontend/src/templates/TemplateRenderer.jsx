@@ -1,5 +1,6 @@
 import React, { Component } from 'react';
 import { resolveTemplateComponent } from './registry';
+import DynamicStudioTemplate from './DynamicStudioTemplate';
 import FallbackTemplate from './FallbackTemplate';
 import './templates.css';
 
@@ -35,13 +36,22 @@ class TemplateErrorBoundary extends Component {
  * Normalizes template configuration and mounts the exact visual skin
  * passing the complete 7-stage review journey state and callbacks.
  */
-export default function TemplateRenderer({ templateData, journeyState }) {
-  const ResolvedComponent = resolveTemplateComponent(templateData);
+export default function TemplateRenderer({ templateData, journeyState, previewViewport }) {
+  const isStudio = Boolean(
+    templateData?.template?.is_studio_template ||
+    templateData?.layout?.layout_variant ||
+    templateData?.branding
+  );
+  const ResolvedComponent = isStudio ? DynamicStudioTemplate : resolveTemplateComponent(templateData);
 
   return (
     <TemplateErrorBoundary templateData={templateData} journeyState={journeyState}>
       <div className="vt-renderer-wrapper" data-template-slug={templateData?.template?.slug || 'default'}>
-        <ResolvedComponent templateData={templateData} journeyState={journeyState} />
+        <ResolvedComponent
+          templateData={templateData}
+          journeyState={journeyState}
+          previewViewport={previewViewport}
+        />
       </div>
     </TemplateErrorBoundary>
   );

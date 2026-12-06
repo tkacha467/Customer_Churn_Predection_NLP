@@ -101,6 +101,8 @@ from backend.app.schemas import (
     SharedBusinessProfileResponse,
     SharedBusinessProfileUpdateRequest,
     SharedBusinessLogoUploadResponse,
+    TenantAppearanceResponse,
+    TenantAppearanceUpdateRequest,
     DocumentMetadataResponse,
     DocumentUpdateRequest,
     PublicDigitalCardResponse,
@@ -110,6 +112,7 @@ from backend.app.api.service import review_service
 from backend.app.core.tenants.google_reviews import google_review_manager
 from backend.app.core.auth.auth import (
     OWNER_COOKIE,
+    ADMIN_COOKIE,
     SESSION_TTL_SECONDS,
     DUMMY_SCRYPT_HASH,
     TenantContext,
@@ -404,9 +407,10 @@ async def owner_login(req: OwnerLoginRequest, request: Request, response: Respon
         user_agent=request.headers.get("user-agent", "")
     )
 
-    # Set secure, HTTP-only cookie
+    # Set secure, HTTP-only cookie scoped cleanly to avoid cross-tab owner/admin collisions
+    target_cookie = ADMIN_COOKIE if (req.session_scope == "admin" and is_admin) else OWNER_COOKIE
     response.set_cookie(
-        OWNER_COOKIE,
+        target_cookie,
         raw_token,
         max_age=SESSION_TTL_SECONDS,
         httponly=True,
@@ -475,24 +479,87 @@ async def owner_session(ctx: TenantContext = Depends(require_auth_context)):
     )
 
 
-@router.post("/auth/logout")
-async def owner_logout(request: Request, response: Response):
-    token = request.cookies.get(OWNER_COOKIE)
-    if not token:
-        auth_header = request.headers.get("authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
-    if token:
-        store = get_store()
-        store.revoke_session(hash_token(token))
+@router.get("/auth/session-status", response_model=AuthSessionResponse)
+async def owner_session_status(
+    request: Request,
+    scope: Optional[str] = Query(None, description="Session cookie preference: 'owner' or 'admin'"),
+):
+    """Non-failing browser session probe returning 200 {authenticated: false} when signed out."""
+    norm_scope = (scope or "").strip().lower()
+    prefer_admin = norm_scope == "admin"
+    strict_scope = norm_scope in ("owner", "admin")
+    ctx = get_optional_auth_context(request, prefer_admin=prefer_admin, strict_scope=strict_scope)
+    if not ctx or (prefer_admin and not ctx.is_platform_admin):
+        return AuthSessionResponse(
+            authenticated=False,
+            user=None,
+            active_tenant=None,
+            available_tenants=[],
+        )
 
-    response.delete_cookie(
-        OWNER_COOKIE,
-        path="/",
-        httponly=True,
-        secure=is_cookie_secure(),
-        samesite="lax",
+    store = get_store()
+    memberships = store.list_user_memberships(ctx.user_id)
+    tenant_record = store.get_tenant(ctx.tenant_id)
+    business_name = tenant_record.get("business_name", ctx.tenant_id) if tenant_record else ctx.tenant_id
+
+    available = [
+        TenantInfo(
+            id=m["tenant_id"],
+            business_name=m.get("business_name", m["tenant_id"]),
+            role=m["role"],
+        )
+        for m in memberships
+    ]
+
+    return AuthSessionResponse(
+        authenticated=True,
+        user=UserResponse(
+            id=ctx.user_id,
+            email=ctx.email,
+            display_name=ctx.display_name,
+            is_platform_admin=ctx.is_platform_admin,
+        ),
+        active_tenant=TenantInfo(
+            id=ctx.tenant_id,
+            business_name=business_name,
+            role=ctx.role,
+        ),
+        available_tenants=available,
     )
+
+
+@router.post("/auth/logout")
+async def owner_logout(
+    request: Request,
+    response: Response,
+    scope: Optional[str] = Query(None, description="Optional logout scope: 'owner' or 'admin'"),
+):
+    norm_scope = (scope or "").strip().lower()
+    if norm_scope == "admin":
+        cookie_targets = (ADMIN_COOKIE,)
+    elif norm_scope == "owner":
+        cookie_targets = (OWNER_COOKIE,)
+    else:
+        cookie_targets = (OWNER_COOKIE, ADMIN_COOKIE)
+
+    store = get_store()
+    for cookie_name in cookie_targets:
+        tok = request.cookies.get(cookie_name)
+        if tok:
+            store.revoke_session(hash_token(tok))
+        response.delete_cookie(
+            cookie_name,
+            path="/",
+            httponly=True,
+            secure=is_cookie_secure(),
+            samesite="lax",
+        )
+
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.startswith("Bearer "):
+        bearer_tok = auth_header[7:].strip()
+        if bearer_tok:
+            store.revoke_session(hash_token(bearer_tok))
     return {"authenticated": False}
 
 
@@ -682,7 +749,49 @@ def _resolve_tenant_review_context(business_id: str, endpoint: str = "reviews") 
         if raw_u and not is_safe_google_review_url(raw_u):
             info["review_url"] = "https://maps.google.com"
             info["is_configured"] = False
+
+    try:
+        store = get_store()
+        content_repo = getattr(store, "content_repo", None)
+        if content_repo is not None:
+            enabled_content = content_repo.get_public_enabled_content(target_id)
+            if enabled_content:
+                merged_topics: List[str] = []
+                for asp in enabled_content.get("aspects", []):
+                    lbl = str(asp.get("label") or "").strip()
+                    if lbl and lbl not in merged_topics:
+                        merged_topics.append(lbl)
+                for itm in enabled_content.get("items", []):
+                    nm = str(itm.get("name") or "").strip()
+                    if nm and nm not in merged_topics:
+                        merged_topics.append(nm)
+                if merged_topics:
+                    info["topics"] = merged_topics
+    except Exception:
+        pass
+
     return info
+
+
+def _resolve_request_language(req: BaseModel, request: Request) -> None:
+    """When language is omitted from request payload, infer from Accept-Language header cleanly."""
+    try:
+        if "language" in getattr(req, "model_fields_set", set()):
+            return
+        header_val = (request.headers.get("accept-language") or "").lower()
+        for part in header_val.split(","):
+            code = part.split(";")[0].strip()
+            if code.startswith("gu"):
+                req.language = "gujarati"
+                return
+            if code.startswith("hi"):
+                req.language = "hindi"
+                return
+            if code.startswith("en"):
+                req.language = "english"
+                return
+    except Exception:
+        pass
 
 
 def _enforce_customer_rate_limit(
@@ -773,6 +882,7 @@ async def get_review_ideas(
                 status_code=403,
                 detail="Customer session does not match requested business."
             )
+    _resolve_request_language(req, request)
     _enforce_customer_rate_limit("ideas", request, business_id=req.business_id, session_ctx=session_ctx)
     info = _resolve_tenant_review_context(req.business_id, endpoint="ideas")
     sess_jti, sess_exp = _session_ctx_meta(session_ctx)
@@ -792,6 +902,7 @@ async def get_review_ideas(
                 session_jti=sess_jti,
                 session_expires_at=sess_exp,
                 is_disconnected=is_disc,
+                request_host=request.headers.get("host") or request.url.hostname,
             ),
         )
     except HTTPException:
@@ -832,6 +943,7 @@ async def generate_review(
                 status_code=403,
                 detail="Customer session does not match requested business."
             )
+    _resolve_request_language(req, request)
     client_ip = get_client_ip(request)
     _enforce_customer_rate_limit("generate", request, business_id=req.business_id, session_ctx=session_ctx)
     info = _resolve_tenant_review_context(req.business_id, endpoint="generate")
@@ -853,6 +965,7 @@ async def generate_review(
                 session_jti=sess_jti,
                 session_expires_at=sess_exp,
                 is_disconnected=is_disc,
+                request_host=request.headers.get("host") or request.url.hostname,
             ),
         )
     except HTTPException:
@@ -940,12 +1053,18 @@ async def issue_preview_token(
     if not ctx.is_platform_admin and ctx.tenant_id != target_id:
         raise HTTPException(status_code=403, detail="Cannot issue preview token for an unrelated tenant.")
 
-    token = create_preview_token(
-        tenant_id=target_id,
-        user_id=ctx.user_id,
-        role=ctx.role,
-        is_admin=ctx.is_platform_admin,
-    )
+    try:
+        token = create_preview_token(
+            tenant_id=target_id,
+            user_id=ctx.user_id,
+            role=ctx.role,
+            is_admin=ctx.is_platform_admin,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Preview signing key is not configured for this environment.",
+        ) from exc
     traffic_src = "internal_admin" if ctx.is_platform_admin else "preview"
     return PreviewTokenResponse(
         preview_token=token,
@@ -1010,12 +1129,24 @@ async def create_review_session(req: ReviewSessionCreateRequest, request: Reques
     if traffic_source == "customer":
         auth_ctx = get_optional_auth_context(request)
         if auth_ctx:
-            if auth_ctx.is_platform_admin:
-                traffic_source = "internal_admin"
-                verified_token = create_preview_token(target_id, auth_ctx.user_id, auth_ctx.role, is_admin=True)
-            elif auth_ctx.tenant_id == target_id:
-                traffic_source = "preview"
-                verified_token = create_preview_token(target_id, auth_ctx.user_id, auth_ctx.role, is_admin=False)
+            is_admin_ctx = bool(auth_ctx.is_platform_admin)
+            if is_admin_ctx or auth_ctx.tenant_id == target_id:
+                traffic_source = "internal_admin" if is_admin_ctx else "preview"
+                try:
+                    verified_token = create_preview_token(
+                        target_id, auth_ctx.user_id, auth_ctx.role, is_admin=is_admin_ctx
+                    )
+                except RuntimeError as exc:
+                    env_name = os.getenv("ENVIRONMENT", "").strip().lower()
+                    if env_name in ("production", "staging"):
+                        raise HTTPException(
+                            status_code=503,
+                            detail="Preview signing key is not configured for this environment.",
+                        ) from exc
+                    logger.warning(
+                        f"Optional preview_token signing skipped in '{env_name or 'unconfigured'}' "
+                        f"environment (session traffic_source='{traffic_source}' remains enforced server-side): {exc}"
+                    )
 
     # Note: Client-supplied unauthenticated ?preview=true or is_preview=True is strictly NOT trusted.
     # Unverified claims automatically resolve to "customer".
@@ -1047,6 +1178,7 @@ async def create_review_session(req: ReviewSessionCreateRequest, request: Reques
         },
         tenant_id=valid_id,
         traffic_source=traffic_source,
+        request_host=request.headers.get("host") or request.url.hostname,
     )
 
     c_token, c_ctx = create_customer_session(
@@ -1216,6 +1348,7 @@ async def record_analytics_event(
         traffic_source=traffic_source,
         idempotency_key=ev.idempotency_key,
         session_verified=is_session_verified,
+        request_host=request.headers.get("host") or request.url.hostname,
     )
     return res
 
@@ -1599,6 +1732,11 @@ async def update_business_config(
     ctx: TenantContext = Depends(require_tenant_access("owner", required_entitlement=ENTITLEMENT_REVIEW_MANAGER))
 ):
     valid_id = validate_business_id(business_id)
+    if "primary_accent" in cfg.model_fields_set and not ctx.is_platform_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="Theme and appearance settings are managed exclusively by VAJRA AI Platform Admin."
+        )
     # Only platform admins can modify entitlements; tenant owners cannot self-assign packages
     effective_entitlements = cfg.entitlements if ctx.is_platform_admin else None
 
@@ -1632,6 +1770,11 @@ async def update_business_config(
         entitlements=effective_entitlements,
         industry_id=effective_industry
     )
+    if ctx.is_platform_admin and "primary_accent" in cfg.model_fields_set and cfg.primary_accent is not None:
+        get_store().template_repo.update_business_config(
+            business_id=valid_id,
+            primary_accent=cfg.primary_accent,
+        )
     from backend.app.core.tenants.google_reviews import is_safe_google_review_url
     raw_review_url = info.get("review_url", "")
     safe_review_url = raw_review_url if is_safe_google_review_url(raw_review_url) else "https://maps.google.com"
@@ -1997,6 +2140,132 @@ async def update_tenant_entitlements(
     }
 
 
+def _build_tenant_appearance_response(valid_id: str, tenant: Dict[str, Any], profile: Optional[Dict[str, Any]]) -> TenantAppearanceResponse:
+    prof = profile or {}
+    return TenantAppearanceResponse(
+        tenant_id=valid_id,
+        business_name=tenant.get("business_name", valid_id),
+        entitlements=list(tenant.get("entitlements") or []),
+        review_primary_accent=tenant.get("primary_accent") or "#f97316",
+        card_primary_accent=prof.get("primary_accent") or tenant.get("primary_accent") or "#078BFF",
+        brand_accent=prof.get("brand_accent"),
+        background_preset=prof.get("background_preset") or "default_navy",
+        overlay_opacity=float(prof.get("overlay_opacity") if prof.get("overlay_opacity") is not None else 0.75),
+        cover_image_path=prof.get("cover_image_path") or "",
+        logo_path=prof.get("logo_path") or "",
+        is_published=bool(prof.get("is_published", False)),
+        updated_at=float(prof.get("updated_at") or tenant.get("updated_at") or 0.0),
+    )
+
+
+@router.get("/platform/tenants/{business_id}/appearance", response_model=TenantAppearanceResponse)
+async def get_tenant_appearance_admin(
+    business_id: str,
+    ctx: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    """Master Admin read endpoint for Product A and Product B visual appearance."""
+    valid_id = validate_business_id(business_id)
+    target_id = "default_business" if valid_id in ("default_business", "nasta_ghar", "nasta-ghar") else valid_id
+    tenant = store.get_tenant(target_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail=f"Tenant '{valid_id}' not found.")
+    profile = store.get_business_profile(target_id)
+    return _build_tenant_appearance_response(target_id, tenant, profile)
+
+
+@router.put("/platform/tenants/{business_id}/appearance", response_model=TenantAppearanceResponse)
+async def update_tenant_appearance_admin(
+    business_id: str,
+    req: TenantAppearanceUpdateRequest,
+    ctx: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    """Master Admin write endpoint controlling Product A accent and Product B card appearance."""
+    valid_id = validate_business_id(business_id)
+    target_id = "default_business" if valid_id in ("default_business", "nasta_ghar", "nasta-ghar") else valid_id
+    tenant = store.get_tenant(target_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail=f"Tenant '{valid_id}' not found.")
+
+    fields_set = req.model_fields_set
+    if "review_primary_accent" in fields_set and req.review_primary_accent is not None:
+        accent_val = req.review_primary_accent or "#f97316"
+        google_review_manager.update_business_config(
+            business_id=target_id,
+            google_review_url=tenant.get("review_url", ""),
+            primary_accent=accent_val,
+        )
+        # Keep authoritative Product A configuration override & any studio theme synchronized
+        store.template_repo.update_business_config(
+            business_id=target_id,
+            primary_accent=accent_val,
+        )
+        store.template_repo.sync_review_studio_accent(target_id, accent_val)
+
+    profile_updates: Dict[str, Any] = {}
+    if "card_primary_accent" in fields_set and req.card_primary_accent is not None:
+        profile_updates["primary_accent"] = req.card_primary_accent or "#078BFF"
+    if "background_preset" in fields_set and req.background_preset is not None:
+        profile_updates["background_preset"] = req.background_preset
+    if "overlay_opacity" in fields_set and req.overlay_opacity is not None:
+        profile_updates["overlay_opacity"] = float(req.overlay_opacity)
+    if "cover_image_path" in fields_set and req.cover_image_path is not None:
+        profile_updates["cover_image_path"] = req.cover_image_path
+
+    if profile_updates or not store.get_business_profile(target_id):
+        store.upsert_business_profile(target_id, profile_updates)
+
+    if "brand_accent" in fields_set:
+        store.update_shared_business_profile(target_id, {"brand_accent": req.brand_accent})
+
+    fresh_tenant = store.get_tenant(target_id) or tenant
+    fresh_profile = store.get_business_profile(target_id)
+    return _build_tenant_appearance_response(target_id, fresh_tenant, fresh_profile)
+
+
+@router.post("/platform/tenants/{business_id}/card-cover")
+async def upload_platform_card_cover(
+    business_id: str,
+    file: UploadFile = File(...),
+    ctx: TenantContext = Depends(require_platform_admin),
+    doc_service: DocumentStorageService = Depends(get_document_storage),
+    store: ReviewStore = Depends(get_store),
+):
+    """Master Admin upload endpoint for Product B Digital Card cover photography."""
+    valid_id = validate_business_id(business_id)
+    target_id = "default_business" if valid_id in ("default_business", "nasta_ghar", "nasta-ghar") else valid_id
+    if not store.get_tenant(target_id):
+        raise HTTPException(status_code=404, detail=f"Tenant '{valid_id}' not found.")
+    return await _save_tenant_brand_image(
+        valid_id=target_id,
+        target_id=target_id,
+        file=file,
+        norm_type="cover",
+        doc_service=doc_service,
+        store=store,
+    )
+
+
+@router.delete("/platform/tenants/{business_id}/card-cover")
+async def delete_platform_card_cover(
+    business_id: str,
+    ctx: TenantContext = Depends(require_platform_admin),
+    doc_service: DocumentStorageService = Depends(get_document_storage),
+    store: ReviewStore = Depends(get_store),
+):
+    """Master Admin endpoint to clear a custom Product B Digital Card cover image."""
+    valid_id = validate_business_id(business_id)
+    target_id = "default_business" if valid_id in ("default_business", "nasta_ghar", "nasta-ghar") else valid_id
+    if not store.get_tenant(target_id):
+        raise HTTPException(status_code=404, detail=f"Tenant '{valid_id}' not found.")
+    profile = store.get_business_profile(target_id) or {}
+    old_path = profile.get("cover_image_path", "")
+    _cleanup_tenant_brand_image(old_path, target_id, doc_service)
+    updated = store.upsert_business_profile(target_id, {"cover_image_path": ""})
+    return {"tenant_id": target_id, "cover_image_path": updated.get("cover_image_path", "")}
+
+
 # ---------------------------------------------------------
 # Digital Business Card & Shared Business Profile Endpoints
 # ---------------------------------------------------------
@@ -2168,6 +2437,14 @@ async def get_business_profile(
     return BusinessProfileResponse(**profile)
 
 
+PROTECTED_PROFILE_APPEARANCE_FIELDS = frozenset({
+    "cover_image_path",
+    "background_preset",
+    "overlay_opacity",
+    "primary_accent",
+})
+
+
 @router.put("/businesses/{business_id}/profile", response_model=BusinessProfileResponse)
 @router.post("/businesses/{business_id}/profile", response_model=BusinessProfileResponse)
 async def update_business_profile(
@@ -2179,9 +2456,16 @@ async def update_business_profile(
     """
     Owner-level profile update endpoint.
     Preserves omitted fields, normalizes links, validates phone numbers, and enforces tenant scoping.
+    Appearance fields are strictly restricted to VAJRA AI Platform Admin.
     """
     valid_id = validate_business_id(business_id)
     target_id = ctx.tenant_id
+
+    if not ctx.is_platform_admin and (req.model_fields_set & PROTECTED_PROFILE_APPEARANCE_FIELDS):
+        raise HTTPException(
+            status_code=403,
+            detail="Card theme, background preset, cover photo, and accent colors are managed exclusively by VAJRA AI Platform Admin."
+        )
 
     update_payload = req.model_dump(exclude_unset=True)
     updated = store.upsert_business_profile(target_id, update_payload)
@@ -2232,6 +2516,12 @@ async def update_shared_business_profile_endpoint(
     """
     valid_id = validate_business_id(business_id)
     target_id = ctx.tenant_id
+
+    if "brand_accent" in req.model_fields_set and not ctx.is_platform_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="Brand accent and theme appearance are managed exclusively by VAJRA AI Platform Admin."
+        )
 
     existing = store.get_shared_business_profile(target_id)
     if not existing:
@@ -2315,10 +2605,12 @@ def _detect_and_validate_raster_image(content: bytes) -> tuple[str, str, int, in
                     idx += 1
                     continue
                 marker = content[idx + 1]
-                if marker in (0xD8, 0xD9):
+                if marker in (0x00, 0x01, 0xFF) or (0xD0 <= marker <= 0xD9):
                     idx += 2
                     continue
                 length = struct.unpack(">H", content[idx + 2 : idx + 4])[0]
+                if length < 2:
+                    raise ValueError("Malformed JPEG: invalid marker segment length.")
                 if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
                     h, w = struct.unpack(">HH", content[idx + 5 : idx + 9])
                     break
@@ -2572,6 +2864,36 @@ async def serve_current_shared_business_logo(
     )
 
 
+@router.delete("/businesses/{business_id}/shared-profile/logo")
+async def delete_shared_business_logo(
+    business_id: str,
+    ctx: TenantContext = Depends(require_tenant_access("owner")),
+    doc_service: DocumentStorageService = Depends(get_document_storage),
+    store: ReviewStore = Depends(get_store),
+):
+    """Deletes the canonical Shared Business Profile logo for the authorized tenant."""
+    validate_business_id(business_id)
+    target_id = ctx.tenant_id
+    current_profile = store.get_shared_business_profile(target_id)
+    if not current_profile:
+        raise HTTPException(status_code=404, detail="Shared business profile not found.")
+    old_logo_path = (current_profile.get("logo_path") or "").strip()
+
+    store.update_shared_business_logo(target_id, "")
+    if old_logo_path and "/shared-profile/logo/" in old_logo_path:
+        old_filename = old_logo_path.split("/")[-1]
+        if SHARED_LOGO_FILENAME_REGEX.match(old_filename):
+            clean_tenant = "default_business" if target_id in ("default_business", "nasta_ghar", "nasta-ghar") else target_id
+            logos_dir = (doc_service._resolve_tenant_dir(clean_tenant) / "logos").resolve()
+            old_file = (logos_dir / old_filename).resolve()
+            if old_file.is_file() and not old_file.is_symlink() and old_file.is_relative_to(logos_dir):
+                try:
+                    old_file.unlink()
+                except OSError:
+                    pass
+    return {"success": True, "logo_path": ""}
+
+
 # ---------------------------------------------------------
 # Tenant Document Endpoints (Menus, Catalogs, Brochures)
 # ---------------------------------------------------------
@@ -2582,7 +2904,7 @@ async def upload_tenant_document(
     file: UploadFile = File(...),
     document_type: str = Form("food_menu"),
     display_name: Optional[str] = Form(None),
-    is_published: bool = Form(True),
+    is_published: Optional[str] = Form(None),
     ctx: TenantContext = Depends(require_tenant_access("owner", required_entitlement=ENTITLEMENT_DIGITAL_CARD)),
     doc_service: DocumentStorageService = Depends(get_document_storage),
 ):
@@ -2592,6 +2914,7 @@ async def upload_tenant_document(
     """
     valid_id = validate_business_id(business_id)
     target_id = ctx.tenant_id
+    explicit_published = str(is_published or "").strip().lower() in {"1", "true", "yes", "on"}
 
     # Read and enforce file limits (10 MiB)
     content = await file.read(MAX_DOCUMENT_SIZE_BYTES + 1)
@@ -2616,7 +2939,7 @@ async def upload_tenant_document(
             original_filename=safe_original,
             document_type=document_type,
             display_name=display_name,
-            is_published=is_published,
+            is_published=explicit_published,
         )
     except Exception as e:
         print(f"[Documents] Failed to persist document: {e}")
@@ -2822,25 +3145,33 @@ def _detect_image_format(content: bytes) -> tuple[str, str]:
     raise ValueError("Invalid image format. Allowed formats: PNG, JPEG, WebP, SVG.")
 
 
-@router.post("/businesses/{business_id}/images")
-async def upload_tenant_image(
-    business_id: str,
-    file: UploadFile = File(...),
-    image_type: str = Form("logo"),
-    ctx: TenantContext = Depends(require_tenant_access("owner", required_entitlement=ENTITLEMENT_DIGITAL_CARD)),
-    doc_service: DocumentStorageService = Depends(get_document_storage),
-    store: ReviewStore = Depends(get_store),
-):
-    """
-    Uploads a tenant-scoped logo or cover banner image (up to 5 MiB).
-    Validates magic bytes, writes atomically, cleans up replaced assets,
-    and updates business profile automatically.
-    """
-    valid_id = validate_business_id(business_id)
-    target_id = ctx.tenant_id
+def _cleanup_tenant_brand_image(old_path: str, target_id: str, doc_service: DocumentStorageService) -> None:
+    if not old_path or "/images/" not in old_path:
+        return
+    old_filename = old_path.split("/")[-1]
+    if not IMAGE_FILENAME_REGEX.match(old_filename):
+        return
+    tenant_dir = doc_service._resolve_tenant_dir(target_id)
+    images_dir = (tenant_dir / "images").resolve()
+    if not images_dir.is_relative_to(doc_service.storage_root):
+        return
+    old_file = images_dir / old_filename
+    if old_file.is_file() and not old_file.is_symlink():
+        try:
+            old_file.unlink()
+        except OSError:
+            pass
 
-    norm_type = "logo" if str(image_type).strip().lower() == "logo" else "cover"
 
+async def _save_tenant_brand_image(
+    *,
+    valid_id: str,
+    target_id: str,
+    file: UploadFile,
+    norm_type: str,
+    doc_service: DocumentStorageService,
+    store: ReviewStore,
+) -> Dict[str, Any]:
     content = await file.read(MAX_IMAGE_SIZE_BYTES + 1)
     if len(content) > MAX_IMAGE_SIZE_BYTES:
         raise HTTPException(
@@ -2868,18 +3199,9 @@ async def upload_tenant_image(
     if not images_dir.is_relative_to(doc_service.storage_root):
         raise HTTPException(status_code=403, detail="Storage path traversal violation.")
 
-    # Clean up previous asset if an uploaded image exists
     current_profile = store.get_business_profile(target_id) or {}
     old_path = current_profile.get("logo_path" if norm_type == "logo" else "cover_image_path", "")
-    if old_path and f"/api/businesses/{valid_id}/images/" in old_path:
-        old_filename = old_path.split("/")[-1]
-        if IMAGE_FILENAME_REGEX.match(old_filename):
-            old_file = images_dir / old_filename
-            if old_file.is_file() and not old_file.is_symlink():
-                try:
-                    old_file.unlink()
-                except OSError:
-                    pass
+    _cleanup_tenant_brand_image(old_path, target_id, doc_service)
 
     unique_name = f"{norm_type}_{uuid.uuid4().hex[:12]}{ext}"
     final_file = images_dir / unique_name
@@ -2898,8 +3220,6 @@ async def upload_tenant_image(
         raise HTTPException(status_code=500, detail="Failed to save image.")
 
     image_url = f"/api/businesses/{valid_id}/images/{unique_name}"
-
-    # Automatically persist to profile
     field_name = "logo_path" if norm_type == "logo" else "cover_image_path"
     store.upsert_business_profile(target_id, {field_name: image_url})
 
@@ -2911,6 +3231,39 @@ async def upload_tenant_image(
         "mime_type": media_type,
         "sha256": sha256_hash,
     }
+
+
+@router.post("/businesses/{business_id}/images")
+async def upload_tenant_image(
+    business_id: str,
+    file: UploadFile = File(...),
+    image_type: str = Form("logo"),
+    ctx: TenantContext = Depends(require_tenant_access("owner", required_entitlement=ENTITLEMENT_DIGITAL_CARD)),
+    doc_service: DocumentStorageService = Depends(get_document_storage),
+    store: ReviewStore = Depends(get_store),
+):
+    """
+    Uploads a tenant-scoped brand logo (up to 5 MiB).
+    Cover banner uploads are strictly restricted to VAJRA AI Platform Admin.
+    """
+    valid_id = validate_business_id(business_id)
+    target_id = ctx.tenant_id
+
+    norm_type = "logo" if str(image_type).strip().lower() == "logo" else "cover"
+    if norm_type != "logo" and not ctx.is_platform_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="Card cover photography and appearance assets are managed exclusively by VAJRA AI Platform Admin."
+        )
+
+    return await _save_tenant_brand_image(
+        valid_id=valid_id,
+        target_id=target_id,
+        file=file,
+        norm_type=norm_type,
+        doc_service=doc_service,
+        store=store,
+    )
 
 
 @router.get("/businesses/{business_id}/images/{filename}")

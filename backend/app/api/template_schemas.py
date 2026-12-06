@@ -479,8 +479,12 @@ class PublicBusinessConfigResponse(BaseModel):
     layout: Dict[str, Any] = Field(default_factory=dict)
     components: List[str] = Field(default_factory=list)
     topics: List[Dict[str, Any]]
+    catalogItems: List[Dict[str, Any]] = Field(default_factory=list)
     ratingLabels: Dict[str, Any]
     experienceLabels: Dict[str, Any]
     localizedContent: Dict[str, Any]
+    branding: Dict[str, Any] = Field(default_factory=dict)
+    industryVisual: Dict[str, Any] = Field(default_factory=dict)
+    studioVersion: Optional[int] = None
     compatibility_flags: Optional[Dict[str, Any]] = None
     customer_session: Optional[Dict[str, Any]] = None

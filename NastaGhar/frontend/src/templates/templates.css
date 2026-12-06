@@ -3,15 +3,241 @@
  * 30 Genuinely Distinct Layouts, Color Systems, Typography & Microinteractions
  */
 
+/* ─── Studio Template Header Reset (prevents global index.css gradient/centering bleed) ─── */
+.vt-studio-template header {
+  text-align: inherit;
+  margin-bottom: 0;
+  animation: none;
+}
+
+.vt-studio-template header h1 {
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  -webkit-text-fill-color: currentColor !important;
+  margin-bottom: 0;
+}
+
+.vt-studio-template header p {
+  max-width: none;
+  margin: 0;
+}
+
 /* ─── Base Layout Container ──────────────────────────────────────────────── */
 .vt-page-container {
   min-height: 100vh;
   width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-  padding: 1.5rem 1rem;
+  padding: 1rem 0.75rem 1.75rem;
+}
+
+@media (min-width: 640px) {
+  .vt-page-container {
+    padding: 1.75rem 1.25rem 2.25rem;
+  }
+}
+
+/* ─── Studio 70/30 Full-Screen Mobile-App Templates & Light Glassmorphism ── */
+.vt-page-container.vt-studio-template {
+  padding: 0;
+  justify-content: flex-start;
+  min-height: 100dvh;
+}
+
+.vt-studio-stage {
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.vt-forced-mobile .vt-studio-stage {
+  min-height: 760px;
+}
+
+.vt-initial-hero-layout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  flex: 1 0 auto;
+  position: relative;
+}
+
+.vt-split70-hero {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  /* Occupies ~70% of mobile viewport (e.g. ~599px at 844px, ~568px at 800px) */
+  height: clamp(430px, 71dvh, 665px);
+  flex-shrink: 0;
+}
+
+@media (max-width: 340px), (max-height: 735px) {
+  .vt-split70-hero {
+    height: clamp(395px, 67dvh, 520px);
+  }
+}
+
+.vt-glass-panel {
+  position: relative;
+  z-index: 3;
+  flex: 1 0 auto;
+  margin-top: -36px;
+  border-top-left-radius: 28px;
+  border-top-right-radius: 28px;
+  padding: 14px 20px 12px;
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  box-shadow: 0 -10px 34px rgba(15, 10, 6, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.vt-studio-template.vt-expanded .vt-glass-panel {
+  flex: 0 0 auto;
+  padding-bottom: 16px;
+}
+
+@media (max-width: 350px) {
+  .vt-glass-panel {
+    margin-top: -28px;
+    border-top-left-radius: 24px;
+    border-top-right-radius: 24px;
+    padding: 12px 14px 10px;
+  }
+}
+
+@media (min-width: 840px) {
+  .vt-page-container.vt-studio-template:not(.vt-forced-mobile) {
+    padding: 24px 20px 32px;
+  }
+
+  .vt-studio-template:not(.vt-forced-mobile) .vt-studio-stage {
+    max-width: 440px;
+    min-height: min(844px, calc(100dvh - 56px));
+    border-radius: 30px;
+    border: 1px solid var(--vt-stage-border, rgba(0, 0, 0, 0.1));
+    overflow: hidden;
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.28);
+  }
+
+  .vt-studio-template:not(.vt-forced-mobile) .vt-split70-hero {
+    height: 550px;
+  }
+}
+
+.vt-forced-mobile .vt-split70-hero {
+  height: 495px;
+}
+
+@keyframes vtStarPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.22); }
+  100% { transform: scale(1.1); }
+}
+
+.vt-star-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease, filter 0.16s ease;
+}
+
+.vt-star-btn.lit {
+  transform: scale(1.1);
+}
+
+.vt-star-btn.selected-exact {
+  animation: vtStarPulse 0.28s ease-out;
+}
+
+.vt-section-pad {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+@media (max-width: 350px) {
+  .vt-section-pad {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+.vt-step-panel {
+  border-radius: 20px;
+  padding: 18px 16px;
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  box-shadow: 0 10px 28px rgba(15, 10, 6, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-step-reveal,
+  .vt-chip-btn,
+  .vt-idea-card,
+  .vt-cta-btn,
+  .vt-star-btn {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+.vt-studio-template,
+.vt-studio-template * {
+  box-sizing: border-box;
+}
+
+.vt-studio-template button:focus-visible,
+.vt-studio-template input:focus-visible,
+.vt-studio-template textarea:focus-visible,
+.vt-studio-template [role="button"]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@keyframes vtStepReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.vt-step-reveal {
+  animation: vtStepReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vt-scroll-anchor {
+  scroll-margin-top: 16px;
+}
+
+.vt-chip-btn:hover {
+  transform: translateY(-1px);
+}
+
+.vt-idea-card:hover {
+  transform: translateY(-1px);
+}
+
+.vt-cta-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.vt-cta-btn:active {
+  transform: translateY(0);
 }
 
 /* ─── Responsive Split Layout (Tablet & Desktop) ─────────────────────────── */
@@ -36,6 +262,22 @@
   .vt-split-sticky-sidebar {
     position: sticky;
     top: 2rem;
+  }
+}
+
+/* ─── Responsive Modern Hero Grid (Stacks on Mobile, 2-Column on Desktop) ─ */
+.vt-modern-hero-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+@media (min-width: 840px) {
+  .vt-modern-hero-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 340px) 1fr;
+    gap: 18px;
+    align-items: start;
   }
 }
 

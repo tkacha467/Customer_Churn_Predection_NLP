@@ -23,6 +23,7 @@ from fastapi import HTTPException, Request
 from backend.app.core.database.storage import ReviewStore
 
 OWNER_COOKIE = "nasta_owner_session"
+ADMIN_COOKIE = "nasta_admin_session"
 SESSION_TTL_SECONDS = 8 * 60 * 60
 
 # Ephemeral secret for development and testing (generated once, stable for process lifetime)
@@ -502,7 +503,7 @@ def check_csrf_origin(request: Request) -> None:
                     details={"origin": origin, "path": request.url.path, "method": request.method}
                 )
                 raise HTTPException(status_code=403, detail="Request origin is not allowed")
-        elif OWNER_COOKIE in request.cookies and os.getenv("ENVIRONMENT", "development").lower() == "production":
+        elif (OWNER_COOKIE in request.cookies or ADMIN_COOKIE in request.cookies) and os.getenv("ENVIRONMENT", "development").lower() == "production":
             from backend.app.core.security.security_shield import emit_security_event, SecurityEventType, SecuritySeverity
             emit_security_event(
                 event_type=SecurityEventType.CSRF_ORIGIN_VIOLATION,
@@ -512,17 +513,29 @@ def check_csrf_origin(request: Request) -> None:
             raise HTTPException(status_code=403, detail="Missing origin header on authenticated mutation")
 
 
-async def require_auth_context(request: Request) -> TenantContext:
+def _extract_session_token(request: Request, prefer_admin: bool = False, strict_scope: bool = False) -> str:
+    """Extracts session cookie (isolating admin vs owner browser sessions) or Bearer token."""
+    if strict_scope:
+        cookie_order = (ADMIN_COOKIE,) if prefer_admin else (OWNER_COOKIE,)
+    else:
+        cookie_order = (ADMIN_COOKIE, OWNER_COOKIE) if prefer_admin else (OWNER_COOKIE, ADMIN_COOKIE)
+    for cookie_name in cookie_order:
+        val = request.cookies.get(cookie_name)
+        if val:
+            return val
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.startswith("Bearer "):
+        return auth_header[7:].strip()
+    return ""
+
+
+async def require_auth_context(request: Request, prefer_admin: bool = False) -> TenantContext:
     """
     Extracts and validates the server-side session from cookie or Authorization header.
     Verifies user status, active tenant membership, and CSRF origin.
     """
     # 1. Extract raw token
-    token = request.cookies.get(OWNER_COOKIE)
-    if not token:
-        auth_header = request.headers.get("authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
+    token = _extract_session_token(request, prefer_admin=prefer_admin)
 
     if not token:
         raise HTTPException(status_code=401, detail="Authentication required")
@@ -568,17 +581,13 @@ async def require_auth_context(request: Request) -> TenantContext:
     )
 
 
-def get_optional_auth_context(request: Request) -> Optional[TenantContext]:
+def get_optional_auth_context(request: Request, prefer_admin: bool = False, strict_scope: bool = False) -> Optional[TenantContext]:
     """
     Safely resolves TenantContext from cookie or Authorization header without raising 401.
-    Used for dynamic traffic_source detection on endpoints that allow both anonymous and authenticated traffic.
+    Used for dynamic traffic_source detection and non-error browser session probes.
     Returns None if unauthenticated, session expired, or invalid.
     """
-    token = request.cookies.get(OWNER_COOKIE)
-    if not token:
-        auth_header = request.headers.get("authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
+    token = _extract_session_token(request, prefer_admin=prefer_admin, strict_scope=strict_scope)
     if not token:
         return None
     try:
@@ -714,7 +723,7 @@ def require_tenant_access(required_role: str = "manager", required_entitlement: 
 
 async def require_platform_admin(request: Request) -> TenantContext:
     """FastAPI dependency requiring an active platform administrator session."""
-    ctx = await require_auth_context(request)
+    ctx = await require_auth_context(request, prefer_admin=True)
     if not ctx.is_platform_admin:
         from backend.app.core.security.security_shield import emit_security_event, SecurityEventType, SecuritySeverity
         emit_security_event(

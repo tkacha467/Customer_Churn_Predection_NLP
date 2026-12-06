@@ -42,9 +42,10 @@ product-b/frontend/dist/
 product-c-mastercard/frontend/dist/
 frontend_deprecated/
 
-# Testing
+# Testing & Runtime
 .pytest_cache/
 .ipynb_checkpoints/
+.vajra_runtime/
 
 # SQLite databases & temp journals (local dev copies)
 *.sqlite3

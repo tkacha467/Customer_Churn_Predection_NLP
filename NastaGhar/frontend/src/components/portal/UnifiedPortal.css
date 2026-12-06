@@ -2520,6 +2520,12 @@
   transform: scale(1.15);
 }
 
+@media (max-width: 1024px) {
+  .vraja-card-manager-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
 @media (max-width: 768px) {
   .form-fields-grid {
     grid-template-columns: 1fr;

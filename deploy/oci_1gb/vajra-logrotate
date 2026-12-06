@@ -1,0 +1,12 @@
+# PROPOSED Logrotate Configuration (/etc/logrotate.d/vajra)
+/var/log/vajra/*.log {
+    daily
+    rotate 14
+    maxsize 25M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+    create 0640 vajra vajra
+}

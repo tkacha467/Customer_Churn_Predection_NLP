@@ -5,8 +5,11 @@ import PortalHeader from './PortalHeader';
 import SharedBusinessProfileView from './SharedBusinessProfileView';
 import { ProductADashboardOverview } from './product_a/ProductADashboardOverview';
 import { ProductAReviewSetup } from './product_a/ProductAReviewSetup';
+import { ProductAReviewContent } from './product_a/ProductAReviewContent';
 import { ProductAReviewAnalytics } from './product_a/ProductAReviewAnalytics';
 import { ProductAPrivateInbox } from './product_a/ProductAPrivateInbox';
+import { ProductBDashboardOverview } from './product_b/ProductBDashboardOverview';
+import { ProductBDigitalCardManager } from './product_b/ProductBDigitalCardManager';
 import { apiFetch } from '../../lib/api';
 import {
   AdminCard,
@@ -19,7 +22,6 @@ import './UnifiedPortal.css';
 export function UnifiedClientPortal({
   onPreviewReview,
   onPreviewCard,
-  onLaunchCardStudio,
 }) {
   const {
     user,
@@ -28,12 +30,6 @@ export function UnifiedClientPortal({
     entitlements,
     hasEntitlement,
   } = usePortalSession();
-
-  const handleLaunchCardStudio = onLaunchCardStudio || (() => {
-    const tid = activeTenant?.id || 'default_business';
-    const base = (import.meta.env.VITE_PRODUCT_B_BASE_URL || window.location.origin).replace(/\/+$/, '');
-    window.location.assign(`${base}/owner/${encodeURIComponent(tid)}/card`);
-  });
 
   // Read initial active tab from URL query params
   const getInitialTab = () => {
@@ -86,9 +82,11 @@ export function UnifiedClientPortal({
   const [passwordStatus, setPasswordStatus] = useState({ type: '', text: '' });
 
   // Synchronize tab changes to URL search params
-  const handleSelectTab = useCallback((newTab) => {
+  const handleSelectTab = useCallback((newTab, { preserveGuardNotice = false, replaceHistory = false } = {}) => {
     setActiveTab(newTab);
-    setGuardNotice('');
+    if (!preserveGuardNotice) {
+      setGuardNotice('');
+    }
 
     const url = new URL(window.location.href);
     if (newTab === 'overview') {
@@ -96,7 +94,11 @@ export function UnifiedClientPortal({
     } else {
       url.searchParams.set('tab', newTab);
     }
-    window.history.pushState({}, '', url.toString());
+    if (replaceHistory) {
+      window.history.replaceState({}, '', url.toString());
+    } else {
+      window.history.pushState({}, '', url.toString());
+    }
   }, []);
 
   // Handle browser back/forward buttons
@@ -110,15 +112,15 @@ export function UnifiedClientPortal({
 
   // Entitlement route guard: verify caller can view the selected tab
   useEffect(() => {
-    const productATabs = ['reviews-setup', 'reviews-analytics', 'reviews-inbox'];
+    const productATabs = ['reviews-setup', 'reviews-content', 'reviews-analytics', 'reviews-inbox'];
     const productBTabs = ['card-editor', 'card-links', 'card-publish'];
 
     if (productATabs.includes(activeTab) && !hasEntitlement('review_manager')) {
-      setGuardNotice('Google Review Manager is not enabled for this business.');
-      handleSelectTab('overview');
+      setGuardNotice('Access denied: Google Review Manager is not enabled for this business.');
+      handleSelectTab('overview', { preserveGuardNotice: true, replaceHistory: true });
     } else if (productBTabs.includes(activeTab) && !hasEntitlement('digital_card')) {
-      setGuardNotice('Digital Business Card is not enabled for this business.');
-      handleSelectTab('overview');
+      setGuardNotice('Access denied: Digital Business Card is not enabled for this business.');
+      handleSelectTab('overview', { preserveGuardNotice: true, replaceHistory: true });
     }
   }, [activeTab, hasEntitlement, handleSelectTab]);
 
@@ -152,11 +154,20 @@ export function UnifiedClientPortal({
       );
     }
 
-    // 1. Overview Tab (Phase 2B Task 1: Clean Executive Dashboard)
-    // Product A: Proactive customer feedback capture, AI-assisted review drafting, and authentic Google review analytics.
+    // 1. Overview Tab (Product-aware: Review Manager overview, or Digital Card overview when only Product B is active)
     if (activeTab === 'overview') {
+      if (hasEntitlement('review_manager')) {
+        return (
+          <ProductADashboardOverview
+            businessId={activeTenant?.id}
+            businessName={businessName}
+            branchName={branchName}
+            onNavigateTab={handleSelectTab}
+          />
+        );
+      }
       return (
-        <ProductADashboardOverview
+        <ProductBDashboardOverview
           businessId={activeTenant?.id}
           businessName={businessName}
           branchName={branchName}
@@ -172,6 +183,7 @@ export function UnifiedClientPortal({
 
     // 3. Product A Views (Mounted in Phase 4)
     if (activeTab === 'reviews-setup') {
+      if (!hasEntitlement('review_manager')) return null;
       const liveReviewUrl = `/review?business_id=${encodeURIComponent(activeTenant?.id || 'default_business')}`;
       return (
         <div className="vraja-portal-view-container" data-testid="review-setup-readonly-notice">
@@ -220,36 +232,28 @@ export function UnifiedClientPortal({
         </div>
       );
     }
+    if (activeTab === 'reviews-content') {
+      if (!hasEntitlement('review_manager')) return null;
+      return <ProductAReviewContent businessId={activeTenant?.id} />;
+    }
     if (activeTab === 'reviews-analytics') {
+      if (!hasEntitlement('review_manager')) return null;
       return <ProductAReviewAnalytics businessId={activeTenant?.id} />;
     }
     if (activeTab === 'reviews-inbox') {
+      if (!hasEntitlement('review_manager')) return null;
       return <ProductAPrivateInbox businessId={activeTenant?.id} />;
     }
 
-    // 4. Product B Views (Phase 5 target)
+    // 4. Product B Views (Unified Client Portal Digital Business Card Manager)
     if (activeTab.startsWith('card-')) {
-      const titles = {
-        'card-editor': 'Digital Business Card Studio',
-        'card-links': 'Documents & Custom Action Links',
-        'card-publish': 'Card Visibility & QR Publication',
-      };
+      if (!hasEntitlement('digital_card')) return null;
       return (
-        <div className="vraja-portal-view-container">
-          <div className="vraja-view-header">
-            <h1 className="vraja-view-title">{titles[activeTab] || 'Digital Business Card'}</h1>
-            <p className="vraja-view-subtitle">
-              Product B module integrated into the unified client portal shell.
-            </p>
-          </div>
-          <div className="vraja-placeholder-panel">
-            <span className="placeholder-icon">🪪</span>
-            <h3>{titles[activeTab]}</h3>
-            <p>
-              Product B embedded component integration (Phase 5 target). Live card mockup, appearance controls, and document storage.
-            </p>
-          </div>
-        </div>
+        <ProductBDigitalCardManager
+          activeSubTab={activeTab}
+          businessId={activeTenant?.id}
+          onNavigateTab={handleSelectTab}
+        />
       );
     }
 
@@ -455,13 +459,30 @@ export function UnifiedClientPortal({
           onOpenMobileNav={() => setMobileNavOpen(true)}
           onPreviewReview={onPreviewReview}
           onPreviewCard={onPreviewCard}
-          onLaunchCardStudio={handleLaunchCardStudio}
         />
 
         {guardNotice && (
-          <div className="vraja-portal-guard-banner" role="alert">
+          <div className="vraja-portal-guard-banner" role="alert" data-testid="portal-guard-banner">
             <span className="banner-icon">ℹ️</span>
-            <span className="banner-text">{guardNotice}</span>
+            <span className="banner-text" style={{ flex: 1 }}>{guardNotice}</span>
+            <button
+              type="button"
+              onClick={() => setGuardNotice('')}
+              aria-label="Dismiss access notice"
+              data-testid="portal-guard-banner-dismiss"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: 'inherit',
+                cursor: 'pointer',
+                fontWeight: 700,
+                fontSize: '16px',
+                lineHeight: 1,
+                padding: '2px 6px',
+              }}
+            >
+              ×
+            </button>
           </div>
         )}
 
@@ -471,7 +492,7 @@ export function UnifiedClientPortal({
 
         <footer className="vraja-portal-footer">
           <div className="footer-left">
-            <span><strong>VRAJA AI</strong> • Client Portal</span>
+            <span><strong>VAJRA AI</strong> • Powered by Vajra Tech</span>
           </div>
           <div className="footer-right">
             <span>Factual Analytics • Tenant Guarded</span>

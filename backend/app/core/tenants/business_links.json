@@ -17,7 +17,11 @@
       "Quick Service"
     ],
     "primary_accent": "#f97316",
-    "industry_id": "restaurant"
+    "industry_id": "restaurant",
+    "entitlements": [
+      "review_manager",
+      "digital_card"
+    ]
   },
   "nasta_ghar": {
     "business_name": "Nasta Ghar",

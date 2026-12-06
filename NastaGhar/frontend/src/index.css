@@ -3837,6 +3837,11 @@ textarea:focus, input:focus, select:focus {
   background: rgba(11, 15, 25, 0.9);
 }
 
+.ng-app-root:has(.vt-dynamic-page-root) .ng-footer,
+.ng-app-root:has(.vt-csto-expired-screen) .ng-footer {
+  display: none;
+}
+
 /* Nasta Ghar logo badge — warm sunrise orange */
 .customer-logo-badge.ng-logo {
   background: linear-gradient(135deg, rgba(249, 115, 22, 0.18) 0%, rgba(251, 191, 36, 0.15) 100%);
@@ -4360,13 +4365,16 @@ body:has(.ng-app-root) {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 }
 
 .admin-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 2rem;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 1rem 1.5rem;
   background: #0f172a;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   position: sticky;
@@ -4403,9 +4411,11 @@ body:has(.ng-app-root) {
 .admin-user-pill {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
   background: #1e293b;
-  padding: 6px 14px;
+  padding: 6px 12px;
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.1);
 }

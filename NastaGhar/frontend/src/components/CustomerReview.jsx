@@ -40,8 +40,8 @@ const detectBrowserLanguage = () => {
 };
 
 const getLanguageLabel = (l) => {
-  if (l === 'hindi') return 'हिन्दी';
-  if (l === 'gujarati') return 'ગુજરાતી';
+  if (l === 'hindi') return 'Hindi';
+  if (l === 'gujarati') return 'Gujarati';
   return 'English';
 };
 
@@ -72,214 +72,214 @@ export const getStyleLabel = (focus, lang) => {
   const f = String(focus || '').toLowerCase();
   const l = (lang || 'english').toLowerCase();
   if (l.includes('guj')) {
-    if (f.includes('short') || f.includes('ટૂંકું')) return 'ટૂંકું અને સ્વાભાવિક';
-    if (f.includes('detail') || f.includes('વિગતવાર')) return 'વિગતવાર અને અભિવ્યક્તિપૂર્ણ';
-    if (f.includes('simple') || f.includes('person') || f.includes('સરળ')) return 'સરળ અને વ્યક્તિગત';
-    return focus || 'વિકલ્પ';
+    if (f.includes('short') || f.includes('tunku')) return 'Tunku & Swabhavik';
+    if (f.includes('detail') || f.includes('vigat')) return 'Vigatvar & Vyaktigat';
+    if (f.includes('medium') || f.includes('simple') || f.includes('person') || f.includes('madhyam')) return 'Madhyam & Spasht';
+    return focus || 'Vikalp';
   }
   if (l.includes('hin')) {
-    if (f.includes('short') || f.includes('छोटा')) return 'छोटा और स्वाभाविक';
-    if (f.includes('detail') || f.includes('विस्तृत')) return 'विस्तृत और स्पष्ट';
-    if (f.includes('simple') || f.includes('person') || f.includes('सरल')) return 'सरल और व्यक्तिगत';
-    return focus || 'विकल्प';
+    if (f.includes('short') || f.includes('chhota')) return 'Chhota & Swabhavik';
+    if (f.includes('detail') || f.includes('vistr')) return 'Vistrit & Vyaktigat';
+    if (f.includes('medium') || f.includes('simple') || f.includes('person') || f.includes('madhyam')) return 'Madhyam & Spasht';
+    return focus || 'Vikalp';
   }
   if (f.includes('short')) return 'Short & Natural';
-  if (f.includes('detail')) return 'Detailed & Expressive';
-  if (f.includes('simple') || f.includes('person')) return 'Simple & Personal';
+  if (f.includes('detail')) return 'Detailed & Personal';
+  if (f.includes('medium') || f.includes('simple') || f.includes('person')) return 'Medium & Expressive';
   return focus || 'Option';
 };
 
 export const TOPIC_TRANSLATIONS = {
   gujarati: {
-    'Breakfast': 'નાસ્તો',
-    'Chai & Tea': 'ચા અને પીણાં',
-    'Chai & Beverages': 'ચા અને પીણાં',
-    'Snacks': 'ફરસાણ અને સ્નેક્સ',
-    'Taste & Flavour': 'સ્વાદ અને ગુણવત્તા',
-    'Friendly Staff': 'સ્ટાફનો વ્યવહાર',
-    'Cleanliness': 'સ્વચ્છતા',
-    'Value for Money': 'વાજબી ભાવ',
-    'Quick Service': 'ઝડપી સર્વિસ',
-    'Service Speed': 'ઝડપી સર્વિસ',
-    'Staff Hospitality': 'સ્ટાફનો વ્યવહાર',
-    'Food Quality': 'ભોજનની ગુણવત્તા',
-    'Ambiance & Seating': 'વાતાવરણ અને બેઠક વ્યવસ્થા',
-    'Ambience & Seating': 'વાતાવરણ અને બેઠક વ્યવસ્થા',
-    'Chai / Coffee': 'ચા અને કૉફી',
-    'Coffee': 'કૉફી',
-    'Tea': 'ચા',
-    'Chai': 'ચા',
-    'Freshness': 'તાજગી',
-    'Taste': 'સ્વાદ',
-    'Service': 'સર્વિસ',
-    'Food & Taste': 'ભોજન અને સ્વાદ',
-    'Ambience': 'વાતાવરણ',
-    'Ambiance': 'વાતાવરણ',
-    'Sitting Area': 'બેઠક વ્યવસ્થા',
-    'Room Cleanliness': 'રૂમની સ્વચ્છતા',
-    'Check-in Experience': 'ચેક-ઇન અનુભવ',
-    'Bed Comfort': 'બેડની આરામદાયકતા',
-    'Breakfast & Dining': 'નાસ્તો અને ડાઇનિંગ',
-    'Amenities & Wi-Fi': 'સુવિધાઓ અને વાઇ-ફાઇ',
-    'Quiet & Restful Stay': 'શાંત અને આરામદાયક રોકાણ',
-    'Equipment Variety & Quality': 'સાધનોની વિવિધતા અને ગુણવત્તા',
-    'Trainer Guidance': 'ટ્રેનરનું માર્ગદર્શન',
-    'Gym Cleanliness': 'જિમની સ્વચ્છતા',
-    'Locker Rooms & Showers': 'લૉકર રૂમ અને શૉવર',
-    'Atmosphere & Music': 'વાતાવરણ અને સંગીત',
-    'Crowd Management': 'ભીડ વ્યવસ્થાપન',
-    'Membership Value': 'મેમ્બરશિપનું મૂલ્ય',
-    'Stylist & Therapist Skill': 'સ્ટાઇલિસ્ટ અને થેરાપિસ્ટની કુશળતા',
-    'Hygiene & Sanitization': 'સ્વચ્છતા અને સેનિટાઇઝેશન',
-    'Relaxing Ambience': 'આરામદાયક વાતાવરણ',
-    'Service Timeliness': 'સમયસર સર્વિસ',
-    'Product Quality': 'પ્રોડક્ટની ગુણવત્તા',
-    'Personal Consultation': 'વ્યક્તિગત પરામર્શ',
-    'Product Selection & Variety': 'પ્રોડક્ટ પસંદગી અને વિવિધતા',
-    'Staff Helpfulness': 'સ્ટાફની મદદ',
-    'Store Cleanliness & Layout': 'સ્ટોરની સ્વચ્છતા અને ગોઠવણ',
-    'Billing Speed & Checkout': 'ઝડપી બિલિંગ અને ચેકઆઉટ',
-    'Fair Pricing & Offers': 'વાજબી કિંમત અને ઑફર્સ',
-    'Return & Exchange Ease': 'રિટર્ન અને એક્સચેન્જની સરળતા',
-    'Repair & Workmanship Quality': 'રિપેર અને કામની ગુણવત્તા',
-    'Turnaround Time': 'સમયસર કામ પૂર્ણ થવું',
-    'Transparent Estimate & Billing': 'પારદર્શક અંદાજ અને બિલિંગ',
-    'Advisor Professionalism': 'સલાહકારની વ્યાવસાયિકતા',
-    'Facility Cleanliness & Lounge': 'સુવિધાની સ્વચ્છતા અને લાઉન્જ',
-    'Vehicle Handover Inspection': 'વાહન હેન્ડઓવર તપાસ',
-    'Faculty Expertise & Teaching': 'ફેકલ્ટીની નિપુણતા અને શિક્ષણ',
-    'Doubt Resolution Support': 'શંકા નિવારણ સહાય',
-    'Study Material Quality': 'અભ્યાસ સામગ્રીની ગુણવત્તા',
-    'Classroom Infrastructure': 'ક્લાસરૂમની સુવિધા',
-    'Student Progress Tracking': 'વિદ્યાર્થી પ્રગતિ ટ્રેકિંગ',
-    'Administrative Courtesy': 'વહીવટી સૌજન્ય',
-    'Venue Ambience & Decor': 'વેન્યુ વાતાવરણ અને સજાવટ',
-    'Event Coordination & Management': 'ઇવેન્ટ સંચાલન અને વ્યવસ્થા',
-    'Catering & Food Quality': 'કેટરિંગ અને ભોજનની ગુણવત્તા',
-    'Sound, Lighting & AV Setup': 'સાઉન્ડ, લાઇટિંગ અને એવી સેટઅપ',
-    'Valet & Parking Convenience': 'વેલે અને પાર્કિંગ સુવિધા',
-    'Cleanliness & Restrooms': 'સ્વચ્છતા અને વૉશરૂમ',
-    'Itinerary Execution & Planning': 'પ્રવાસ આયોજન અને અમલ',
-    'Tour Guide Knowledge': 'ટૂર ગાઇડનું જ્ઞાન',
-    'Vehicle & Transport Comfort': 'વાહન અને મુસાફરીનો આરામ',
-    'Hotel & Stay Arrangements': 'હોટેલ અને રોકાણની વ્યવસ્થા',
-    'Communication & Promptness': 'સંવાદ અને સમયસરતા',
-    'Safety & Care': 'સલામતી અને સંભાળ',
-    'Doctor Demeanor & Empathy': 'ડૉક્ટરનો વ્યવહાર અને સહાનુભૂતિ',
-    'Waiting Time Management': 'પ્રતીક્ષા સમય વ્યવસ્થાપન',
-    'Clinic Cleanliness & Hygiene': 'ક્લિનિકની સ્વચ્છતા',
-    'Staff Courteousness': 'સ્ટાફનું વિનમ્ર વર્તન',
-    'Appointment Booking Ease': 'અપોઇન્ટમેન્ટ બુકિંગની સરળતા',
-    'Clear Explanations': 'સ્પષ્ટ સમજૂતી',
-    'Service Quality': 'સર્વિસની ગુણવત્તા',
-    'Promptness & Timeliness': 'ઝડપ અને સમયસરતા',
-    'Cleanliness & Organization': 'સ્વચ્છતા અને વ્યવસ્થા',
-    'Overall Experience': 'એકંદર અનુભવ',
+    'Breakfast': 'Nashto',
+    'Chai & Tea': 'Cha ane Pina',
+    'Chai & Beverages': 'Cha ane Beverages',
+    'Snacks': 'Farsan ane Snacks',
+    'Taste & Flavour': 'Swad ane Quality',
+    'Friendly Staff': 'Staff no Vyavahar',
+    'Cleanliness': 'Swachhta',
+    'Value for Money': 'Vajbi Bhav',
+    'Quick Service': 'Zadapthi Service',
+    'Service Speed': 'Service Speed',
+    'Staff Hospitality': 'Staff no Vyavahar',
+    'Food Quality': 'Khavanu Quality',
+    'Ambiance & Seating': 'Vatavaran ane Bethak',
+    'Ambience & Seating': 'Vatavaran ane Bethak',
+    'Chai / Coffee': 'Cha ane Coffee',
+    'Coffee': 'Coffee',
+    'Tea': 'Cha',
+    'Chai': 'Cha',
+    'Freshness': 'Tajgi',
+    'Taste': 'Swad',
+    'Service': 'Service',
+    'Food & Taste': 'Khavanu ane Swad',
+    'Ambience': 'Vatavaran',
+    'Ambiance': 'Vatavaran',
+    'Sitting Area': 'Bethak Vyavastha',
+    'Room Cleanliness': 'Room ni Swachhta',
+    'Check-in Experience': 'Check-in Anubhav',
+    'Bed Comfort': 'Bed no Aaram',
+    'Breakfast & Dining': 'Nashto ane Dining',
+    'Amenities & Wi-Fi': 'Suvidha ane Wi-Fi',
+    'Quiet & Restful Stay': 'Shant ane Aaramdayak Stay',
+    'Equipment Variety & Quality': 'Equipment Variety ane Quality',
+    'Trainer Guidance': 'Trainer nu Margdarshan',
+    'Gym Cleanliness': 'Gym ni Swachhta',
+    'Locker Rooms & Showers': 'Locker Room ane Shower',
+    'Atmosphere & Music': 'Vatavaran ane Music',
+    'Crowd Management': 'Bhid Vyavasthapan',
+    'Membership Value': 'Membership Value',
+    'Stylist & Therapist Skill': 'Stylist ane Therapist Skill',
+    'Hygiene & Sanitization': 'Swachhta ane Sanitization',
+    'Relaxing Ambience': 'Aaramdayak Vatavaran',
+    'Service Timeliness': 'Samaysar Service',
+    'Product Quality': 'Product Quality',
+    'Personal Consultation': 'Vyaktigat Salah',
+    'Product Selection & Variety': 'Product Variety',
+    'Staff Helpfulness': 'Staff ni Madad',
+    'Store Cleanliness & Layout': 'Store Swachhta ane Layout',
+    'Billing Speed & Checkout': 'Zadapi Billing',
+    'Fair Pricing & Offers': 'Vajbi Kimat ane Offers',
+    'Return & Exchange Ease': 'Return ane Exchange',
+    'Repair & Workmanship Quality': 'Repair ane Kaam Quality',
+    'Turnaround Time': 'Samaysar Kaam',
+    'Transparent Estimate & Billing': 'Spasht Billing',
+    'Advisor Professionalism': 'Advisor nu Kaam',
+    'Facility Cleanliness & Lounge': 'Cleanliness ane Lounge',
+    'Vehicle Handover Inspection': 'Vehicle Handover Check',
+    'Faculty Expertise & Teaching': 'Faculty Teaching',
+    'Doubt Resolution Support': 'Doubt Solution Support',
+    'Study Material Quality': 'Study Material Quality',
+    'Classroom Infrastructure': 'Classroom Suvidha',
+    'Student Progress Tracking': 'Progress Tracking',
+    'Administrative Courtesy': 'Admin Sahkar',
+    'Venue Ambience & Decor': 'Venue ane Decor',
+    'Event Coordination & Management': 'Event Management',
+    'Catering & Food Quality': 'Catering ane Khavanu',
+    'Sound, Lighting & AV Setup': 'Sound ane Lighting',
+    'Valet & Parking Convenience': 'Parking Suvidha',
+    'Cleanliness & Restrooms': 'Swachhta ane Washroom',
+    'Itinerary Execution & Planning': 'Tour Planning',
+    'Tour Guide Knowledge': 'Tour Guide Mahiti',
+    'Vehicle & Transport Comfort': 'Travel Aaram',
+    'Hotel & Stay Arrangements': 'Hotel Vyavastha',
+    'Communication & Promptness': 'Samvad ane Samaysarta',
+    'Safety & Care': 'Salamati ane Kalji',
+    'Doctor Demeanor & Empathy': 'Doctor no Vyavahar',
+    'Waiting Time Management': 'Waiting Time',
+    'Clinic Cleanliness & Hygiene': 'Clinic ni Swachhta',
+    'Staff Courteousness': 'Staff nu Vartan',
+    'Appointment Booking Ease': 'Appointment Booking',
+    'Clear Explanations': 'Spasht Samjuti',
+    'Service Quality': 'Service Quality',
+    'Promptness & Timeliness': 'Zadap ane Samaysarta',
+    'Cleanliness & Organization': 'Swachhta ane Vyavastha',
+    'Overall Experience': 'Ekandar Anubhav',
   },
   hindi: {
-    'Breakfast': 'नाश्ता',
-    'Chai & Tea': 'चाय और पेय',
-    'Chai & Beverages': 'चाय और पेय',
-    'Snacks': 'नाश्ता और स्नैक्स',
-    'Taste & Flavour': 'स्वाद और गुणवत्ता',
-    'Friendly Staff': 'मिलनसार स्टाफ',
-    'Cleanliness': 'साफ़-सफ़ाई',
-    'Value for Money': 'किफ़ायती दाम',
-    'Quick Service': 'तेज़ सर्विस',
-    'Service Speed': 'तेज़ सर्विस',
-    'Staff Hospitality': 'स्टाफ का व्यवहार',
-    'Food Quality': 'भोजन की गुणवत्ता',
-    'Ambiance & Seating': 'माहौल और बैठक व्यवस्था',
-    'Ambience & Seating': 'माहौल और बैठक व्यवस्था',
-    'Chai / Coffee': 'चाय और कॉफ़ी',
-    'Coffee': 'कॉफ़ी',
-    'Tea': 'चाय',
-    'Chai': 'चाय',
-    'Freshness': 'ताज़गी',
-    'Taste': 'स्वाद',
-    'Service': 'सर्विस',
-    'Food & Taste': 'खाना और स्वाद',
-    'Ambience': 'माहौल',
-    'Ambiance': 'माहौल',
-    'Sitting Area': 'बैठक व्यवस्था',
-    'Room Cleanliness': 'कमरे की साफ़-सफ़ाई',
-    'Check-in Experience': 'चेक-इन अनुभव',
-    'Bed Comfort': 'बिस्तर का आराम',
-    'Breakfast & Dining': 'नाश्ता और डाइनिंग',
-    'Amenities & Wi-Fi': 'सुविधाएँ और वाई-फ़ाई',
-    'Quiet & Restful Stay': 'शांत और आरामदायक स्टे',
-    'Equipment Variety & Quality': 'उपकरण की विविधता और गुणवत्ता',
-    'Trainer Guidance': 'ट्रेनर का मार्गदर्शन',
-    'Gym Cleanliness': 'जिम की साफ़-सफ़ाई',
-    'Locker Rooms & Showers': 'लॉकर रूम और शावर',
-    'Atmosphere & Music': 'माहौल और संगीत',
-    'Crowd Management': 'भीड़ प्रबंधन',
-    'Membership Value': 'मेंबरशिप का मूल्य',
-    'Stylist & Therapist Skill': 'स्टाइलिस्ट और थेरेपिस्ट कौशल',
-    'Hygiene & Sanitization': 'स्वच्छता और सैनिटाइज़ेशन',
-    'Relaxing Ambience': 'सुकून भरा माहौल',
-    'Service Timeliness': 'समय पर सर्विस',
-    'Product Quality': 'उत्पाद की गुणवत्ता',
-    'Personal Consultation': 'व्यक्तिगत परामर्श',
-    'Product Selection & Variety': 'उत्पाद चयन और विविधता',
-    'Staff Helpfulness': 'स्टाफ की मदद',
-    'Store Cleanliness & Layout': 'स्टोर की सफ़ाई और व्यवस्था',
-    'Billing Speed & Checkout': 'तेज़ बिलिंग और चेकआउट',
-    'Fair Pricing & Offers': 'उचित मूल्य और ऑफ़र',
-    'Return & Exchange Ease': 'रिटर्न और एक्सचेंज की सुविधा',
-    'Repair & Workmanship Quality': 'मरम्मत और कार्य की गुणवत्ता',
-    'Turnaround Time': 'समय पर डिलीवरी',
-    'Transparent Estimate & Billing': 'पारदर्शी अनुमान और बिलिंग',
-    'Advisor Professionalism': 'सलाहकार की पेशेवर कार्यशैली',
-    'Facility Cleanliness & Lounge': 'सुविधा की सफ़ाई और लाउंज',
-    'Vehicle Handover Inspection': 'वाहन हैंडओवर जांच',
-    'Faculty Expertise & Teaching': 'फैकल्टी विशेषज्ञता और शिक्षण',
-    'Doubt Resolution Support': 'संदेह समाधान सहायता',
-    'Study Material Quality': 'अध्ययन सामग्री की गुणवत्ता',
-    'Classroom Infrastructure': 'क्लासरूम सुविधाएँ',
-    'Student Progress Tracking': 'छात्र प्रगति समीक्षा',
-    'Administrative Courtesy': 'प्रशासनिक सहयोग',
-    'Venue Ambience & Decor': 'वेन्यू माहौल और सजावट',
-    'Event Coordination & Management': 'इवेंट समन्वय और प्रबंधन',
-    'Catering & Food Quality': 'कैटरिंग और भोजन गुणवत्ता',
-    'Sound, Lighting & AV Setup': 'साउंड, लाइटिंग और एवी सेटअप',
-    'Valet & Parking Convenience': 'वैले और पार्किंग सुविधा',
-    'Cleanliness & Restrooms': 'साफ़-सफ़ाई और वॉशरूम',
-    'Itinerary Execution & Planning': 'यात्रा कार्यक्रम और योजना',
-    'Tour Guide Knowledge': 'टूर गाइड की जानकारी',
-    'Vehicle & Transport Comfort': 'वाहन और यात्रा आराम',
-    'Hotel & Stay Arrangements': 'होटल और ठहरने की व्यवस्था',
-    'Communication & Promptness': 'संवाद और तत्परता',
-    'Safety & Care': 'सुरक्षा और देखभाल',
-    'Doctor Demeanor & Empathy': 'डॉक्टर का व्यवहार और संवेदनशीलता',
-    'Waiting Time Management': 'प्रतीक्षा समय प्रबंधन',
-    'Clinic Cleanliness & Hygiene': 'क्लिनिक की साफ़-सफ़ाई और स्वच्छता',
-    'Staff Courteousness': 'स्टाफ का विनम्र व्यवहार',
-    'Appointment Booking Ease': 'अपॉइंटमेंट बुकिंग की आसानी',
-    'Clear Explanations': 'स्पष्ट जानकारी',
-    'Service Quality': 'सर्विस की गुणवत्ता',
-    'Promptness & Timeliness': 'तत्परता और समयबद्धता',
-    'Cleanliness & Organization': 'साफ़-सफ़ाई और व्यवस्था',
-    'Overall Experience': 'कुल अनुभव',
+    'Breakfast': 'Nashta',
+    'Chai & Tea': 'Chai aur Peya',
+    'Chai & Beverages': 'Chai aur Beverages',
+    'Snacks': 'Nashta aur Snacks',
+    'Taste & Flavour': 'Swad aur Quality',
+    'Friendly Staff': 'Milansar Staff',
+    'Cleanliness': 'Saf-Safai',
+    'Value for Money': 'Kifayati Daam',
+    'Quick Service': 'Tez Service',
+    'Service Speed': 'Service Speed',
+    'Staff Hospitality': 'Staff ka Vyavahar',
+    'Food Quality': 'Khane ki Quality',
+    'Ambiance & Seating': 'Mahol aur Baithak',
+    'Ambience & Seating': 'Mahol aur Baithak',
+    'Chai / Coffee': 'Chai aur Coffee',
+    'Coffee': 'Coffee',
+    'Tea': 'Chai',
+    'Chai': 'Chai',
+    'Freshness': 'Tazgi',
+    'Taste': 'Swad',
+    'Service': 'Service',
+    'Food & Taste': 'Khana aur Swad',
+    'Ambience': 'Mahol',
+    'Ambiance': 'Mahol',
+    'Sitting Area': 'Baithak Vyavastha',
+    'Room Cleanliness': 'Kamre ki Safai',
+    'Check-in Experience': 'Check-in Anubhav',
+    'Bed Comfort': 'Bed ka Aaram',
+    'Breakfast & Dining': 'Nashta aur Dining',
+    'Amenities & Wi-Fi': 'Suvidha aur Wi-Fi',
+    'Quiet & Restful Stay': 'Shant aur Aaramdayak Stay',
+    'Equipment Variety & Quality': 'Equipment Variety aur Quality',
+    'Trainer Guidance': 'Trainer ka Margdarshan',
+    'Gym Cleanliness': 'Gym ki Safai',
+    'Locker Rooms & Showers': 'Locker Room aur Shower',
+    'Atmosphere & Music': 'Mahol aur Music',
+    'Crowd Management': 'Bhid Prabandhan',
+    'Membership Value': 'Membership Value',
+    'Stylist & Therapist Skill': 'Stylist aur Therapist Skill',
+    'Hygiene & Sanitization': 'Safai aur Sanitization',
+    'Relaxing Ambience': 'Sukoon bhara Mahol',
+    'Service Timeliness': 'Samay par Service',
+    'Product Quality': 'Product Quality',
+    'Personal Consultation': 'Personal Salah',
+    'Product Selection & Variety': 'Product Variety',
+    'Staff Helpfulness': 'Staff ki Madad',
+    'Store Cleanliness & Layout': 'Store Safai aur Layout',
+    'Billing Speed & Checkout': 'Tez Billing',
+    'Fair Pricing & Offers': 'Sahi Daam aur Offers',
+    'Return & Exchange Ease': 'Return aur Exchange',
+    'Repair & Workmanship Quality': 'Repair aur Kaam Quality',
+    'Turnaround Time': 'Samay par Delivery',
+    'Transparent Estimate & Billing': 'Spasht Billing',
+    'Advisor Professionalism': 'Advisor ka Kaam',
+    'Facility Cleanliness & Lounge': 'Safai aur Lounge',
+    'Vehicle Handover Inspection': 'Vehicle Handover Check',
+    'Faculty Expertise & Teaching': 'Faculty Teaching',
+    'Doubt Resolution Support': 'Doubt Solution Support',
+    'Study Material Quality': 'Study Material Quality',
+    'Classroom Infrastructure': 'Classroom Suvidha',
+    'Student Progress Tracking': 'Progress Tracking',
+    'Administrative Courtesy': 'Admin Sahyog',
+    'Venue Ambience & Decor': 'Venue aur Decor',
+    'Event Coordination & Management': 'Event Management',
+    'Catering & Food Quality': 'Catering aur Khana',
+    'Sound, Lighting & AV Setup': 'Sound aur Lighting',
+    'Valet & Parking Convenience': 'Parking Suvidha',
+    'Cleanliness & Restrooms': 'Safai aur Washroom',
+    'Itinerary Execution & Planning': 'Tour Planning',
+    'Tour Guide Knowledge': 'Tour Guide Jankari',
+    'Vehicle & Transport Comfort': 'Travel Aaram',
+    'Hotel & Stay Arrangements': 'Hotel Vyavastha',
+    'Communication & Promptness': 'Samvad aur Tatparta',
+    'Safety & Care': 'Suraksha aur Dekhbhal',
+    'Doctor Demeanor & Empathy': 'Doctor ka Vyavahar',
+    'Waiting Time Management': 'Waiting Time',
+    'Clinic Cleanliness & Hygiene': 'Clinic ki Safai',
+    'Staff Courteousness': 'Staff ka Vyavahar',
+    'Appointment Booking Ease': 'Appointment Booking',
+    'Clear Explanations': 'Spasht Jankari',
+    'Service Quality': 'Service Quality',
+    'Promptness & Timeliness': 'Tezi aur Samay',
+    'Cleanliness & Organization': 'Safai aur Vyavastha',
+    'Overall Experience': 'Kul Anubhav',
   },
 };
 
 const TOPIC_TOKEN_GLOSSARY = {
   hindi: {
-    food: 'भोजन', quality: 'गुणवत्ता', taste: 'स्वाद', coffee: 'कॉफ़ी', chai: 'चाय', tea: 'चाय',
-    breakfast: 'नाश्ता', snacks: 'स्नैक्स', service: 'सर्विस', staff: 'स्टाफ', friendliness: 'व्यवहार',
-    cleanliness: 'साफ़-सफ़ाई', hygiene: 'स्वच्छता', ambience: 'माहौल', ambiance: 'माहौल',
-    seating: 'बैठक व्यवस्था', sitting: 'बैठक', value: 'किफ़ायत', price: 'मूल्य', parking: 'पार्किंग',
-    room: 'कमरा', stay: 'स्टे', comfort: 'आराम', wifi: 'वाई-फ़ाई', 'wi-fi': 'वाई-फ़ाई',
-    freshness: 'ताज़गी', billing: 'बिलिंग', speed: 'गति', quick: 'तेज़', poolside: 'पूलसाइड', dining: 'डाइनिंग',
+    food: 'khana', quality: 'quality', taste: 'swad', coffee: 'coffee', chai: 'chai', tea: 'chai',
+    breakfast: 'nashta', snacks: 'snacks', service: 'service', staff: 'staff', friendliness: 'vyavahar',
+    cleanliness: 'safai', hygiene: 'safai', ambience: 'mahol', ambiance: 'mahol',
+    seating: 'baithak', sitting: 'baithak', value: 'kifayat', price: 'daam', parking: 'parking',
+    room: 'kamra', stay: 'stay', comfort: 'aaram', wifi: 'Wi-Fi', 'wi-fi': 'Wi-Fi',
+    freshness: 'tazgi', billing: 'billing', speed: 'speed', quick: 'tez', poolside: 'poolside', dining: 'dining',
   },
   gujarati: {
-    food: 'ભોજન', quality: 'ગુણવત્તા', taste: 'સ્વાદ', coffee: 'કૉફી', chai: 'ચા', tea: 'ચા',
-    breakfast: 'નાસ્તો', snacks: 'સ્નેક્સ', service: 'સર્વિસ', staff: 'સ્ટાફ',
-    cleanliness: 'સ્વચ્છતા', hygiene: 'સ્વચ્છતા', ambience: 'વાતાવરણ', ambiance: 'વાતાવરણ',
-    seating: 'બેઠક વ્યવસ્થા', sitting: 'બેઠક', value: 'વાજબીપણું', price: 'ભાવ', parking: 'પાર્કિંગ',
-    room: 'રૂમ', stay: 'રોકાણ', comfort: 'આરામ', wifi: 'વાઇ-ફાઇ', 'wi-fi': 'વાઇ-ફાઇ',
-    freshness: 'તાજગી', billing: 'બિલિંગ', speed: 'ઝડપ', quick: 'ઝડપી', poolside: 'પૂલસાઇડ', dining: 'ડાઇનિંગ',
+    food: 'khavanu', quality: 'quality', taste: 'swad', coffee: 'coffee', chai: 'cha', tea: 'cha',
+    breakfast: 'nashto', snacks: 'snacks', service: 'service', staff: 'staff',
+    cleanliness: 'swachhta', hygiene: 'swachhta', ambience: 'vatavaran', ambiance: 'vatavaran',
+    seating: 'bethak', sitting: 'bethak', value: 'vajbi bhav', price: 'bhav', parking: 'parking',
+    room: 'room', stay: 'stay', comfort: 'aaram', wifi: 'Wi-Fi', 'wi-fi': 'Wi-Fi',
+    freshness: 'tajgi', billing: 'billing', speed: 'zadap', quick: 'zadapi', poolside: 'poolside', dining: 'dining',
   },
 };
 
@@ -300,7 +300,7 @@ export const getLocalizedTopic = (label, lang) => {
   const matchedEntry = Object.entries(exactMap).find(([k]) => k.toLowerCase() === low);
   if (matchedEntry) return matchedEntry[1];
 
-  const conj = normLang === 'hindi' ? ' और ' : ' અને ';
+  const conj = normLang === 'hindi' ? ' aur ' : ' ane ';
   if (clean.includes('&') || clean.includes('/')) {
     const parts = clean.split(/\s*(?:&|\/)\s*/).filter(Boolean);
     if (parts.length > 1) {
@@ -328,6 +328,9 @@ export const UI_STRINGS = {
     howWasVisit: 'How was your visit?',
     tapStar: 'Tap a star to rate your experience',
     continueBtn: 'Continue →',
+    seeSuggestionsBtn: 'See Review Suggestions →',
+    selectedBadge: 'Selected',
+    editBtn: 'Edit',
     ratings: {
       5: { text: 'Loved it!', emoji: '🤩' },
       4: { text: 'Really good', emoji: '😊' },
@@ -356,6 +359,10 @@ export const UI_STRINGS = {
     copyAndOpenGoogle: 'Copy & open Google Review',
     privatePromptGood: 'Want to tell us privately? ',
     privatePromptBad: 'Want to tell the team what could have been better? ',
+    feedbackChoiceQuestion: 'We value your feedback. Would you also like to share a private message with the business?',
+    yesSendFeedback: 'Yes, send private feedback',
+    noContinue: 'No, continue',
+    featuredHighlights: 'Specialties & Highlights',
     sendPrivateNote: 'Send private note',
     directNoteTo: 'Direct note to',
     sharePrivately: "Share anything you'd like our team to know privately.",
@@ -376,106 +383,120 @@ export const UI_STRINGS = {
     gotIt: 'Got it ✓',
   },
   hindi: {
-    howWasVisit: 'आपका अनुभव कैसा रहा?',
-    tapStar: 'अपने अनुभव के अनुसार स्टार चुनें',
-    continueBtn: 'आगे बढ़ें →',
+    howWasVisit: 'Aapka anubhav kaisa raha?',
+    tapStar: 'Apne anubhav ke hisaab se star chunein',
+    continueBtn: 'Aage badhein →',
+    seeSuggestionsBtn: 'Review sujhav dekhein →',
+    selectedBadge: 'Chuna gaya',
+    editBtn: 'Badlein',
     ratings: {
-      5: { text: 'बहुत पसंद आया!', emoji: '🤩' },
-      4: { text: 'काफी अच्छा लगा', emoji: '😊' },
-      3: { text: 'ठीक-ठाक रहा', emoji: '🙂' },
-      2: { text: 'खास नहीं था', emoji: '😕' },
-      1: { text: 'अच्छा नहीं लगा', emoji: '😞' },
+      5: { text: 'Bahut pasand aaya!', emoji: '🤩' },
+      4: { text: 'Kaafi achha laga', emoji: '😊' },
+      3: { text: 'Thik-thak raha', emoji: '🙂' },
+      2: { text: 'Khaas nahi tha', emoji: '😕' },
+      1: { text: 'Achha nahi laga', emoji: '😞' },
     },
-    whatStoodOut: 'क्या सबसे अच्छा लगा?',
-    pickMatched: 'जो आपकी विज़िट में अच्छा रहा उसे चुनें',
-    nothingSpecific: 'कुछ खास नहीं',
-    personalNote: 'व्यक्तिगत नोट',
-    optional: 'वैकल्पिक',
-    notePlaceholder: 'जैसे कि: पोहा बहुत ही स्वादिष्ट था! 😋',
-    reviewIdeas: 'समीक्षा के सुझाव',
-    tapFavourite: 'पसंदीदा समीक्षा चुनें और गूगल रिव्यू खोलें',
-    refiningIdeas: 'सुझाव तैयार हो रहे हैं...',
-    useThisReview: 'यह समीक्षा इस्तेमाल करें →',
-    writeOwn: '✍️ अपनी खुद की समीक्षा लिखें',
-    writeTitle: 'अपनी समीक्षा लिखें',
-    chars: 'अक्षर',
-    writeSub: 'पोस्ट करने से पहले कुछ भी बदल सकते हैं — यह आपके अपने शब्द हैं!',
-    makeNatural: '✨ और स्वाभाविक बनाएं',
-    refiningNatural: '✨ सुधार जारी है...',
-    backToIdeas: '← वापस सुझावों पर जाएं',
-    googleNotice: 'आपकी समीक्षा, आपके शब्द। गूगल पर पेस्ट करके खुद पोस्ट करें।',
-    copyAndOpenGoogle: 'कॉपी करें और गूगल रिव्यू खोलें',
-    privatePromptGood: 'क्या हमें निजी तौर पर कुछ बताना चाहते हैं? ',
-    privatePromptBad: 'क्या टीम को बताना चाहते हैं कि क्या बेहतर हो सकता था? ',
-    sendPrivateNote: 'निजी नोट भेजें',
-    directNoteTo: 'सीधा संदेश:',
-    sharePrivately: 'आप हमारी टीम से निजी तौर पर कुछ भी साझा कर सकते हैं।',
-    feedbackPlaceholder: 'अपने विचार, सुझाव या प्रतिक्रिया यहाँ लिखें...',
-    contactPlaceholder: 'आपका नाम या संपर्क (वैकल्पिक)',
-    sendToTeam: 'टीम को भेजें',
-    sending: 'भेजा जा रहा है...',
-    cancel: 'रद्द करें',
-    close: 'बंद करें',
-    thankYou: 'धन्यवाद!',
-    feedbackSentMsg: 'आपका संदेश सीधे टीम तक पहुँच गया है।',
-    errorRefresh: 'लाइव सुझाव लोड नहीं हो सके। दोबारा कोशिश करें या अपनी समीक्षा लिखें।',
-    preparingQueue: 'आपकी समीक्षा तैयार हो रही है... कृपया थोड़ा इंतजार करें।',
-    overloadMsg: 'अभी सामान्य से अधिक अनुरोध आ रहे हैं। कृपया पुनः प्रयास करें।',
-    retry: '🔄 दोबारा कोशिश करें',
-    retrying: 'प्रयास जारी है...',
-    cookieMsg: 'समीक्षा चुनने पर क्लिपबोर्ड पर कॉपी हो जाएगी। गूगल पर पेस्ट करके सबमिट करें।',
-    gotIt: 'समझ गया ✓',
+    whatStoodOut: 'Kya sabse achha laga?',
+    pickMatched: 'Jo aapki visit me achha raha use chunein',
+    nothingSpecific: 'Kuch khaas nahi',
+    personalNote: 'Apni baat',
+    optional: 'vaikalpik',
+    notePlaceholder: 'Jaise: poha aur chai bahut hi swadisht thi! 😋',
+    reviewIdeas: 'Review ke sujhav',
+    tapFavourite: 'Pasandida review chunein aur Google Review kholein',
+    refiningIdeas: 'Sujhav taiyar ho rahe hain...',
+    useThisReview: 'Yeh review chunein →',
+    writeOwn: '✍️ Apna review khud likhein',
+    writeTitle: 'Apna review likhein',
+    chars: 'akshar',
+    writeSub: 'Post karne se pehle kuch bhi badal sakte hain — yeh aapke apne shabd hain!',
+    makeNatural: '✨ Aur swabhavik banayein',
+    refiningNatural: '✨ Sudhar jari hai...',
+    backToIdeas: '← Wapas sujhav par jayein',
+    googleNotice: 'Aapka review, aapke shabd. Google par paste karke khud post karein.',
+    copyAndOpenGoogle: 'Copy karein aur Google Review kholein',
+    privatePromptGood: 'Kya humein niji taur par kuch batana chahte hain? ',
+    privatePromptBad: 'Kya team ko batana chahte hain ki kya behtar ho sakta tha? ',
+    feedbackChoiceQuestion: 'Humein aapke feedback ki qadr hai. Kya aap business ke saath koi niji sandesh bhi share karna chahenge?',
+    yesSendFeedback: 'Haan, niji feedback bhejein',
+    noContinue: 'Nahi, aage badhein',
+    featuredHighlights: 'Khaas Items & Highlights',
+    sendPrivateNote: 'Niji sandesh bhejein',
+    directNoteTo: 'Seedha sandesh:',
+    sharePrivately: 'Aap hamari team se niji taur par kuch bhi share kar sakte hain.',
+    feedbackPlaceholder: 'Apne vichar, sujhav ya pratikriya yahan likhein...',
+    contactPlaceholder: 'Aapka naam ya contact (vaikalpik)',
+    sendToTeam: 'Team ko bhejein',
+    sending: 'Bheja ja raha hai...',
+    cancel: 'Radd karein',
+    close: 'Band karein',
+    thankYou: 'Dhanyavaad!',
+    feedbackSentMsg: 'Aapka sandesh seedha team tak pahunch gaya hai.',
+    errorRefresh: 'Live sujhav load nahi ho sake. Dobara koshish karein ya khud likhein.',
+    preparingQueue: 'Aapka review taiyar ho raha hai... Kripya thoda intezar karein.',
+    overloadMsg: 'Abhi zyada requests aa rahi hain. Kripya dubara koshish karein.',
+    retry: '🔄 Dobara koshish karein',
+    retrying: 'Koshish jari hai...',
+    cookieMsg: 'Review chunne par clipboard par copy ho jayega. Google par paste karke submit karein.',
+    gotIt: 'Samajh gaya ✓',
   },
   gujarati: {
-    howWasVisit: 'તમારો અનુભવ કેવો રહ્યો?',
-    tapStar: 'તમારા અનુભવ મુજબ સ્ટાર પસંદ કરો',
-    continueBtn: 'આગળ વધો →',
+    howWasVisit: 'Tamaro anubhav kevo rahyo?',
+    tapStar: 'Tamara anubhav mujab star pasand karo',
+    continueBtn: 'Aagal vadho →',
+    seeSuggestionsBtn: 'Review sujhav juo →',
+    selectedBadge: 'Pasand karelu',
+    editBtn: 'Badlo',
     ratings: {
-      5: { text: 'ખૂબ જ સરસ!', emoji: '🤩' },
-      4: { text: 'ખૂબ ગમ્યું', emoji: '😊' },
-      3: { text: 'ઠીક-ઠાક રહ્યું', emoji: '🙂' },
-      2: { text: 'ખાસ ન હતું', emoji: '😕' },
-      1: { text: 'સંતોષ ન થયો', emoji: '😞' },
+      5: { text: 'Khub j saras!', emoji: '🤩' },
+      4: { text: 'Khub gamyu', emoji: '😊' },
+      3: { text: 'Thik-thak rahyu', emoji: '🙂' },
+      2: { text: 'Khas na hatu', emoji: '😕' },
+      1: { text: 'Santosh na thayo', emoji: '😞' },
     },
-    whatStoodOut: 'શું સૌથી વધુ ગમ્યું?',
-    pickMatched: 'તમારી મુલાકાત સાથે મેળ ખાતી બાબતો પસંદ કરો',
-    nothingSpecific: 'ખાસ કંઈ નહીં',
-    personalNote: 'વ્યક્તિગત નોંધ',
-    optional: 'વૈકલ્પિક',
-    notePlaceholder: 'જેમ કે: પૌંઆ ખૂબ જ સ્વાદિષ્ટ હતા! 😋',
-    reviewIdeas: 'સમીક્ષાના સૂચનો',
-    tapFavourite: 'તમારા મનપસંદ રિવ્યુ પર ટૅપ કરીને ગૂગલ રિવ્યુ ખોલો',
-    refiningIdeas: 'સૂચનો તૈયાર થઈ રહ્યા છે...',
-    useThisReview: 'આ સમીક્ષા વાપરો →',
-    writeOwn: '✍️ તમારી પોતાની સમીક્ષા લખો',
-    writeTitle: 'તમારી સમીક્ષા લખો',
-    chars: 'અક્ષરો',
-    writeSub: 'પોસ્ટ કરતાં પહેલાં કંઈ પણ બદલી શકો છો — આ તમારા પોતાના શબ્દો છે!',
-    makeNatural: '✨ વધુ સ્વાભાવિક બનાવો',
-    refiningNatural: '✨ સુધારી રહ્યા છીએ...',
-    backToIdeas: '← પાછા સૂચનો પર જાઓ',
-    googleNotice: 'તમારી સમીક્ષા, તમારા શબ્દો. ગૂગલ પર પેસ્ટ કરીને જાતે પોસ્ટ કરો.',
-    copyAndOpenGoogle: 'કૉપિ કરીને ગૂગલ રિવ્યુ ખોલો',
-    privatePromptGood: 'શું અમને ખાનગીમાં કંઈ જણાવવા માંગો છો? ',
-    privatePromptBad: 'શું ટીમ સાથે શેર કરવા માંગો છો કે શું વધુ સારું થઈ શક્યું હોત? ',
-    sendPrivateNote: 'ખાનગી નોંધ મોકલો',
-    directNoteTo: 'સીધી નોંધ:',
-    sharePrivately: 'તમે અમારી ટીમ સાથે ખાનગીમાં કંઈ પણ શેર કરી શકો છો.',
-    feedbackPlaceholder: 'તમારા વિચારો, સૂચનો કે અન્ય કોઈ બાબત અહીં લખો...',
-    contactPlaceholder: 'તમારું નામ અથવા સંપર્ક (વૈકલ્પિક)',
-    sendToTeam: 'ટીમને મોકલો',
-    sending: 'મોકલાઈ રહ્યું છે...',
-    cancel: 'રદ કરો',
-    close: 'બંધ કરો',
-    thankYou: 'આભાર!',
-    feedbackSentMsg: 'તમારો સંદેશો સીધો ટીમ સુધી પહોંચી ગયો છે.',
-    errorRefresh: 'લાઇવ સૂચનો લોડ થઈ શક્યા નથી. ફરી પ્રયાસ કરો અથવા તમારી પોતાની સમીક્ષા લખો.',
-    preparingQueue: 'તમારી સમીક્ષા તૈયાર થઈ રહી છે... કૃપા કરીને થોડી રાહ જુઓ.',
-    overloadMsg: 'હાલ સામાન્ય કરતાં વધુ વિનંતીઓ આવી રહી છે. કૃપા કરીને ફરી પ્રયાસ કરો.',
-    retry: '🔄 ફરી પ્રયાસ કરો',
-    retrying: 'પ્રયાસ ચાલુ છે...',
-    cookieMsg: 'સમીક્ષા પસંદ કરતાં જ ક્લિપબોર્ડ પર કૉપિ થઈ જશે. ગૂગલ પર પેસ્ટ કરીને સબમિટ કરો.',
-    gotIt: 'સમજી ગયા ✓',
+    whatStoodOut: 'Shu sauthi vadhu gamyu?',
+    pickMatched: 'Tamari mulakat sathe mel khati babto pasand karo',
+    nothingSpecific: 'Khas kai nahi',
+    personalNote: 'Tamari nondh',
+    optional: 'vaikalpik',
+    notePlaceholder: 'Jem ke: paua ane cha khub j swadisht hata! 😋',
+    reviewIdeas: 'Review na sujhav',
+    tapFavourite: 'Tamara manpasand review par tap kari Google Review kholo',
+    refiningIdeas: 'Sujhav taiyar thai rahya che...',
+    useThisReview: 'Aa review vapro →',
+    writeOwn: '✍️ Tamaro potano review lakho',
+    writeTitle: 'Tamaro review lakho',
+    chars: 'akshar',
+    writeSub: 'Post karta pehla kai pan badli shako cho — aa tamara potana shabdo che!',
+    makeNatural: '✨ Vadhu swabhavik banavo',
+    refiningNatural: '✨ Sudhari rahya chiye...',
+    backToIdeas: '← Pacha sujhav par jao',
+    googleNotice: 'Tamaro review, tamara shabdo. Google par paste kari jate post karo.',
+    copyAndOpenGoogle: 'Copy kari ne Google Review kholo',
+    privatePromptGood: 'Shu amne khangi ma kai janavva mango cho? ',
+    privatePromptBad: 'Shu team sathe share karva mango cho ke shu vadhu saru thai shakyu hot? ',
+    feedbackChoiceQuestion: 'Amne tamara feedback ni kimat che. Shu tame business sathe khangi sandesho pan share karva mango cho?',
+    yesSendFeedback: 'Ha, khangi feedback moklo',
+    noContinue: 'Na, aagal vadho',
+    featuredHighlights: 'Khas Items & Highlights',
+    sendPrivateNote: 'Khangi nondh moklo',
+    directNoteTo: 'Sidhi nondh:',
+    sharePrivately: 'Tame amari team sathe khangi ma kai pan share kari shako cho.',
+    feedbackPlaceholder: 'Tamara vicharo, sujhav ke anya koi babat ahi lakho...',
+    contactPlaceholder: 'Tamaru naam athva contact (vaikalpik)',
+    sendToTeam: 'Team ne moklo',
+    sending: 'Moklai rahyu che...',
+    cancel: 'Radd karo',
+    close: 'Bandh karo',
+    thankYou: 'Aabhar!',
+    feedbackSentMsg: 'Tamaro sandesho sidho team sudhi pahonchi gayo che.',
+    errorRefresh: 'Live sujhav load thai shakya nathi. Fari prayas karo athva tamaro review lakho.',
+    preparingQueue: 'Tamaro review taiyar thai rahyo che... Thodi raah juo.',
+    overloadMsg: 'Hal samanya karta vadhu vinantio aavi rahi che. Fari prayas karo.',
+    retry: '🔄 Fari prayas karo',
+    retrying: 'Prayas chalu che...',
+    cookieMsg: 'Review pasand karta j clipboard par copy thai jashe. Google par paste kari submit karo.',
+    gotIt: 'Samji gaya ✓',
   },
 };
 
@@ -542,12 +563,12 @@ const joinLocalizedTopics = (items, normLang) => {
   if (!items.length) return '';
   if (items.length === 1) return items[0];
   if (normLang === 'hindi') {
-    if (items.length === 2) return `${items[0]} और ${items[1]}`;
-    return `${items.slice(0, -1).join(', ')} और ${items[items.length - 1]}`;
+    if (items.length === 2) return `${items[0]} aur ${items[1]}`;
+    return `${items.slice(0, -1).join(', ')} aur ${items[items.length - 1]}`;
   }
   if (normLang === 'gujarati') {
-    if (items.length === 2) return `${items[0]} અને ${items[1]}`;
-    return `${items.slice(0, -1).join(', ')} અને ${items[items.length - 1]}`;
+    if (items.length === 2) return `${items[0]} ane ${items[1]}`;
+    return `${items.slice(0, -1).join(', ')} ane ${items[items.length - 1]}`;
   }
   if (items.length === 2) return `${items[0]} and ${items[1]}`;
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
@@ -556,21 +577,21 @@ const joinLocalizedTopics = (items, normLang) => {
 const getIndustryVisitNoun = (indId = '', normLang = 'english') => {
   const id = String(indId || '').toLowerCase();
   const nouns = {
-    hotel: { english: 'stay', hindi: 'स्टे', gujarati: 'રોકાણ' },
-    fitness: { english: 'workout session', hindi: 'वर्कआउट सेशन', gujarati: 'વર્કઆઉટ સેશન' },
-    salon: { english: 'appointment', hindi: 'अपॉइंटमेंट', gujarati: 'અપોઇન્ટમેન્ટ' },
-    retail: { english: 'shopping visit', hindi: 'शॉपिंग विज़िट', gujarati: 'ખરીદીની મુલાકાત' },
-    automotive: { english: 'service visit', hindi: 'सर्विस विज़िट', gujarati: 'સર્વિસ મુલાકાત' },
-    education: { english: 'learning session', hindi: 'सीखने का अनुभव', gujarati: 'શીખવાનો અનુભવ' },
-    events: { english: 'event experience', hindi: 'इवेंट अनुभव', gujarati: 'ઇવેન્ટ અનુભવ' },
-    travel: { english: 'trip experience', hindi: 'यात्रा अनुभव', gujarati: 'પ્રવાસ અનુભવ' },
-    healthcare: { english: 'clinic visit', hindi: 'क्लिनिक विज़िट', gujarati: 'ક્લિનિક મુલાકાત' },
+    hotel: { english: 'stay', hindi: 'stay', gujarati: 'stay' },
+    fitness: { english: 'workout session', hindi: 'workout session', gujarati: 'workout session' },
+    salon: { english: 'appointment', hindi: 'appointment', gujarati: 'appointment' },
+    retail: { english: 'shopping visit', hindi: 'shopping visit', gujarati: 'shopping visit' },
+    automotive: { english: 'service visit', hindi: 'service visit', gujarati: 'service visit' },
+    education: { english: 'learning session', hindi: 'learning anubhav', gujarati: 'learning anubhav' },
+    events: { english: 'event experience', hindi: 'event anubhav', gujarati: 'event anubhav' },
+    travel: { english: 'trip experience', hindi: 'trip anubhav', gujarati: 'trip anubhav' },
+    healthcare: { english: 'clinic visit', hindi: 'clinic visit', gujarati: 'clinic visit' },
   };
   if (nouns[id]) return nouns[id][normLang] || nouns[id].english;
-  return normLang === 'hindi' ? 'विज़िट' : (normLang === 'gujarati' ? 'મુલાકાત' : 'visit');
+  return 'visit';
 };
 
-// ─── STRICT GROUNDED MULTI-CATEGORY FALLBACK SUGGESTIONS ────────────────────
+// ─── STRICT GROUNDED MULTI-CATEGORY FALLBACK SUGGESTIONS (EN + Romanized HI/GU) ──
 export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', aspects = [], indId = '') => {
   const cleanNote = note && note.trim() ? note.trim().replace(/[.!]+$/, '') : '';
   const noteFragment = cleanNote ? ` ${cleanNote}.` : '';
@@ -578,15 +599,10 @@ export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', a
   const normLang = l.includes('guj') ? 'gujarati' : (l.includes('hin') ? 'hindi' : 'english');
   const ratingNum = Math.max(1, Math.min(5, Number(r) || 5));
 
-  // Clean business name to never show raw default_business placeholder
+  // Keep business name readable in Latin script
   let name = (bizName || '').trim();
   if (!name || name === 'default_business' || name === 'default' || name === 'nasta_ghar' || name === 'nasta-ghar') {
-    if (normLang === 'gujarati') name = 'નાસ્તા ઘર';
-    else if (normLang === 'hindi') name = 'नाश्ता घर';
-    else name = BRAND.name;
-  } else if (name === 'Nasta Ghar' || name === 'NastaGhar') {
-    if (normLang === 'gujarati') name = 'નાસ્તા ઘર';
-    else if (normLang === 'hindi') name = 'नाश्ता घर';
+    name = BRAND.name;
   }
 
   const visit = getIndustryVisitNoun(indId, normLang);
@@ -600,186 +616,186 @@ export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', a
   const emojiOpt2 = ratingNum === 5 ? ' ✨' : (ratingNum === 4 ? ' 👍' : '');
 
   let shortText = '';
+  let mediumText = '';
   let detailedText = '';
-  let personalText = '';
 
   if (normLang === 'gujarati') {
     const secClause = secondaryTopics
       ? (ratingNum >= 4
-        ? ` સાથે જ ${secondaryTopics} પણ સારા રહ્યા.`
-        : (ratingNum === 3 ? ` સાથે જ ${secondaryTopics} પણ સામાન્ય રહ્યા.` : ` સાથે જ ${secondaryTopics} પર પણ વધુ ધ્યાન આપવાની જરૂર રહી.`))
+        ? ` Sathe ${secondaryTopics} pan saras rahya.`
+        : (ratingNum === 3 ? ` Sathe ${secondaryTopics} pan samanya rahya.` : ` Sathe ${secondaryTopics} par vadhare dhyan jaruri hatu.`))
       : '';
     if (ratingNum === 5) {
       shortText = primaryTopics
-        ? `${name}માં ${visit} ખૂબ જ સરસ રહ્યો! ${primaryTopics} ખરેખર ગમ્યા.${secClause}${noteFragment}${emojiOpt1}`
-        : `${name}માં ${visit} ખરેખર ખૂબ જ સરસ રહ્યો!${noteFragment}${emojiOpt1}`;
+        ? `${name} nu ${primaryTopics} khub saras hatu, maro ${visit} sachche gamyo.${noteFragment}${emojiOpt1}`
+        : `${name} par maro ${visit} sachche khub saras ane yaadgar rahyo!${noteFragment}${emojiOpt1}`;
+      mediumText = primaryTopics
+        ? `${name} ma ${visit} khub j saras rahyo! Ahi nu ${primaryTopics} kharekhar pasand aavyu.${secClause}${noteFragment} Fari thi zarur mulakat laish.${emojiOpt2}`
+        : `${name} ma ${visit} ekandare khub saras rahyo ane badhi vyavastha saras hati.${noteFragment} Fari thi zarur mulakat laish.${emojiOpt2}`;
       detailedText = primaryTopics
-        ? `${name} ખાતેની ${visit} ખૂબ સંતોષકારક રહી. ${primaryTopics} બાબતે અનુભવ ઉત્તમ રહ્યો.${secClause}${noteFragment} ફરીથી જરૂર મુલાકાત લઈશું.${emojiOpt2}`
-        : `${name} ખાતેની ${visit} એકંદરે ખૂબ સારી રહી.${noteFragment} ફરીથી જરૂર મુલાકાત લઈશું.${emojiOpt2}`;
-      personalText = primaryTopics
-        ? `મને ${name}માં ${primaryTopics} ખાસ ગમ્યા.${secClause}${noteFragment} એકંદરે સરસ અનુભવ રહ્યો.${emojiOpt1}`
-        : `મને ${name}ની ${visit} ખૂબ ગમી.${noteFragment} એકંદરે સરસ અનુભવ રહ્યો.${emojiOpt1}`;
+        ? `Mane ${name} no ${visit} khub pasand aavyo. Khas kari ne ahi nu ${primaryTopics} kharekhar saras hatu ane aakhi mulakat aramdayak rahi.${secClause}${noteFragment} Jo tamne bharosemand jagya pasand hoy to aa jagya tamne pan gamse.${emojiOpt1}`
+        : `Mane ${name} no ${visit} khub pasand aavyo. Ahi nu aakhu vatavaran ane vyavastha mara mate khub sukhmay ane yaadgar rahi.${noteFragment} Aavi sari jagya par fari thi aavvanu jarur man thase.${emojiOpt1}`;
     } else if (ratingNum === 4) {
       shortText = primaryTopics
-        ? `${name}માં ${visit} સારો રહ્યો. ${primaryTopics} સરસ હતા.${secClause}${noteFragment}${emojiOpt2}`
-        : `${name}માં ${visit} એકંદરે સારો રહ્યો.${noteFragment}${emojiOpt2}`;
+        ? `${name} ma ${visit} saras rahyo ane ${primaryTopics} pasand aavyu.${noteFragment}${emojiOpt2}`
+        : `${name} ma ${visit} ekandare khub saro rahyo.${noteFragment}${emojiOpt2}`;
+      mediumText = primaryTopics
+        ? `${name} par saru anubhav thayo. ${primaryTopics} dhyan thi sachvaya ane samay saras thayo.${secClause}${noteFragment} Ekandare santoshkarak mulakat rahi.${emojiOpt1}`
+        : `${name} par ekandare santoshkarak ${visit} rahi ane badhu vyavasthit hatu.${noteFragment} Ek saro anubhav rahyo.${emojiOpt1}`;
       detailedText = primaryTopics
-        ? `${name} ખાતે સારો અનુભવ થયો. ${primaryTopics} સારા રીતે સચવાયા.${secClause}${noteFragment} સંતોષકારક મુલાકાત રહી.${emojiOpt1}`
-        : `${name} ખાતે એકંદરે સંતોષકારક ${visit} રહી.${noteFragment} સારો અનુભવ રહ્યો.${emojiOpt1}`;
-      personalText = primaryTopics
-        ? `મારી ${name}ની ${visit} સારી રહી. ${primaryTopics} પસંદ આવ્યા.${secClause}${noteFragment}${emojiOpt2}`
-        : `મારી ${name}ની ${visit} એકંદરે સારી રહી.${noteFragment}${emojiOpt2}`;
+        ? `Mari najar ma ${name} ma ${primaryTopics} khub saru hatu ane badhu samay par vyavasthit rahyu.${secClause}${noteFragment} Ekandare ${visit} ma koi taklif na padi ane saro santosh thayo.${emojiOpt2}`
+        : `Samagra ${visit} daramyana ${name} par badhu shanti thi ane saras rite par padyu.${noteFragment} Ek visvasniya jagya tarike aa anubhav mane khub saro lagyo.${emojiOpt2}`;
     } else if (ratingNum === 3) {
       shortText = primaryTopics
-        ? `${name}માં ${visit} સામાન્ય રહ્યો. ${primaryTopics} ઠીક હતા.${secClause}${noteFragment}${emojiOpt1}`
-        : `${name}માં આજની ${visit} ઠીક-ઠાક રહી.${noteFragment}${emojiOpt1}`;
+        ? `${name} ma ${visit} thik rahyo; ${primaryTopics} samanya hatu.${noteFragment}${emojiOpt1}`
+        : `${name} ma aaj ni ${visit} thik-thak rahi.${noteFragment}${emojiOpt1}`;
+      mediumText = primaryTopics
+        ? `${name} ma ${visit} samanya rahyo. ${primaryTopics} thik hatu, pan thoda sudhara ni jagya che.${secClause}${noteFragment}`
+        : `${name} ma ekandare samanya ${visit} rahi.${noteFragment} Thoda sudhara thi anubhav vadhu saro bani shake.`;
       detailedText = primaryTopics
-        ? `${name}માં ${visit} સરેરાશ રહ્યો. ${primaryTopics} અંગે અનુભવ સામાન્ય રહ્યો, પણ થોડા સુધારાની જગ્યા છે.${secClause}${noteFragment}`
-        : `${name}માં એકંદરે સરેરાશ ${visit} રહી.${noteFragment} થોડા સુધારાથી અનુભવ વધુ સારો બની શકે.`;
-      personalText = primaryTopics
-        ? `મારા માટે ${name}માં ${primaryTopics}નો અનુભવ સામાન્ય રહ્યો.${secClause}${noteFragment} ઠીક મુલાકાત રહી.${emojiOpt1}`
-        : `મારા માટે ${name}ની ${visit} સામાન્ય રહી.${noteFragment}${emojiOpt1}`;
+        ? `Mari ${visit} daramyana ${name} ma ${primaryTopics} thik-thak rahyu, pan ketlik babto haju vadhu sari thai shake.${secClause}${noteFragment} Samanya ritiye ek thik anubhav rahyo pan consistency vadhu sari hoi shake.${emojiOpt1}`
+        : `Ekandare mari ${visit} ${name} par samanya rahi ane koi khas complain na hati.${noteFragment} Thoda sudhara thi aa jagya haju vadhu sari bani shake.${emojiOpt1}`;
     } else if (ratingNum === 2) {
       shortText = primaryTopics
-        ? `${name}માં ${visit} અપેક્ષા કરતાં ઓછો રહ્યો. ${primaryTopics} વધુ સારા હોઈ શક્યા હોત.${secClause}${noteFragment}`
-        : `${name}માં આજની ${visit} અપેક્ષા મુજબ ન રહી.${noteFragment}`;
+        ? `${name} ma ${visit} karta ${primaryTopics} par vadhare dhyan jaruri hatu.${noteFragment}`
+        : `${name} ma aaj ni ${visit} apeksha karta ochi rahi.${noteFragment}`;
+      mediumText = primaryTopics
+        ? `${name} ma ${primaryTopics} babte thodi nirasha thai.${secClause}${noteFragment} Aagal jata sudharo jova male tevi asha.`
+        : `${name} ni ${visit} thi thodi nirasha thai.${noteFragment} Vadhare dhyan aapvu jaruri che.`;
       detailedText = primaryTopics
-        ? `${name}માં ${primaryTopics}થી થોડી નિરાશા થઈ.${secClause}${noteFragment} આગળ જતાં સુધારો જોવા મળે તેવી આશા.`
-        : `${name}ની ${visit}થી થોડી નિરાશા થઈ.${noteFragment} વધુ ધ્યાન આપવું જરૂરી છે.`;
-      personalText = primaryTopics
-        ? `મને ${name}માં ${primaryTopics} અંગે વધુ સારા અનુભવની અપેક્ષા હતી.${secClause}${noteFragment}`
-        : `મને ${name}માં આનાથી વધુ સારી ${visit}ની અપેક્ષા હતી.${noteFragment}`;
+        ? `Mara anubhav mujab ${name} ma ${primaryTopics} par apeksha pramane dhyan na apayu ane kami mehsoos thai.${secClause}${noteFragment} Jo team aa babto sudhare to aagal jata anubhav saro thai shake.`
+        : `Mari ${visit} daramyana ${name} par anubhav thodo nirashajanak rahyo ane apeksha mujab suvidha na mali.${noteFragment} Management thodu vadhare dhyan aape tevi asha che.`;
     } else {
       shortText = primaryTopics
-        ? `${name}માં ${visit}નો અનુભવ ખરાબ રહ્યો. ${primaryTopics}થી સંતોષ ન થયો.${secClause}${noteFragment}`
-        : `${name}માં આજનો અનુભવ ઘણો નિરાશાજનક રહ્યો.${noteFragment}`;
+        ? `${name} ma ${visit} kharab rahyo; ${primaryTopics} bilkul saru na hatu.${noteFragment}`
+        : `${name} ma aaj no anubhav ghano nirashajanak rahyo.${noteFragment}`;
+      mediumText = primaryTopics
+        ? `${name} par ${primaryTopics} babte anubhav bilkul saro rahyo nahi.${secClause}${noteFragment} Mota sudhara ni tatkalik jarur che.`
+        : `${name} par aaj ni ${visit} thi bilkul santosh thayo nahi.${noteFragment} Tatkalik sudhara ni jarur che.`;
       detailedText = primaryTopics
-        ? `${name} ખાતે ${primaryTopics} બાબતે અનુભવ બિલકુલ સારો રહ્યો નહીં.${secClause}${noteFragment} મોટા સુધારાની તાતી જરૂર છે.`
-        : `${name} ખાતે આજની ${visit}થી બિલકુલ સંતોષ ન થયો.${noteFragment} તાત્કાલિક સુધારાની જરૂર છે.`;
-      personalText = primaryTopics
-        ? `આજે ${name}માં ${primaryTopics}થી ખૂબ નિરાશા થઈ.${secClause}${noteFragment}`
-        : `${name}ની આજની ${visit} બિલકુલ સંતોષકારક ન રહી.${noteFragment}`;
+        ? `Khas kari ne ${name} ma ${primaryTopics} babte aaj no anubhav khub nirashajanak rahyo ane apeksha bilkul puri na thai.${secClause}${noteFragment} Grahako na vishwas mate tatkalik sudhara jaruri che.`
+        : `Aaj ni aakhi ${visit} ${name} par bilkul apeksha mujab na rahi ane khub nirasha thai.${noteFragment} Grahako na behtar anubhav mate tatkalik sudhara karva jaruri che.`;
     }
   } else if (normLang === 'hindi') {
     const secClause = secondaryTopics
       ? (ratingNum >= 4
-        ? ` साथ ही ${secondaryTopics} भी काफी अच्छे रहे।`
-        : (ratingNum === 3 ? ` साथ ही ${secondaryTopics} भी ठीक-ठाक रहे।` : ` साथ ही ${secondaryTopics} पर भी बेहतर ध्यान देने की ज़रूरत रही।`))
+        ? ` Saath hi ${secondaryTopics} bhi kaafi achhe the.`
+        : (ratingNum === 3 ? ` Saath hi ${secondaryTopics} bhi thik-thak the.` : ` Saath hi ${secondaryTopics} par bhi dhyan ki zaroorat thi.`))
       : '';
     if (ratingNum === 5) {
       shortText = primaryTopics
-        ? `${name} में ${visit} बहुत ही शानदार रहा! ${primaryTopics} वाकई बहुत पसंद आए।${secClause}${noteFragment}${emojiOpt1}`
-        : `${name} में ${visit} बहुत ही अच्छा रहा!${noteFragment}${emojiOpt1}`;
+        ? `${name} ka ${primaryTopics} bahut achha tha, ${visit} pasand aaya.${noteFragment}${emojiOpt1}`
+        : `${name} par mera ${visit} sach me bahut hi shandar aur badhiya raha!${noteFragment}${emojiOpt1}`;
+      mediumText = primaryTopics
+        ? `${name} me ${visit} bahut hi shandar raha! Yahan ka ${primaryTopics} waakai bahut pasand aaya.${secClause}${noteFragment} Dubara zaroor aana chahunga.${emojiOpt2}`
+        : `${name} me yeh ${visit} kaafi shandar rahi aur sab kuch badhiya tha.${noteFragment} Dubara zaroor aana chahunga.${emojiOpt2}`;
       detailedText = primaryTopics
-        ? `${name} में ${visit} का अनुभव बहुत बढ़िया रहा। ${primaryTopics} का स्तर काफी अच्छा लगा।${secClause}${noteFragment} ज़रूर दोबारा आना चाहेंगे।${emojiOpt2}`
-        : `${name} में यह ${visit} काफी शानदार रही।${noteFragment} ज़रूर दोबारा आना चाहेंगे।${emojiOpt2}`;
-      personalText = primaryTopics
-        ? `व्यक्तिगत रूप से ${name} में ${primaryTopics} बहुत अच्छे लगे।${secClause}${noteFragment} बहुत बढ़िया अनुभव रहा।${emojiOpt1}`
-        : `मुझे ${name} की ${visit} बहुत पसंद आई।${noteFragment} बहुत अच्छा अनुभव रहा।${emojiOpt1}`;
+        ? `Mujhe ${name} ka ${visit} bahut pasand aaya. Khaaskar yahan ka ${primaryTopics} mujhe dil se achha laga aur poori visit aaramdayak rahi.${secClause}${noteFragment} Apne doston aur parivar ko bhi yahan aane ki salah zaroor dunga.${emojiOpt1}`
+        : `Mujhe ${name} ka ${visit} bahut pasand aaya. Yahan ka poora mahol aur vyavastha mere liye sach me sukhad aur yaadgar rahi.${noteFragment} Itne achhe anubhav ke baad main dubara yahan zaroor aana chahunga.${emojiOpt1}`;
     } else if (ratingNum === 4) {
       shortText = primaryTopics
-        ? `${name} में ${visit} अच्छा रहा। ${primaryTopics} काफी पसंद आए।${secClause}${noteFragment}${emojiOpt2}`
-        : `${name} में ${visit} कुल मिलाकर अच्छा रहा।${noteFragment}${emojiOpt2}`;
+        ? `${name} me ${visit} achha raha aur ${primaryTopics} pasand aaya.${noteFragment}${emojiOpt2}`
+        : `${name} me ${visit} kul milakar achha raha.${noteFragment}${emojiOpt2}`;
+      mediumText = primaryTopics
+        ? `${name} ka ${visit} kaafi sukhad raha. ${primaryTopics} dhang se sambhala gaya.${secClause}${noteFragment} Kul milakar badhiya anubhav raha.${emojiOpt1}`
+        : `${name} me ek santoshjanak ${visit} rahi.${noteFragment} Yahan aakar achha laga.${emojiOpt1}`;
       detailedText = primaryTopics
-        ? `${name} का ${visit} काफी सुखद रहा। ${primaryTopics} ठीक से संभाले गए।${secClause}${noteFragment} कुल मिलाकर बढ़िया अनुभव रहा।${emojiOpt1}`
-        : `${name} में एक संतोषजनक ${visit} रही।${noteFragment} अच्छा अनुभव रहा।${emojiOpt1}`;
-      personalText = primaryTopics
-        ? `मुझे ${name} में ${primaryTopics} अच्छे लगे।${secClause}${noteFragment} एक अच्छी ${visit} रही।${emojiOpt2}`
-        : `मेरे लिए ${name} की ${visit} अच्छी रही।${noteFragment}${emojiOpt2}`;
+        ? `Mere hisaab se ${name} me ${primaryTopics} ka star kaafi achha tha aur poora anubhav bina kisi pareshani ke raha.${secClause}${noteFragment} Ek sukhad ${visit} rahi jahan sab kuch dhang se sambhala gaya.${emojiOpt2}`
+        : `Poori ${visit} ke dauran ${name} me sab kuch aaram se aur dhang se chala, jisse mujhe santosh mila.${noteFragment} Mere hisaab se yeh ek bharosemand aur aaramdayak jagah hai.${emojiOpt2}`;
     } else if (ratingNum === 3) {
       shortText = primaryTopics
-        ? `${name} में ${visit} ठीक-ठाक रहा। ${primaryTopics} सामान्य रहे।${secClause}${noteFragment}${emojiOpt1}`
-        : `${name} में आज की ${visit} सामान्य रही।${noteFragment}${emojiOpt1}`;
+        ? `${name} me ${visit} thik raha aur ${primaryTopics} samanya laga.${noteFragment}${emojiOpt1}`
+        : `${name} me aaj ki ${visit} samanya rahi.${noteFragment}${emojiOpt1}`;
+      mediumText = primaryTopics
+        ? `${name} ka ${visit} samanya raha. ${primaryTopics} thik tha, par thode sudhar ki gunjaish hai.${secClause}${noteFragment}`
+        : `${name} me kul milakar samanya ${visit} rahi.${noteFragment} Thode sudhar se anubhav aur achha ho sakta hai.`;
       detailedText = primaryTopics
-        ? `${name} का ${visit} औसत रहा। ${primaryTopics} ठीक थे, पर थोड़े सुधार की गुंजाइश है।${secClause}${noteFragment}`
-        : `${name} में कुल मिलाकर औसत ${visit} रही।${noteFragment} थोड़े सुधार से अनुभव बेहतर हो सकता है।`;
-      personalText = primaryTopics
-        ? `मेरे लिए ${name} में ${primaryTopics} का अनुभव सामान्य रहा।${secClause}${noteFragment} साधारण ${visit} रही।${emojiOpt1}`
-        : `मेरे लिए ${name} की ${visit} साधारण रही।${noteFragment}${emojiOpt1}`;
+        ? `Is ${visit} ke dauran ${name} me ${primaryTopics} samanya raha, halanki kuch chhoti cheezein aur behtar ho sakti thin.${secClause}${noteFragment} Kul milakar thik anubhav raha par consistency ki kami lagi.${emojiOpt1}`
+        : `Kul milakar meri ${visit} ${name} me thik rahi, halanki anubhav samanya tha aur kuch khaas nahi laga.${noteFragment} Thode dhyan se yahan ki quality aur behtar ho sakti hai.${emojiOpt1}`;
     } else if (ratingNum === 2) {
       shortText = primaryTopics
-        ? `${name} में ${visit} उम्मीद के मुताबिक नहीं रहा। ${primaryTopics} पर ध्यान देने की ज़रूरत थी।${secClause}${noteFragment}`
-        : `${name} में आज का अनुभव उम्मीद से कम रहा।${noteFragment}`;
+        ? `${name} me ${visit} par ${primaryTopics} me aur dhyan zaroori tha.${noteFragment}`
+        : `${name} me aaj ka anubhav ummeed se kam raha.${noteFragment}`;
+      mediumText = primaryTopics
+        ? `${name} me ${primaryTopics} se thodi nirasha hui.${secClause}${noteFragment} Ummeed hai agli baar sudhar dikhega.`
+        : `${name} ki ${visit} se thodi nirasha hui.${noteFragment} Is par dhyan dene ki zaroorat hai.`;
       detailedText = primaryTopics
-        ? `${name} में ${primaryTopics} से थोड़ी निराशा हुई।${secClause}${noteFragment} उम्मीद है आगे सुधार दिखेगा।`
-        : `${name} की ${visit} से थोड़ी निराशा हुई।${noteFragment} सुधार की ज़रूरत है।`;
-      personalText = primaryTopics
-        ? `मुझे ${name} में ${primaryTopics} से बेहतर अनुभव की उम्मीद थी।${secClause}${noteFragment}`
-        : `मुझे ${name} में इससे बेहतर ${visit} की उम्मीद थी।${noteFragment}`;
+        ? `Mere anubhav me ${name} me ${primaryTopics} par jitna dhyan milna chahiye tha utna nahi mila.${secClause}${noteFragment} Agar team in baaton par kaam kare to agli baar anubhav behtar hoga.`
+        : `Meri ${visit} ke dauran ${name} me anubhav thoda nirashajanak raha aur ummeed ke hisaab se suvidha nahi mili.${noteFragment} Agli baar behtar dhyan aur sudhar ki ummeed hai.`;
     } else {
       shortText = primaryTopics
-        ? `${name} में ${visit} का अनुभव काफी खराब रहा। ${primaryTopics} से संतुष्ट नहीं हुए।${secClause}${noteFragment}`
-        : `${name} में आज का अनुभव बहुत निराशाजनक रहा।${noteFragment}`;
+        ? `${name} me ${visit} kharab raha; ${primaryTopics} achha nahi tha.${noteFragment}`
+        : `${name} me aaj ka anubhav bahut nirashajanak raha.${noteFragment}`;
+      mediumText = primaryTopics
+        ? `${name} me ${primaryTopics} ka star bilkul santoshjanak nahi raha.${secClause}${noteFragment} Bade sudhar ki sakht zaroorat hai.`
+        : `${name} ki aaj ki ${visit} se bilkul santusht nahi hue.${noteFragment} Turant sudhar zaroori hai.`;
       detailedText = primaryTopics
-        ? `${name} में ${primaryTopics} का स्तर बिल्कुल संतोषजनक नहीं रहा।${secClause}${noteFragment} बड़े सुधार की सख्त ज़रूरत है।`
-        : `${name} की आज की ${visit} से बिल्कुल संतुष्ट नहीं हुए।${noteFragment} तुरंत सुधार आवश्यक है।`;
-      personalText = primaryTopics
-        ? `आज ${name} में ${primaryTopics} को लेकर काफी निराशा हुई।${secClause}${noteFragment}`
-        : `${name} में आज की ${visit} बिल्कुल अच्छी नहीं रही।${noteFragment}`;
+        ? `Khaaskar ${name} me ${primaryTopics} ko lekar aaj ka anubhav bahut kharab raha aur ummeed bilkul poori nahi hui.${secClause}${noteFragment} Grahakon ke bharose ke liye turant aur gambhir sudhar zaroori hai.`
+        : `Aaj ki poori ${visit} ${name} me ummeed se bilkul alag aur nirashajanak rahi.${noteFragment} Grahakon ka vishwas jeetne ke liye yahan turant aur bade sudhar zaroori hain.`;
     }
   } else {
     const secClause = secondaryTopics
       ? (ratingNum >= 4
         ? ` Also appreciated the ${secondaryTopics}.`
-        : (ratingNum === 3 ? ` The ${secondaryTopics} were fairly average as well.` : ` The ${secondaryTopics} also needed better attention.`))
+        : (ratingNum === 3 ? ` The ${secondaryTopics} were fairly average as well.` : ` The ${secondaryTopics} also needed better care.`))
       : '';
     if (ratingNum === 5) {
       shortText = primaryTopics
-        ? `Had a wonderful ${visit} at ${name}! The ${primaryTopics} stood out.${secClause}${noteFragment}${emojiOpt1}`
-        : `Had a wonderful ${visit} at ${name}!${noteFragment}${emojiOpt1}`;
+        ? `Loved my ${visit} at ${name}; the ${primaryTopics} really stood out.${noteFragment}${emojiOpt1}`
+        : `Had a wonderful ${visit} at ${name} today and would happily return!${noteFragment}${emojiOpt1}`;
+      mediumText = primaryTopics
+        ? `Really enjoyed my ${visit} at ${name}! The ${primaryTopics} left a great impression.${secClause}${noteFragment} Would happily recommend.${emojiOpt2}`
+        : `Really enjoyed my ${visit} at ${name}! Everything felt welcoming and well kept from start to finish.${noteFragment} Would happily recommend.${emojiOpt2}`;
       detailedText = primaryTopics
-        ? `Very pleased with my recent ${visit} at ${name}. Really appreciated the ${primaryTopics}.${secClause}${noteFragment} Would happily recommend.${emojiOpt2}`
-        : `Very pleased with my recent ${visit} at ${name}.${noteFragment} Would happily recommend.${emojiOpt2}`;
-      personalText = primaryTopics
-        ? `Enjoyed my ${visit} at ${name}, especially the ${primaryTopics}.${secClause}${noteFragment} Great experience overall.${emojiOpt1}`
-        : `Genuinely enjoyed my ${visit} at ${name}.${noteFragment} Great experience overall.${emojiOpt1}`;
+        ? `Very pleased with my recent ${visit} at ${name}. Specifically, the ${primaryTopics} stood out from start to finish and made my visit genuinely memorable.${secClause}${noteFragment} Everything felt thoughtfully handled, which made the time spent here worthwhile.${emojiOpt1}`
+        : `Very pleased with my recent ${visit} at ${name}. From start to finish, the atmosphere felt welcoming and every part of my visit came together effortlessly.${noteFragment} It is rare to leave feeling this pleased, and I would gladly visit again soon.${emojiOpt1}`;
     } else if (ratingNum === 4) {
       shortText = primaryTopics
-        ? `Had a good ${visit} at ${name}. Pleased with the ${primaryTopics}.${secClause}${noteFragment}${emojiOpt2}`
-        : `Had a good ${visit} at ${name} overall.${noteFragment}${emojiOpt2}`;
+        ? `Had a pleasant ${visit} at ${name} with nice ${primaryTopics}.${noteFragment}${emojiOpt2}`
+        : `Very pleasant ${visit} at ${name} overall; glad I visited today.${noteFragment}${emojiOpt2}`;
+      mediumText = primaryTopics
+        ? `A pleasant ${visit} at ${name}. The ${primaryTopics} came together nicely and smoothly.${secClause}${noteFragment} Happy with the experience overall.${emojiOpt1}`
+        : `A pleasant and smooth ${visit} at ${name} with attentive service throughout.${noteFragment} Happy with the experience overall.${emojiOpt1}`;
       detailedText = primaryTopics
-        ? `A pleasant ${visit} at ${name}. The ${primaryTopics} were handled nicely.${secClause}${noteFragment} Happy with the experience overall.${emojiOpt1}`
-        : `A pleasant and smooth ${visit} at ${name}.${noteFragment} Happy with the experience overall.${emojiOpt1}`;
-      personalText = primaryTopics
-        ? `My ${visit} at ${name} went well, and the ${primaryTopics} were good.${secClause}${noteFragment}${emojiOpt2}`
-        : `My ${visit} at ${name} went smoothly overall.${noteFragment}${emojiOpt2}`;
+        ? `Looking back on my ${visit} at ${name}, the ${primaryTopics} stood out cleanly and helped create a comfortable experience.${secClause}${noteFragment} Only minor details keep it from a perfect score, and I left satisfied.${emojiOpt2}`
+        : `Throughout my ${visit} at ${name}, things ran smoothly and left a genuinely positive impression overall.${noteFragment} It was a reliable, comfortable experience that makes it easy to visit again soon.${emojiOpt2}`;
     } else if (ratingNum === 3) {
       shortText = primaryTopics
-        ? `Decent ${visit} at ${name}. The ${primaryTopics} felt fair overall.${secClause}${noteFragment}${emojiOpt1}`
-        : `Decent ${visit} overall at ${name}.${noteFragment}${emojiOpt1}`;
-      detailedText = primaryTopics
+        ? `Decent ${visit} at ${name}; the ${primaryTopics} felt fairly average.${noteFragment}${emojiOpt1}`
+        : `Had a fairly average ${visit} at ${name} overall with mixed moments.${noteFragment}${emojiOpt1}`;
+      mediumText = primaryTopics
         ? `My ${visit} at ${name} was average. The ${primaryTopics} were fine, though there is room for improvement.${secClause}${noteFragment}`
-        : `Overall a fair ${visit} at ${name}.${noteFragment} Worth another try if minor areas improve.`;
-      personalText = primaryTopics
-        ? `An okay ${visit} at ${name} across the ${primaryTopics}.${secClause}${noteFragment} Fair experience overall.${emojiOpt1}`
-        : `It was a fairly average ${visit} for me at ${name}.${noteFragment}${emojiOpt1}`;
+        : `Overall a fair ${visit} at ${name} that covered the basics reasonably.${noteFragment} Worth another try if minor areas improve.`;
+      detailedText = primaryTopics
+        ? `During this ${visit} at ${name}, the ${primaryTopics} felt satisfactory overall, though a couple of moments felt uneven.${secClause}${noteFragment} It met basic expectations, and with tighter consistency it could easily become a favorite.${emojiOpt1}`
+        : `Overall my ${visit} at ${name} was decent, though nothing felt especially memorable and there was room for polish.${noteFragment} Adding a bit more consistency would turn this into a much stronger experience.${emojiOpt1}`;
     } else if (ratingNum === 2) {
       shortText = primaryTopics
-        ? `The ${visit} at ${name} fell below expectations regarding the ${primaryTopics}.${secClause}${noteFragment}`
-        : `The ${visit} at ${name} fell below expectations today.${noteFragment}`;
-      detailedText = primaryTopics
+        ? `Expected better ${primaryTopics} during my ${visit} at ${name}.${noteFragment}`
+        : `My ${visit} at ${name} fell somewhat below expectations today.${noteFragment}`;
+      mediumText = primaryTopics
         ? `Somewhat disappointed with the ${primaryTopics} during my ${visit} at ${name}.${secClause}${noteFragment} Hope to see improvements next time.`
-        : `Somewhat disappointed with my ${visit} at ${name}.${noteFragment} Hope to see improvements next time.`;
-      personalText = primaryTopics
-        ? `Expected better from the ${primaryTopics} at ${name} today.${secClause}${noteFragment}`
-        : `Expected a better ${visit} at ${name} today.${noteFragment}`;
+        : `Somewhat disappointed with my ${visit} at ${name} due to inconsistent service.${noteFragment} Hope to see improvements next time.`;
+      detailedText = primaryTopics
+        ? `From my perspective, the ${primaryTopics} fell short of what I expected during this ${visit} at ${name}.${secClause}${noteFragment} With better focus and consistency from the team, future visits could go much better.`
+        : `My recent ${visit} at ${name} felt underwhelming compared to expectations, with noticeable gaps that dampened the experience.${noteFragment} Addressing the basics consistently would make a big difference for returning guests.`;
     } else {
       shortText = primaryTopics
-        ? `Very disappointing ${visit} at ${name} across the ${primaryTopics}.${secClause}${noteFragment}`
-        : `Very disappointing ${visit} at ${name} today.${noteFragment}`;
+        ? `Disappointing ${visit} at ${name}; the ${primaryTopics} needed better care.${noteFragment}`
+        : `Had a disappointing ${visit} at ${name} today; needs real improvement.${noteFragment}`;
+      mediumText = primaryTopics
+        ? `Unsatisfied with the ${primaryTopics} during my ${visit} at ${name}.${secClause}${noteFragment} Significant improvements are needed soon.`
+        : `Unsatisfied with today's ${visit} at ${name} as basic expectations were missed.${noteFragment} Significant improvements are needed.`;
       detailedText = primaryTopics
-        ? `Unsatisfied with the ${primaryTopics} during my ${visit} at ${name}.${secClause}${noteFragment} Significant improvements are needed.`
-        : `Unsatisfied with today's ${visit} at ${name}.${noteFragment} Significant improvements are needed.`;
-      personalText = primaryTopics
-        ? `Really unhappy with how the ${primaryTopics} went at ${name}.${secClause}${noteFragment}`
-        : `Really unhappy with today's ${visit} at ${name}.${noteFragment}`;
+        ? `Specifically, my experience with the ${primaryTopics} during this ${visit} at ${name} left a lot to be desired.${secClause}${noteFragment} Essential basics were missed today, and immediate improvements are clearly needed.`
+        : `Unfortunately today's ${visit} at ${name} fell well short across the board and left me quite dissatisfied.${noteFragment} Meaningful changes are needed quickly so future guests receive a much better experience.`;
     }
   }
 
   return [
     { id: 'opt1', focus: getStyleLabel('Short & Natural', normLang), text: shortText.trim() },
-    { id: 'opt2', focus: getStyleLabel('Detailed & Expressive', normLang), text: detailedText.trim() },
-    { id: 'opt3', focus: getStyleLabel('Simple & Personal', normLang), text: personalText.trim() },
+    { id: 'opt2', focus: getStyleLabel('Medium & Expressive', normLang), text: mediumText.trim() },
+    { id: 'opt3', focus: getStyleLabel('Detailed & Personal', normLang), text: detailedText.trim() },
   ];
 };
 
@@ -813,13 +829,13 @@ export default function CustomerReview({
   const isDefaultTenant = businessId === 'default_business' || businessId === 'nasta_ghar';
   const formatInitialName = (id) => {
     if (!id || id === 'default_business' || id === 'nasta_ghar') {
-      return language === 'gujarati' ? 'નાસ્તા ઘર' : language === 'hindi' ? 'नाश्ता घर' : BRAND.name;
+      return BRAND.name;
     }
     return id.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   };
 
   // Business Category & Dynamic Branding
-  const [businessName, setBusinessName] = useState(() => (isDefaultTenant ? (language === 'gujarati' ? 'નાસ્તા ઘર' : language === 'hindi' ? 'नाश्ता घर' : BRAND.name) : formatInitialName(businessId)));
+  const [businessName, setBusinessName] = useState(() => (isDefaultTenant ? BRAND.name : formatInitialName(businessId)));
   const [primaryAccent, setPrimaryAccent] = useState('#f97316');
   const [businessDescription, setBusinessDescription] = useState('');
   const [businessCategory, setBusinessCategory] = useState(isDefaultTenant ? 'Breakfast & Snacks' : '');
@@ -961,8 +977,10 @@ export default function CustomerReview({
   const [showCopyToast, setShowCopyToast] = useState(false);
   const [copyAgainSuccess, setCopyAgainSuccess] = useState(false);
 
-  // Private feedback
+  // Private feedback & optional rating-triggered choice
   const [showPrivate, setShowPrivate] = useState(false);
+  const [showFeedbackChoice, setShowFeedbackChoice] = useState(false);
+  const [feedbackChoiceDismissed, setFeedbackChoiceDismissed] = useState(false);
   const [privateNote, setPrivateNote] = useState('');
   const [privateContact, setPrivateContact] = useState('');
   const [privateSent, setPrivateSent] = useState(false);
@@ -1113,8 +1131,8 @@ export default function CustomerReview({
         const resolvedName = !isSlugOrPlaceholder
           ? rawName
           : (businessId === 'default_business' || businessId === 'nasta_ghar'
-              ? (language === 'gujarati' ? 'નાસ્તા ઘર' : language === 'hindi' ? 'नाश्ता घर' : BRAND.name)
-              : (d.category ? (language === 'gujarati' ? `આ ${d.category}` : language === 'hindi' ? `इस ${d.category}` : `The ${d.category}`) : 'Review Assistant'));
+              ? BRAND.name
+              : (d.category ? (language === 'gujarati' ? `Aa ${d.category}` : language === 'hindi' ? `Is ${d.category}` : `The ${d.category}`) : 'Review Assistant'));
         setBusinessName(resolvedName);
         const rUrl = d.googleReviewUrl || d.review_url;
         if (rUrl && isSafeGoogleUrl(rUrl)) {
@@ -1349,6 +1367,9 @@ export default function CustomerReview({
     setRating(s);
     saveDraft(businessId, { rating: s });
     logEvent('rating_selected', { rating: s });
+    if (!privateSent && !feedbackChoiceDismissed) {
+      setShowFeedbackChoice(true);
+    }
   };
 
   const handleContinueReview = () => {
@@ -1657,9 +1678,19 @@ export default function CustomerReview({
     }
   };
 
-  const handleContinueToGoogle = async () => {
-    if (!draftReview.trim()) return;
-    await startReviewHandoff(draftReview, selectedIdeaId);
+  const handleContinueToGoogle = async (overrideText) => {
+    const candidate = typeof overrideText === 'string' && overrideText.trim()
+      ? overrideText
+      : (draftReview && draftReview.trim() ? draftReview : (ideas?.[0]?.text || ''));
+    if (!candidate.trim()) {
+      if (isSafeGoogleUrl(googleReviewUrl)) {
+        logEvent('google_maps_redirect', { destination: googleReviewUrl });
+        clearSessionDraft(businessId);
+        window.location.href = googleReviewUrl;
+      }
+      return;
+    }
+    await startReviewHandoff(candidate, selectedIdeaId);
   };
 
   const handlePrivateFeedback = async (e) => {
@@ -1898,24 +1929,170 @@ export default function CustomerReview({
     }
     const ind = templateData?.industry?.slug || industryId;
     if (ind === 'salon' || ind === 'beauty') {
-      return language === 'gujarati' ? 'જેમ કે: હેરકટ અને રિલેક્સિંગ સર્વિસ ખૂબ જ ગમી! ✨' : language === 'hindi' ? 'जैसे: हेयरकट और रिलैक्सिंग सर्विस बहुत पसंद आई! ✨' : 'e.g. Loved the haircut and relaxing service! ✨';
+      return language === 'gujarati' ? 'Jem ke: haircut ane relaxing service khub j gami! ✨' : language === 'hindi' ? 'Jaise: haircut aur relaxing service bahut pasand aayi! ✨' : 'e.g. Loved the haircut and relaxing service! ✨';
     }
     if (ind === 'retail' || ind === 'shopping') {
-      return language === 'gujarati' ? 'જેમ કે: કલેક્શન અને ક્વોલિટી ખૂબ સરસ હતી! 🛍️' : language === 'hindi' ? 'जैसे: कलेक्शन और क्वालिटी बहुत बढ़िया थी! 🛍️' : 'e.g. Great collection and wonderful quality! 🛍️';
+      return language === 'gujarati' ? 'Jem ke: collection ane quality khub saras hati! 🛍️' : language === 'hindi' ? 'Jaise: collection aur quality bahut badhiya thi! 🛍️' : 'e.g. Great collection and wonderful quality! 🛍️';
     }
     if (ind === 'hotel' || ind === 'hospitality') {
-      return language === 'gujarati' ? 'જેમ કે: રૂમ અને સર્વિસ ખૂબ જ સરસ હતી! 🏨' : language === 'hindi' ? 'जैसे: रूम और आतिथ्य बहुत अच्छा था! 🏨' : 'e.g. Comfortable room and welcoming staff! 🏨';
+      return language === 'gujarati' ? 'Jem ke: room ane service khub j saras hati! 🏨' : language === 'hindi' ? 'Jaise: room aur hospitality bahut achhi thi! 🏨' : 'e.g. Comfortable room and welcoming staff! 🏨';
     }
     if (ind === 'fitness' || ind === 'wellness') {
-      return language === 'gujarati' ? 'જેમ કે: ટ્રેનર અને વાતાવરણ ખૂબ જ ઉત્સાહવર્ધક છે! 💪' : language === 'hindi' ? 'जैसे: ट्रेनर और माहौल बहुत ऊर्जावान है! 💪' : 'e.g. Great trainer energy and clean equipment! 💪';
+      return language === 'gujarati' ? 'Jem ke: trainer ane vatavaran khub j utsahvardhak che! 💪' : language === 'hindi' ? 'Jaise: trainer aur mahol bahut energetic hai! 💪' : 'e.g. Great trainer energy and clean equipment! 💪';
     }
     if (ind === 'clinic' || ind === 'healthcare') {
-      return language === 'gujarati' ? 'જેમ કે: ડૉક્ટરની સલાહ ખૂબ જ સંતોષકારક રહી! 🩺' : language === 'hindi' ? 'जैसे: डॉक्टर का परामर्श बहुत तसल्लीबख्श रहा! 🩺' : 'e.g. Clear consultation and gentle care! 🩺';
+      return language === 'gujarati' ? 'Jem ke: doctor ni salah khub j santoshkarak rahi! 🩺' : language === 'hindi' ? 'Jaise: doctor ki salah bahut acchi rahi! 🩺' : 'e.g. Clear consultation and gentle care! 🩺';
     }
     if (businessId === 'default_business' || businessId === 'nasta_ghar') {
-      return t.notePlaceholder; // e.g. The poha was absolutely perfect! 😋
+      return t.notePlaceholder;
     }
-    return language === 'gujarati' ? 'જેમ કે: સ્વાદ અને સર્વિસ ખૂબ સરસ રહી! 🍽️' : language === 'hindi' ? 'जैसे: स्वाद और सर्विस बहुत बढ़िया थी! 🍽️' : 'e.g. Great taste and wonderful service! 🍽️';
+    return language === 'gujarati' ? 'Jem ke: swad ane service khub saras rahi! 🍽️' : language === 'hindi' ? 'Jaise: swad aur service bahut badhiya thi! 🍽️' : 'e.g. Great taste and wonderful service! 🍽️';
+  };
+
+  const renderHandoffModal = () => {
+    if (!handoffOpen) return null;
+    return (
+      <div className="ng-modal-backdrop">
+        <div className="ng-modal ng-modal-bounce">
+          <div className="ng-modal-icon">📋</div>
+          <h3 className="ng-modal-title">
+            {copyingReview
+              ? (language === 'hindi' ? 'Review taiyar ho raha hai…' : language === 'gujarati' ? 'Review taiyar thai rahyo che…' : 'Preparing your review…')
+              : copied
+              ? (language === 'hindi' ? 'Review clipboard par copy ho gaya ✓' : language === 'gujarati' ? 'Review clipboard par copy thai gayo ✓' : 'Review Copied to Clipboard ✓')
+              : (language === 'hindi' ? 'Review copy karke aage badhein' : language === 'gujarati' ? 'Review copy kari aagal vadho' : 'Copy Your Review to Continue')}
+          </h3>
+          <p className="ng-modal-body">
+            {copyingReview ? (
+              language === 'hindi' ? (
+                <>Aapka review taiyar hai. Clipboard par copy karke Google Maps khol rahe hain…</>
+              ) : language === 'gujarati' ? (
+                <>Tamaro review taiyar che. Clipboard par copy kari Google Maps kholi rahya chiye…</>
+              ) : (
+                <>Preparing your review. Copying to clipboard and opening Google Maps…</>
+              )
+            ) : copied ? (
+              language === 'hindi' ? (
+                <>
+                  Aapka review copy ho gaya hai ✓ Aapne yahan <strong>{rating}★</strong> chune hain. Google Maps par <strong>Write a review</strong> tap karein, yahi rating chunein aur review paste karein.
+                </>
+              ) : language === 'gujarati' ? (
+                <>
+                  Tamaro review copy thai gayo che ✓ Tame ahi <strong>{rating}★</strong> pasand karya che. Google Maps par <strong>Write a review</strong> tap karo, aa j rating pasand karo ane review paste karo.
+                </>
+              ) : (
+                <>
+                  Your review is copied ✓ You selected <strong>{rating}★</strong> here. On Google Maps, tap <strong>Write a review</strong>, select the same rating, then paste your review.
+                </>
+              )
+            ) : (
+              language === 'hindi' ? (
+                <>
+                  Review copy nahi ho saka. Neeche diya gaya review copy karein aur Google Maps par paste karein (aapne yahan <strong>{rating}★</strong> chune the).
+                </>
+              ) : language === 'gujarati' ? (
+                <>
+                  Review copy thai shakyo nathi. Niche aapelo review copy karo ane Google Maps par paste karo (tame ahi <strong>{rating}★</strong> pasand karya hata).
+                </>
+              ) : (
+                <>
+                  Review copy failed. Your selected review is saved below; copy it manually and paste into Google Maps (you selected <strong>{rating}★</strong> here).
+                </>
+              )
+            )}
+          </p>
+
+          <div className="ng-modal-steps">
+            <div className="ng-modal-step">
+              <span className="ng-modal-step-num">1</span>
+              <span>
+                {language === 'hindi'
+                  ? <>Google par wahi rating chunein jo yahan chuni thi (aapne <strong>{rating} star</strong> chune hain)</>
+                  : language === 'gujarati'
+                  ? <>Google par e j rating pasand karo je ahi pasand karyu hatu (tame <strong>{rating} star</strong> pasand karya che)</>
+                  : <>Choose the rating that reflects your visit on Google (you selected <strong>{rating} stars</strong> here)</>}
+              </span>
+            </div>
+            <div className="ng-modal-step">
+              <span className="ng-modal-step-num">2</span>
+              <span>
+                {copyingReview
+                  ? (language === 'hindi' ? 'Chuna gaya review copy ho raha hai…' : language === 'gujarati' ? 'Pasand karelo review copy thai rahyo che…' : 'Copying selected review…')
+                  : copied
+                  ? (language === 'hindi'
+                      ? <>Copy kiye gaye review ko <strong>Paste</strong> karein (screen par long-press karke Paste karein)</>
+                      : language === 'gujarati'
+                      ? <>Copy karela review ne <strong>Paste</strong> karo (screen par long-press kari Paste karo)</>
+                      : <><strong>Paste</strong> the copied review (use your device's Paste command, or long-press → Paste on mobile)</>)
+                  : (language === 'hindi'
+                      ? <>Neeche se review copy karein aur Google par <strong>Paste</strong> karein</>
+                      : language === 'gujarati'
+                      ? <>Niche thi review copy karo ane Google par <strong>Paste</strong> karo</>
+                      : <>Copy the review below, then <strong>paste</strong> it into Google</>)}
+              </span>
+            </div>
+            <div className="ng-modal-step">
+              <span className="ng-modal-step-num">3</span>
+              <span>
+                {language === 'hindi'
+                  ? <>Review jaanchein aur Google ke <strong>Post</strong> button par tap karein.</>
+                  : language === 'gujarati'
+                  ? <>Review tapaso ane Google na <strong>Post</strong> button par tap karo.</>
+                  : <>Review it, then tap Google's <strong>Post</strong> button when you're ready.</>}
+              </span>
+            </div>
+          </div>
+
+          <div className="ng-preview-box">
+            <p className="ng-preview-text">"{draftReview}"</p>
+            <button
+              type="button"
+              className="ng-btn-copy-mini"
+              disabled={copyingReview}
+              onClick={async () => {
+                const ok = await copyTextToClipboard(draftReview);
+                setCopied(ok);
+                setCopyAgainSuccess(ok);
+                logEvent(ok ? 'review_clipboard_success' : 'review_clipboard_failed', { review_id: selectedIdeaId });
+                if (ok) setTimeout(() => setCopyAgainSuccess(false), 2000);
+              }}
+            >
+              {copyAgainSuccess
+                ? '✓ Copied!'
+                : copied
+                ? (language === 'hindi' ? '📋 Dobara copy karein' : language === 'gujarati' ? '📋 Fari copy karo' : '📋 Copy Again')
+                : (language === 'hindi' ? '📋 Review copy karein' : language === 'gujarati' ? '📋 Review copy karo' : '📋 Copy Review')}
+            </button>
+          </div>
+
+          <div className="ng-modal-actions">
+            <button
+              type="button"
+              className="ng-btn-primary"
+              disabled={copyingReview}
+              onClick={() => {
+                if (!isSafeGoogleUrl(googleReviewUrl)) {
+                  console.error('Blocked redirect to unsafe review URL destination:', googleReviewUrl);
+                  return;
+                }
+                logEvent('google_maps_redirect', { destination: googleReviewUrl });
+                clearSessionDraft(businessId);
+                window.location.href = googleReviewUrl;
+              }}
+            >
+              {language === 'hindi' ? '↗ Google Maps kholein' : language === 'gujarati' ? '↗ Google Maps kholo' : '↗ Continue to Google Maps'}
+            </button>
+            <button
+              type="button"
+              className="ng-btn-secondary"
+              onClick={() => setHandoffOpen(false)}
+            >
+              {language === 'hindi' ? 'Purna ✓' : language === 'gujarati' ? 'Thai gayu ✓' : 'Done ✓'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   const hasDynamicTemplate = Boolean(
@@ -1937,6 +2114,8 @@ export default function CustomerReview({
       hoverRating,
       setHoverRating,
       ratingLabel,
+      reviewStarted,
+      onContinueReview: handleContinueReview,
       availableTopics,
       selectedTopics,
       toggleTopic,
@@ -1945,19 +2124,44 @@ export default function CustomerReview({
         setPersonalNote(val);
         saveDraft(businessId, { personalNote: val });
       },
-      touchpointLabel: terminology?.touchpoint_noun || 'Table',
-      touchpointValue: tableParam,
       ideas,
       selectedIdeaId,
       onSelectIdea: (idea) => handlePostDirectly(idea),
+      onHighlightIdea: (idea) => {
+        setSelectedIdeaId(idea.id);
+        isDraftManuallyEditedRef.current = false;
+        setDraftReview(idea.text);
+        saveDraft(businessId, { draftReview: idea.text, selectedIdeaId: idea.id });
+        logEvent('review_selected', { review_id: idea.id });
+      },
+      onLoadDraftFromIdea: (idea) => {
+        setSelectedIdeaId(idea.id);
+        setDraftReview(idea.text);
+        saveDraft(businessId, { draftReview: idea.text, selectedIdeaId: idea.id });
+      },
       draftReview,
       setDraftReview: (val) => {
         isDraftManuallyEditedRef.current = Boolean(String(val || '').trim());
         setDraftReview(val);
         saveDraft(businessId, { draftReview: val });
       },
+      onMakeNatural: handleMakeNatural,
+      isRegenerating,
       onDirectGoogleHandoff: handleContinueToGoogle,
-      onOpenPrivateFeedback: () => setShowPrivate(true),
+      onOpenPrivateFeedback: () => {
+        setShowFeedbackChoice(false);
+        setShowPrivate(true);
+      },
+      showFeedbackChoice,
+      onDismissFeedbackChoice: () => {
+        setShowFeedbackChoice(false);
+        setFeedbackChoiceDismissed(true);
+      },
+      privateSent,
+      businessDescription,
+      catalogItems: Array.isArray(templateData?.catalogItems) ? templateData.catalogItems : [],
+      localizeTopic: (lbl) => getLocalizedTopic(lbl, language),
+      formatStyleLabel: (f) => getStyleLabel(f, language),
       notePlaceholder: getNotePlaceholder(),
       t,
       language,
@@ -2075,10 +2279,20 @@ export default function CustomerReview({
                 </button>
               </div>
               {privateSent ? (
-                <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
+                <div style={{ textAlign: 'center', padding: '1.25rem 0' }}>
                   <div style={{ fontSize: '3rem', marginBottom: '0.75rem', color: '#10b981' }}>✓</div>
                   <h4 style={{ margin: '0 0 8px 0', color: '#111827' }}>{t.thankYou}</h4>
-                  <p style={{ margin: 0, color: '#4b5563', fontSize: '0.95rem' }}>{t.feedbackSentMsg}</p>
+                  <p style={{ margin: '0 0 18px 0', color: '#4b5563', fontSize: '0.95rem' }}>{t.feedbackSentMsg}</p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="ng-btn-primary"
+                      onClick={() => setShowPrivate(false)}
+                      style={{ width: '100%', padding: '10px 14px', fontWeight: 700 }}
+                    >
+                      {t.close || 'Continue'}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <form onSubmit={handlePrivateFeedback}>
@@ -2136,21 +2350,28 @@ export default function CustomerReview({
           </div>
         )}
 
-        {/* Floating Copy Toast */}
-        {showCopyToast && (
+        {/* Floating Copy Toast (suppressed while handoff modal is visible to prevent overlap on small screens) */}
+        {showCopyToast && !handoffOpen && (
           <div className="ng-toast" role="alert">
             <span className="ng-toast-icon">📋</span>
             <span className="ng-toast-msg">
               {copied
                 ? (language === 'hindi'
-                    ? 'आपकी समीक्षा कॉपी हो गई है ✓ गूगल मैप्स पर पेस्ट करके सबमिट करें।'
+                    ? 'Aapka review copy ho gaya hai ✓ Google Maps par paste karke submit karein.'
                     : language === 'gujarati'
-                    ? 'તમારી સમીક્ષા કૉપિ થઈ ગઈ છે ✓ ગૂગલ મેપ્સ પર પેસ્ટ કરીને સબમિટ કરો.'
+                    ? 'Tamaro review copy thai gayo che ✓ Google Maps par paste kari ne submit karo.'
                     : 'Review copied to clipboard ✓ Opening Google Maps...')
-                : 'Opening Google Maps...'}
+                : (language === 'hindi'
+                    ? "Review copy nahi ho saka. Manual copy ke liye 'Copy Review' par tap karein."
+                    : language === 'gujarati'
+                    ? "Review copy thai shakyo nathi. Manual copy mate 'Copy Review' par tap karo."
+                    : "Review could not be copied. Use 'Copy Review' below to copy & open Google Maps.")}
             </span>
           </div>
         )}
+
+        {/* Google Handoff Fallback Modal */}
+        {renderHandoffModal()}
       </div>
     );
   }
@@ -2251,21 +2472,14 @@ export default function CustomerReview({
         <header className="ng-header">
           {(businessId === 'default_business' || businessId === 'nasta_ghar') ? (
             <>
-              <h1 className="ng-brand-name">નાસ્તા ઘર</h1>
-              <p className="ng-brand-sub">Homestyle Breakfast & Chai • Rajkot</p>
+              <h1 className="ng-brand-name">{BRAND.name}</h1>
+              <p className="ng-brand-sub">{businessDescription || 'Homestyle Breakfast & Chai • Rajkot'}</p>
             </>
           ) : (
             <>
               <h1 className="ng-brand-name">{businessName || 'Review Assistant'}</h1>
               <p className="ng-brand-sub">{businessDescription || businessCategory || 'Review Assistant'}</p>
             </>
-          )}
-          {tableParam && (
-            <span className="ng-table-pill">
-              📍 {terminology?.touchpoint_noun && !tableParam.toLowerCase().includes(terminology.touchpoint_noun.toLowerCase())
-                  ? `${terminology.touchpoint_noun} ${tableParam}`
-                  : tableParam}
-            </span>
           )}
         </header>
 
@@ -2295,6 +2509,50 @@ export default function CustomerReview({
             <span className="ng-rating-emoji">{ratingLabel.emoji}</span>
             <span>{ratingLabel.text}</span>
           </div>
+
+          {showFeedbackChoice && !privateSent && (
+            <div
+              className="ng-feedback-choice-card"
+              role="region"
+              aria-label="Private feedback option"
+              style={{
+                marginTop: '12px',
+                padding: '12px 14px',
+                borderRadius: '12px',
+                background: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+                textAlign: 'left',
+              }}
+            >
+              <p style={{ margin: '0 0 10px 0', fontSize: '0.88rem', lineHeight: 1.45 }}>
+                {t.feedbackChoiceQuestion}
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="ng-btn-secondary"
+                  style={{ fontSize: '0.82rem', padding: '7px 12px' }}
+                  onClick={() => {
+                    setShowFeedbackChoice(false);
+                    setShowPrivate(true);
+                  }}
+                >
+                  {t.yesSendFeedback}
+                </button>
+                <button
+                  type="button"
+                  className="ng-btn-secondary"
+                  style={{ fontSize: '0.82rem', padding: '7px 12px', opacity: 0.85 }}
+                  onClick={() => {
+                    setShowFeedbackChoice(false);
+                    setFeedbackChoiceDismissed(true);
+                  }}
+                >
+                  {t.noContinue}
+                </button>
+              </div>
+            </div>
+          )}
 
           {!reviewStarted && (
             <button
@@ -2555,162 +2813,21 @@ export default function CustomerReview({
           <span className="ng-toast-msg">
             {copied
               ? (language === 'hindi'
-                  ? "आपकी समीक्षा कॉपी हो गई है ✓ गूगल मैप्स पर 'Write a review' टैप करें, यही रेटिंग चुनकर समीक्षा पेस्ट करें।"
+                  ? "Aapka review copy ho gaya hai ✓ Google Maps par 'Write a review' tap karein, yahi rating chunein aur paste karein."
                   : language === 'gujarati'
-                  ? "તમારી સમીક્ષા કૉપિ થઈ ગઈ છે ✓ ગૂગલ મેપ્સ પર 'Write a review' ટૅપ કરો, આ જ રેટિંગ પસંદ કરીને પેસ્ટ કરો."
+                  ? "Tamaro review copy thai gayo che ✓ Google Maps par 'Write a review' tap karo, aa j rating pasand kari paste karo."
                   : "Your review is copied ✓ On Google Maps, tap 'Write a review', select the same rating, and paste.")
               : (language === 'hindi'
-                  ? "समीक्षा कॉपी नहीं हो सकी। दोबारा प्रयास करने के लिए 'समीक्षा कॉपी करें' पर टैप करें।"
+                  ? "Review copy nahi ho saka. Dobara koshish ke liye 'Copy Review' par tap karein."
                   : language === 'gujarati'
-                  ? "સમીક્ષા કૉપિ થઈ શકી નથી. ફરી પ્રયાસ કરવા માટે 'સમીક્ષા કૉપિ કરો' પર ટૅપ કરો."
+                  ? "Review copy thai shakyo nathi. Fari prayas karva mate 'Copy Review' par tap karo."
                   : "Review could not be copied. Tap 'Copy Review' to try again.")}
           </span>
         </div>
       )}
 
       {/* ════════ HANDOFF MODAL ════════ */}
-      {handoffOpen && (
-        <div className="ng-modal-backdrop">
-          <div className="ng-modal ng-modal-bounce">
-            <div className="ng-modal-icon">📋</div>
-            <h3 className="ng-modal-title">
-              {copyingReview
-                ? (language === 'hindi' ? 'समीक्षा तैयार हो रही है…' : language === 'gujarati' ? 'સમીક્ષા તૈયાર થઈ રહી છે…' : 'Preparing your review…')
-                : copied
-                ? (language === 'hindi' ? 'समीक्षा क्लिपबोर्ड पर कॉपी हो गई ✓' : language === 'gujarati' ? 'સમીક્ષા ક્લિપબોર્ડ પર કૉપિ થઈ ગઈ ✓' : 'Review Copied to Clipboard ✓')
-                : (language === 'hindi' ? 'समीक्षा कॉपी करके आगे बढ़ें' : language === 'gujarati' ? 'સમીક્ષા કૉપિ કરીને આગળ વધો' : 'Copy Your Review to Continue')}
-            </h3>
-            <p className="ng-modal-body">
-              {copyingReview ? (
-                language === 'hindi' ? (
-                  <>आपकी समीक्षा तैयार है। क्लिपबोर्ड पर कॉपी कर रहे हैं और गूगल मैप्स खोल रहे हैं…</>
-                ) : language === 'gujarati' ? (
-                  <>તમારી સમીક્ષા તૈયાર છે. ક્લિપબોર્ડ પર કૉપિ કરી રહ્યા છીએ અને ગૂગલ મેપ્સ ખોલી રહ્યા છીએ…</>
-                ) : (
-                  <>Preparing your review. Copying to clipboard and opening Google Maps…</>
-                )
-              ) : copied ? (
-                language === 'hindi' ? (
-                  <>
-                    आपकी समीक्षा कॉपी हो गई है ✓ आपने यहाँ <strong>{rating}★</strong> चुने हैं। गूगल मैप्स पर <strong>Write a review</strong> पर टैप करें, यही रेटिंग चुनें और समीक्षा पेस्ट करें।
-                  </>
-                ) : language === 'gujarati' ? (
-                  <>
-                    તમારી સમીક્ષા કૉપિ થઈ ગઈ છે ✓ તમે અહીં <strong>{rating}★</strong> પસંદ કર્યા છે. ગૂગલ મેપ્સ પર <strong>Write a review</strong> ટૅપ કરો, આ જ રેટિંગ પસંદ કરો અને સમીક્ષા પેસ્ટ કરો.
-                  </>
-                ) : (
-                  <>
-                    Your review is copied ✓ You selected <strong>{rating}★</strong> here. On Google Maps, tap <strong>Write a review</strong>, select the same rating, then paste your review.
-                  </>
-                )
-              ) : (
-                language === 'hindi' ? (
-                  <>
-                    समीक्षा कॉपी नहीं हो सकी। नीचे दी गई समीक्षा को कॉपी करें और गूगल मैप्स पर पेस्ट करें (आपने यहाँ <strong>{rating}★</strong> चुने थे)।
-                  </>
-                ) : language === 'gujarati' ? (
-                  <>
-                    સમીક્ષા કૉપિ થઈ શકી નથી. નીચે આપેલી સમીક્ષા કૉપિ કરો અને ગૂગલ મેપ્સ પર પેસ્ટ કરો (તમે અહીં <strong>{rating}★</strong> પસંદ કર્યા હતા).
-                  </>
-                ) : (
-                  <>
-                    Review copy failed. Your selected review is saved below; copy it manually and paste into Google Maps (you selected <strong>{rating}★</strong> here).
-                  </>
-                )
-              )}
-            </p>
-
-            <div className="ng-modal-steps">
-              <div className="ng-modal-step">
-                <span className="ng-modal-step-num">1</span>
-                <span>
-                  {language === 'hindi'
-                    ? <>गूगल पर वही रेटिंग चुनें जो यहाँ चुनी थी (आपने <strong>{rating} स्टार</strong> चुने हैं)</>
-                    : language === 'gujarati'
-                    ? <>ગૂગલ પર એ જ રેટિંગ પસંદ કરો જે અહીં પસંદ કર્યું હતું (તમે <strong>{rating} સ્ટાર</strong> પસંદ કર્યા છે)</>
-                    : <>Choose the rating that reflects your visit on Google (you selected <strong>{rating} stars</strong> here)</>}
-                </span>
-              </div>
-              <div className="ng-modal-step">
-                <span className="ng-modal-step-num">2</span>
-                <span>
-                  {copyingReview
-                    ? (language === 'hindi' ? 'चुनी गई समीक्षा कॉपी हो रही है…' : language === 'gujarati' ? 'પસંદ કરેલી સમીક્ષા કૉપિ થઈ રહી છે…' : 'Copying selected review…')
-                    : copied
-                    ? (language === 'hindi'
-                        ? <>कॉपी की गई समीक्षा को <strong>Paste</strong> करें (स्क्रीन पर देर तक दबाकर Paste करें)</>
-                        : language === 'gujarati'
-                        ? <>કૉપિ કરેલી સમીક્ષાને <strong>Paste</strong> કરો (સ્ક્રીન પર લોંગ-પ્રેસ કરીને Paste કરો)</>
-                        : <><strong>Paste</strong> the copied review (use your device's Paste command, or long-press → Paste on mobile)</>)
-                    : (language === 'hindi'
-                        ? <>नीचे से समीक्षा कॉपी करें और गूगल पर <strong>Paste</strong> करें</>
-                        : language === 'gujarati'
-                        ? <>નીચેથી સમીક્ષા કૉપિ કરો અને ગૂગલ પર <strong>Paste</strong> કરો</>
-                        : <>Copy the review below, then <strong>paste</strong> it into Google</>)}
-                </span>
-              </div>
-              <div className="ng-modal-step">
-                <span className="ng-modal-step-num">3</span>
-                <span>
-                  {language === 'hindi'
-                    ? <>समीक्षा जाँचें और गूगल के <strong>Post</strong> बटन पर टैप करें।</>
-                    : language === 'gujarati'
-                    ? <>સમીક્ષા તપાસો અને ગૂગલના <strong>Post</strong> બટન પર ટૅપ કરો.</>
-                    : <>Review it, then tap Google's <strong>Post</strong> button when you're ready.</>}
-                </span>
-              </div>
-            </div>
-
-            <div className="ng-preview-box">
-              <p className="ng-preview-text">"{draftReview}"</p>
-              <button
-                type="button"
-                className="ng-btn-copy-mini"
-                disabled={copyingReview}
-                onClick={async () => {
-                  const ok = await copyTextToClipboard(draftReview);
-                  setCopied(ok);
-                  setCopyAgainSuccess(ok);
-                  logEvent(ok ? 'review_clipboard_success' : 'review_clipboard_failed', { review_id: selectedIdeaId });
-                  if (ok) setTimeout(() => setCopyAgainSuccess(false), 2000);
-                }}
-              >
-                {copyAgainSuccess
-                  ? '✓ Copied!'
-                  : copied
-                  ? (language === 'hindi' ? '📋 दोबारा कॉपी करें' : language === 'gujarati' ? '📋 ફરી કૉપિ કરો' : '📋 Copy Again')
-                  : (language === 'hindi' ? '📋 समीक्षा कॉपी करें' : language === 'gujarati' ? '📋 સમીક્ષા કૉપિ કરો' : '📋 Copy Review')}
-              </button>
-            </div>
-
-            <div className="ng-modal-actions">
-              <button
-                type="button"
-                className="ng-btn-primary"
-                disabled={copyingReview}
-                onClick={() => {
-                  if (!isSafeGoogleUrl(googleReviewUrl)) {
-                    console.error('Blocked redirect to unsafe review URL destination:', googleReviewUrl);
-                    return;
-                  }
-                  logEvent('google_maps_redirect', { destination: googleReviewUrl });
-                  clearSessionDraft(businessId);
-                  window.location.href = googleReviewUrl;
-                }}
-              >
-                {language === 'hindi' ? '↗ गूगल मैप्स खोलें' : language === 'gujarati' ? '↗ ગૂગલ મેપ્સ ખોલો' : '↗ Continue to Google Maps'}
-              </button>
-              <button
-                type="button"
-                className="ng-btn-secondary"
-                onClick={() => setHandoffOpen(false)}
-              >
-                {language === 'hindi' ? 'पूर्ण ✓' : language === 'gujarati' ? 'થઈ ગયું ✓' : 'Done ✓'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {renderHandoffModal()}
 
       {/* ════════ PRIVATE FEEDBACK MODAL ════════ */}
       {showPrivate && (

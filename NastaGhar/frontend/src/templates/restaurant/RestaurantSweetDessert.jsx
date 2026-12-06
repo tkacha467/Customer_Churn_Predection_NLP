@@ -19,8 +19,6 @@ export default function RestaurantSweetDessert({ templateData, journeyState = {}
     toggleTopic = () => {},
     personalNote = '',
     setPersonalNote = () => {},
-    touchpointLabel = 'Table',
-    touchpointValue = null,
     ideas = [],
     selectedIdeaId = null,
     onSelectIdea = () => {},
@@ -73,11 +71,6 @@ export default function RestaurantSweetDessert({ templateData, journeyState = {}
             <p style={{ margin: 0, fontSize: '0.9rem', color: '#6B7280' }}>
               Artisan Sweets, Confections & Delicacies
             </p>
-            {touchpointValue && (
-              <div style={{ marginTop: '10px', display: 'inline-block', padding: '4px 14px', borderRadius: '16px', backgroundColor: '#FCE7F3', color: roseBerry, fontWeight: 700, fontSize: '0.82rem' }}>
-                {touchpointLabel}: {touchpointValue}
-              </div>
-            )}
           </header>
 
           {/* Candy Drop Rating Card */}

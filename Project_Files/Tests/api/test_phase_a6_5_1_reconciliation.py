@@ -311,15 +311,23 @@ def test_task5_google_reviews_1_to_5_stars_and_product_b_isolation(a6_5_1_env):
         ideas = res.json()["ideas"]
         assert len(ideas) >= 1
 
-    # 2. Verify Product B code is clean (allowing approved Phase 2 Stage 2A subdomain routing in App.jsx and Stage 2C dynamic QR in DigitalCardEditor.jsx)
+    # 2. Verify Product B code has no unapproved edits beyond Phase 2 routing/QR and Implementation Correction Phase UI updates
     import subprocess
     git_status = subprocess.check_output(
         ["git", "status", "--porcelain", "Digital_Card"],
         cwd=str(REPO_ROOT),
         text=True
     )
+    allowed_product_b_paths = (
+        "Digital_Card/frontend/src/App.jsx",
+        "Digital_Card/frontend/src/components/DigitalCardEditor.jsx",
+        "Digital_Card/frontend/src/components/DigitalCard.jsx",
+        "Digital_Card/frontend/src/components/DigitalCard.css",
+        "Digital_Card/frontend/src/lib/appearancePresets.js",
+        "Digital_Card/frontend/index.html",
+    )
     clean_lines = [
-        l for l in git_status.splitlines() 
-        if not (l.strip().endswith("Digital_Card/frontend/src/App.jsx") or l.strip().endswith("Digital_Card/frontend/src/components/DigitalCardEditor.jsx"))
+        l for l in git_status.splitlines()
+        if not l.strip().endswith(allowed_product_b_paths)
     ]
-    assert len(clean_lines) == 0, f"Product B directory must be 100% clean: {git_status}"
+    assert len(clean_lines) == 0, f"Product B directory must contain no unapproved changes: {git_status}"

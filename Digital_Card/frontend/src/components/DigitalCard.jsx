@@ -1,7 +1,69 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../lib/api';
 import { initSecurityShield } from '../lib/securityShield';
+import {
+  sanitizeExternalUrl,
+  sanitizeAssetUrl,
+  sanitizeHexColor,
+  hexToRgba,
+  getContrastTextColor,
+  extractDomainLabel,
+  getHeaderBackgroundStyle,
+  getViewportBackgroundStyle,
+} from '../lib/appearancePresets';
 import './DigitalCard.css';
+
+function sanitizeTelHref(phoneStr) {
+  if (!phoneStr || typeof phoneStr !== 'string') return '';
+  const cleaned = phoneStr.replace(/[^\d+\-().\s]/g, '').trim();
+  const digitsOnly = cleaned.replace(/\D/g, '');
+  return digitsOnly.length >= 5 ? cleaned : '';
+}
+
+function renderCustomLinkIcon(iconName) {
+  const key = (iconName || '').toLowerCase();
+  if (key.includes('calendar') || key.includes('book') || key.includes('event')) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+        <line x1="16" y1="2" x2="16" y2="6" />
+        <line x1="8" y1="2" x2="8" y2="6" />
+        <line x1="3" y1="10" x2="21" y2="10" />
+      </svg>
+    );
+  }
+  if (key.includes('shop') || key.includes('order') || key.includes('food') || key.includes('cart')) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="9" cy="21" r="1" />
+        <circle cx="20" cy="21" r="1" />
+        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+      </svg>
+    );
+  }
+  if (key.includes('star') || key.includes('review')) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </svg>
+    );
+  }
+  if (key.includes('globe') || key.includes('web')) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="2" y1="12" x2="22" y2="12" />
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  );
+}
 
 /**
  * Generates an RFC 2426 vCard 3.0 string from actual tenant data.
@@ -12,7 +74,8 @@ function generateVCard(cardData) {
   const title = cardData.category || '';
   const phone = cardData.phone_number ? cardData.phone_number.trim() : '';
   const email = cardData.email ? cardData.email.trim() : '';
-  const url = cardData.website_url ? cardData.website_url.trim() : window.location.href;
+  const safeSite = sanitizeExternalUrl(cardData.website_url);
+  const url = safeSite || window.location.href;
   const address = cardData.address ? cardData.address.trim().replace(/[\r\n]+/g, ', ') : '';
   const note = cardData.welcome_message || cardData.tagline || '';
 
@@ -170,7 +233,6 @@ export default function DigitalCard({
 
   const docs = Array.isArray(cardData?.documents) ? cardData.documents : [];
   const primaryDoc = docs[0];
-  const coverImage = cardData?.cover_image_path || '/restaurant/scene-phone.webp';
   const bizTitle = cardData?.display_name || cardData?.business_name || businessId;
   const fallbackInitials = bizTitle
     .split(' ')
@@ -180,8 +242,80 @@ export default function DigitalCard({
     .join('')
     .toUpperCase() || 'VC';
 
+  // Appearance presets & accent theming
+  const safeAccent = sanitizeHexColor(cardData?.primary_accent, '#078BFF');
+  const shellThemeVars = {
+    '--vcard-accent': safeAccent,
+    '--vcard-accent-soft': hexToRgba(safeAccent, 0.14),
+    '--vcard-accent-border': hexToRgba(safeAccent, 0.35),
+    '--vcard-accent-shadow': hexToRgba(safeAccent, 0.28),
+    '--vcard-accent-contrast': getContrastTextColor(safeAccent),
+  };
+  const headerBackgroundStyle = getHeaderBackgroundStyle(
+    cardData?.cover_image_path,
+    cardData?.background_preset,
+    cardData?.overlay_opacity
+  );
+  const viewportBackgroundStyle = _isPreview
+    ? undefined
+    : getViewportBackgroundStyle(cardData?.background_preset);
+  const safeLogoUrl = sanitizeAssetUrl(cardData?.logo_path);
+
+  // Sanitized external URLs & contact channels
+  const safePhoneHref = sanitizeTelHref(cardData?.phone_number);
+  const safeWebsiteUrl = sanitizeExternalUrl(cardData?.website_url);
+  const websiteDomain = extractDomainLabel(safeWebsiteUrl);
+  const safeWhatsappUrl = sanitizeExternalUrl(cardData?.whatsapp_url);
+  const safeWhatsappGroupUrl = sanitizeExternalUrl(cardData?.whatsapp_group_url);
+  const safeInstagramUrl = sanitizeExternalUrl(cardData?.instagram_url);
+  const safeFacebookUrl = sanitizeExternalUrl(cardData?.facebook_url);
+  const safeYouTubeUrl = sanitizeExternalUrl(cardData?.youtube_url);
+  const safeGoogleReviewUrl = sanitizeExternalUrl(cardData?.google_review_url);
+  const showReviewBanner = cardData?.show_review_button !== false && Boolean(safeGoogleReviewUrl);
+
+  const safeCustomLinks = (Array.isArray(cardData?.custom_links) ? cardData.custom_links : [])
+    .map((item) => {
+      const title = typeof item?.title === 'string' ? item.title.trim() : '';
+      const url = sanitizeExternalUrl(item?.url);
+      if (!title || !url) return null;
+      return {
+        title,
+        url,
+        icon: item?.icon || 'link',
+        domain: extractDomainLabel(url),
+      };
+    })
+    .filter(Boolean);
+
+  const configuredMapUrl = sanitizeExternalUrl(cardData?.map_url);
+  const trimmedAddress = typeof cardData?.address === 'string' ? cardData.address.trim() : '';
+  const directionsHref = configuredMapUrl || (trimmedAddress
+    ? `https://maps.google.com/?q=${encodeURIComponent(trimmedAddress)}`
+    : '');
+
+  const visibleSocialChannels = [
+    safeInstagramUrl && {
+      key: 'instagram',
+      label: 'Instagram',
+      ariaLabel: 'Visit Instagram page',
+      href: safeInstagramUrl,
+    },
+    safeFacebookUrl && {
+      key: 'facebook',
+      label: 'Facebook',
+      ariaLabel: 'Visit Facebook page',
+      href: safeFacebookUrl,
+    },
+    safeYouTubeUrl && {
+      key: 'youtube',
+      label: 'YouTube',
+      ariaLabel: 'Visit YouTube channel',
+      href: safeYouTubeUrl,
+    },
+  ].filter(Boolean);
+
   return (
-    <div className="vcard-redesign-viewport">
+    <div className="vcard-redesign-viewport" style={viewportBackgroundStyle}>
 
       {/* FLOATING TOAST NOTIFICATION */}
       <div className={`vcard-toast ${toastMessage ? 'show' : ''}`} role="alert" aria-live="polite">
@@ -190,17 +324,17 @@ export default function DigitalCard({
       </div>
 
       {/* 📱 DIGITAL BUSINESS CARD SHELL (RESPONSIVE: MOBILE, TABLET, AND DESKTOP) */}
-      <main className="vcard-redesign-shell" aria-label="Digital Business Card">
+      <main
+        className="vcard-redesign-shell"
+        aria-label="Digital Business Card"
+        style={shellThemeVars}
+        data-preset={cardData?.background_preset || 'default_navy'}
+      >
 
         {/* 1. BUSINESS IDENTITY HEADER */}
         <header
           className="vcard-redesign-header"
-          style={{
-            backgroundImage: `linear-gradient(180deg, rgba(8, 22, 44, 0.70) 0%, rgba(10, 28, 54, 0.90) 100%), url("${coverImage}")`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            backgroundRepeat: 'no-repeat',
-          }}
+          style={headerBackgroundStyle}
         >
           {/* Status Indicator (Open Now) */}
           <div className="vcard-status-pill">
@@ -211,9 +345,9 @@ export default function DigitalCard({
           {/* Avatar / Company Logo */}
           <div className="vcard-avatar-wrap">
             <div className="vcard-avatar-inner">
-              {cardData?.logo_path ? (
+              {safeLogoUrl ? (
                 <img
-                  src={cardData.logo_path}
+                  src={safeLogoUrl}
                   alt={bizTitle}
                   className="vcard-avatar-img"
                   onError={(e) => {
@@ -226,7 +360,7 @@ export default function DigitalCard({
               ) : null}
               <div
                 className="vcard-avatar-fallback"
-                style={{ display: cardData?.logo_path ? 'none' : 'flex' }}
+                style={{ display: safeLogoUrl ? 'none' : 'flex' }}
               >
                 {fallbackInitials}
               </div>
@@ -268,63 +402,47 @@ export default function DigitalCard({
         <div className="vcard-content-body">
 
           {/* 2. CONNECT WITH US — SOCIAL MEDIA GRID */}
-          <section className="vcard-section-social" aria-label="Social Media Channels">
-            <div className="vcard-section-title">
-              <span>Connect with us</span>
-            </div>
+          {visibleSocialChannels.length > 0 && (
+            <section className="vcard-section-social" aria-label="Social Media Channels">
+              <div className="vcard-section-title">
+                <span>Connect with us</span>
+              </div>
 
-            <div className="vcard-social-grid">
-              {/* Instagram */}
-              <a
-                href={cardData?.instagram_url || 'https://instagram.com'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="vcard-social-tile"
-                aria-label="Visit Instagram page"
-              >
-                <div className="vcard-social-icon-box instagram">
-                  <svg width="25" height="25" viewBox="0 0 24 24" fill="none">
-                    <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="#ffffff" strokeWidth="2.1" />
-                    <circle cx="12" cy="12" r="4.2" stroke="#ffffff" strokeWidth="2.1" />
-                    <circle cx="17.4" cy="6.6" r="1.3" fill="#ffffff" />
-                  </svg>
-                </div>
-                <span className="vcard-social-label">Instagram</span>
-              </a>
-
-              {/* Facebook */}
-              <a
-                href={cardData?.facebook_url || 'https://facebook.com'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="vcard-social-tile"
-                aria-label="Visit Facebook page"
-              >
-                <div className="vcard-social-icon-box facebook">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff">
-                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                  </svg>
-                </div>
-                <span className="vcard-social-label">Facebook</span>
-              </a>
-
-              {/* YouTube */}
-              <a
-                href={cardData?.youtube_url || 'https://youtube.com'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="vcard-social-tile"
-                aria-label="Visit YouTube channel"
-              >
-                <div className="vcard-social-icon-box youtube">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff">
-                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-                  </svg>
-                </div>
-                <span className="vcard-social-label">YouTube</span>
-              </a>
-            </div>
-          </section>
+              <div className={`vcard-social-grid vcard-social-grid--cols-${visibleSocialChannels.length}`}>
+                {visibleSocialChannels.map((ch) => (
+                  <a
+                    key={ch.key}
+                    href={ch.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="vcard-social-tile"
+                    aria-label={ch.ariaLabel}
+                  >
+                    <div className={`vcard-social-icon-box ${ch.key}`}>
+                      {ch.key === 'instagram' && (
+                        <svg width="25" height="25" viewBox="0 0 24 24" fill="none">
+                          <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="#ffffff" strokeWidth="2.1" />
+                          <circle cx="12" cy="12" r="4.2" stroke="#ffffff" strokeWidth="2.1" />
+                          <circle cx="17.4" cy="6.6" r="1.3" fill="#ffffff" />
+                        </svg>
+                      )}
+                      {ch.key === 'facebook' && (
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff">
+                          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                        </svg>
+                      )}
+                      {ch.key === 'youtube' && (
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff">
+                          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                        </svg>
+                      )}
+                    </div>
+                    <span className="vcard-social-label">{ch.label}</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* 3. BUSINESS ACTIONS SECTION */}
           <section className="vcard-section-actions" aria-label="Quick Actions">
@@ -377,12 +495,12 @@ export default function DigitalCard({
               </button>
 
               {/* ACTION C: CALL US */}
-              {cardData?.phone_number && (
+              {safePhoneHref && (
                 <a
-                  href={`tel:${cardData.phone_number}`}
-                  onClick={() => showToast(`Dialing ${cardData.phone_number}...`)}
+                  href={`tel:${safePhoneHref}`}
+                  onClick={() => showToast(`Dialing ${safePhoneHref}...`)}
                   className="vcard-action-tile"
-                  aria-label={`Call ${cardData.phone_number}`}
+                  aria-label={`Call ${safePhoneHref}`}
                 >
                   <div className="vcard-action-icon-circle call">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -390,15 +508,15 @@ export default function DigitalCard({
                     </svg>
                   </div>
                   <h2 className="vcard-action-title">Call Us</h2>
-                  <p className="vcard-action-subtitle">{cardData.phone_number}</p>
+                  <p className="vcard-action-subtitle">{safePhoneHref}</p>
                   <span className="vcard-action-badge sky">Direct Call 📞</span>
                 </a>
               )}
 
               {/* ACTION D: WHATSAPP */}
-              {cardData?.whatsapp_url && (
+              {safeWhatsappUrl && (
                 <a
-                  href={cardData.whatsapp_url}
+                  href={safeWhatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => showToast('Opening WhatsApp Chat...')}
@@ -416,12 +534,58 @@ export default function DigitalCard({
                   <span className="vcard-action-badge green">Instant Chat 💬</span>
                 </a>
               )}
+
+              {/* ACTION E: WHATSAPP GROUP */}
+              {safeWhatsappGroupUrl && (
+                <a
+                  href={safeWhatsappGroupUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => showToast('Opening WhatsApp Community...')}
+                  className="vcard-action-tile"
+                  aria-label="Join WhatsApp Group"
+                >
+                  <div className="vcard-action-icon-circle whatsapp-group">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                  </div>
+                  <h2 className="vcard-action-title">WhatsApp Group</h2>
+                  <p className="vcard-action-subtitle">VIP updates & offers</p>
+                  <span className="vcard-action-badge teal">Join Group ↗</span>
+                </a>
+              )}
+
+              {/* ACTION F: WEBSITE URL */}
+              {safeWebsiteUrl && (
+                <a
+                  href={safeWebsiteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="vcard-action-tile"
+                  aria-label={`Visit website ${websiteDomain}`}
+                >
+                  <div className="vcard-action-icon-circle website">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="2" y1="12" x2="22" y2="12" />
+                      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                    </svg>
+                  </div>
+                  <h2 className="vcard-action-title">Website</h2>
+                  <p className="vcard-action-subtitle">{websiteDomain || 'Official site'}</p>
+                  <span className="vcard-action-badge indigo">Visit Site ↗</span>
+                </a>
+              )}
             </div>
 
-            {/* PRODUCT A GOOGLE REVIEW BUTTON */}
-            {cardData?.google_review_url && (
+            {/* OPTIONAL GOOGLE REVIEW BUTTON (ENFORCED BY CONFIG & URL VALIDITY) */}
+            {showReviewBanner && (
               <a
-                href={cardData.google_review_url}
+                href={safeGoogleReviewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="vcard-review-banner"
@@ -433,15 +597,48 @@ export default function DigitalCard({
             )}
           </section>
 
-          {/* 4. FIND US SECTION */}
-          {(cardData?.address || cardData?.map_url) && (
+          {/* 4. CUSTOM EXTERNAL LINKS SECTION */}
+          {safeCustomLinks.length > 0 && (
+            <section className="vcard-section-links" aria-label="Featured Links">
+              <div className="vcard-section-title">
+                <span>Featured Links</span>
+              </div>
+
+              <div className="vcard-custom-links-list">
+                {safeCustomLinks.map((linkItem, idx) => (
+                  <a
+                    key={`${linkItem.url}-${idx}`}
+                    href={linkItem.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="vcard-custom-link-row"
+                    aria-label={linkItem.title}
+                  >
+                    <span className="vcard-custom-link-icon" aria-hidden="true">
+                      {renderCustomLinkIcon(linkItem.icon)}
+                    </span>
+                    <span className="vcard-custom-link-meta">
+                      <span className="vcard-custom-link-title">{linkItem.title}</span>
+                      {linkItem.domain && (
+                        <span className="vcard-custom-link-domain">{linkItem.domain}</span>
+                      )}
+                    </span>
+                    <span className="vcard-custom-link-arrow" aria-hidden="true">↗</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 5. FIND US SECTION */}
+          {(trimmedAddress || directionsHref) && (
             <section className="vcard-section-location" aria-label="Location and Directions">
               <div className="vcard-section-title">
                 <span>Find Us</span>
               </div>
 
               <div className="vcard-find-us-card">
-                {cardData?.address && (
+                {trimmedAddress && (
                   <div className="vcard-location-row">
                     <div className="vcard-location-pin" aria-hidden="true">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -451,35 +648,37 @@ export default function DigitalCard({
                     </div>
                     <div className="vcard-location-details">
                       <p className="vcard-address-main">
-                        {cardData.address}
+                        {trimmedAddress}
                       </p>
                     </div>
                   </div>
                 )}
 
                 {/* Get Directions Button */}
-                <a
-                  href={cardData?.map_url || `https://maps.google.com/?q=${encodeURIComponent(cardData?.address || bizTitle)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="vcard-directions-btn"
-                  aria-label="Open directions in Google Maps"
-                >
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="3 11 22 2 13 21 11 13 3 11" />
-                  </svg>
-                  <span>Get Directions</span>
-                </a>
+                {directionsHref && (
+                  <a
+                    href={directionsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="vcard-directions-btn"
+                    aria-label="Open directions in Google Maps"
+                  >
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="3 11 22 2 13 21 11 13 3 11" />
+                    </svg>
+                    <span>Get Directions</span>
+                  </a>
+                )}
               </div>
             </section>
           )}
 
         </div>
 
-        {/* 5. MINIMAL VRAJA AI FOOTER */}
+        {/* 6. MINIMAL VAJRA TECH FOOTER */}
         <footer className="vcard-redesign-footer">
           <p>
-            Powered by <strong>VRAJA AI</strong>
+            Powered by <strong>Vajra Tech</strong>
           </p>
           {onOpenEditor && (
             <button

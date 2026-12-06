@@ -6,6 +6,9 @@ import {
   InboxIcon,
   ProfileIcon,
   SecurityIcon,
+  CardStudioIcon,
+  ExternalLinkIcon,
+  QrCodeIcon,
   LogOutIcon,
   CloseIcon,
   ChevronLeftIcon,
@@ -70,7 +73,7 @@ export function PortalSidebar({
             </span>
             {!isCollapsed && (
               <div className="vraja-sidebar-brand-text">
-                <span className="vraja-brand-title">VRAJA AI</span>
+                <span className="vraja-brand-title">VAJRA AI</span>
                 <span className="vraja-brand-subtitle">Unified Client Portal</span>
               </div>
             )}
@@ -185,6 +188,21 @@ export function PortalSidebar({
                 <li>
                   <button
                     type="button"
+                    className={`vraja-nav-item ${activeTab === 'reviews-content' ? 'active' : ''}`}
+                    onClick={() => handleTabClick('reviews-content')}
+                    title="Offerings & Review Aspects"
+                    aria-label="Offerings & Review Aspects"
+                    data-testid="nav-tab-content"
+                  >
+                    <span className="nav-icon">
+                      <DashboardIcon size={16} />
+                    </span>
+                    {!isCollapsed && <span className="nav-label">Offerings & Aspects</span>}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
                     className={`vraja-nav-item ${activeTab === 'reviews-analytics' ? 'active' : ''}`}
                     onClick={() => handleTabClick('reviews-analytics')}
                     title="Activity & Analytics"
@@ -216,7 +234,66 @@ export function PortalSidebar({
             </div>
           )}
 
-          {/* Group 3: Identity & Account Settings */}
+          {/* Group 3: Product B — Digital Business Card */}
+          {hasEntitlement('digital_card') && (
+            <div className="vraja-nav-group" data-product="DIGITAL BUSINESS CARD">
+              {!isCollapsed && (
+                <div className="vraja-nav-group-header">
+                  <span className="vraja-nav-group-title">DIGITAL BUSINESS CARD</span>
+                  <span className="nav-product-tag">Product B</span>
+                </div>
+              )}
+              <ul className="vraja-nav-list">
+                <li>
+                  <button
+                    type="button"
+                    className={`vraja-nav-item ${activeTab === 'card-editor' ? 'active' : ''}`}
+                    onClick={() => handleTabClick('card-editor')}
+                    title="Card Details & Contact"
+                    aria-label="Card Details & Contact"
+                    data-testid="nav-tab-card-editor"
+                  >
+                    <span className="nav-icon">
+                      <CardStudioIcon size={16} />
+                    </span>
+                    {!isCollapsed && <span className="nav-label">Card Details &amp; Contact</span>}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className={`vraja-nav-item ${activeTab === 'card-links' ? 'active' : ''}`}
+                    onClick={() => handleTabClick('card-links')}
+                    title="Links & Social Channels"
+                    aria-label="Links & Social Channels"
+                    data-testid="nav-tab-card-links"
+                  >
+                    <span className="nav-icon">
+                      <ExternalLinkIcon size={16} />
+                    </span>
+                    {!isCollapsed && <span className="nav-label">Links &amp; Social</span>}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className={`vraja-nav-item ${activeTab === 'card-publish' ? 'active' : ''}`}
+                    onClick={() => handleTabClick('card-publish')}
+                    title="Documents & Card Publish"
+                    aria-label="Documents & Card Publish"
+                    data-testid="nav-tab-card-publish"
+                  >
+                    <span className="nav-icon">
+                      <QrCodeIcon size={16} />
+                    </span>
+                    {!isCollapsed && <span className="nav-label">Documents &amp; Publish</span>}
+                  </button>
+                </li>
+              </ul>
+            </div>
+          )}
+
+          {/* Group 4: Identity & Account Settings */}
           <div className="vraja-nav-group">
             {!isCollapsed && <span className="vraja-nav-group-title">SETTINGS & IDENTITY</span>}
             <ul className="vraja-nav-list">
@@ -253,17 +330,6 @@ export function PortalSidebar({
               </li>
             </ul>
           </div>
-
-          {/* Entitlement boundary: Card Studio launcher is centralized in PortalHeader */}
-          {hasEntitlement('digital_card') && (
-            <div
-              className="vraja-sidebar-entitlement-guard"
-              data-product="DIGITAL BUSINESS CARD"
-              data-modules="card-editor card-links card-publish"
-              style={{ display: 'none' }}
-              aria-hidden="true"
-            />
-          )}
         </nav>
 
         {/* User Card & Sign Out */}

@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch } from '../lib/api';
 import TemplateManager from './admin/TemplateManager';
+import AdminTemplateStudio from './admin/AdminTemplateStudio';
+import AdminBusinessAppearance from './admin/AdminBusinessAppearance';
 import SecurityShieldDashboard from './admin/SecurityShieldDashboard';
 
 const PACKAGE_OPTIONS = [
@@ -34,7 +36,8 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
 
   // Detail Modal / Drawer
   const [selectedTenant, setSelectedTenant] = useState(null);
-  const [adminTab, setAdminTab] = useState('tenants'); // 'tenants' | 'templates'
+  const [adminTab, setAdminTab] = useState('tenants'); // 'tenants' | 'studio' | 'appearance' | 'templates' | 'security'
+  const [studioTenantId, setStudioTenantId] = useState('');
 
   // Onboarding Modal state
   const [showOnboardModal, setShowOnboardModal] = useState(false);
@@ -53,14 +56,14 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   const [onboardError, setOnboardError] = useState('');
   const [onboardSuccess, setOnboardSuccess] = useState(null);
 
-  // Check auth session
+  // Check auth session without triggering browser 401 console errors on signed-out load
   const verifySession = useCallback(async () => {
     setIsCheckingSession(true);
     try {
-      const res = await apiFetch('/api/auth/session');
+      const res = await apiFetch('/api/auth/session-status?scope=admin');
       if (res.ok) {
         const data = await res.json();
-        setAuthSession(data);
+        setAuthSession(data?.authenticated ? data : null);
       } else {
         setAuthSession(null);
       }
@@ -111,7 +114,7 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       const res = await apiFetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+        body: JSON.stringify({ email: loginEmail, password: loginPassword, session_scope: 'admin' }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
@@ -128,10 +131,11 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
     }
   };
 
-  // Handle Admin Logout
+  // Handle Admin Logout (revoke only admin session unless non-admin Access Restricted screen clears owner session)
   const handleLogout = async () => {
+    const logoutScope = authSession?.user?.is_platform_admin ? 'admin' : 'owner';
     try {
-      await apiFetch('/api/auth/logout', { method: 'POST' });
+      await apiFetch(`/api/auth/logout?scope=${logoutScope}`, { method: 'POST' });
     } catch {
       // ignore
     }
@@ -164,6 +168,9 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       } else {
         const err = await res.json().catch(() => ({}));
         setActionMessage({ type: 'error', text: err.detail || 'Failed to update tenant status.' });
+        if (res.status === 401 || res.status === 403) {
+          verifySession();
+        }
       }
     } catch {
       setActionMessage({ type: 'error', text: 'Network error updating tenant status.' });
@@ -197,6 +204,9 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       } else {
         const err = await res.json().catch(() => ({}));
         setActionMessage({ type: 'error', text: err.detail || 'Failed to update entitlements.' });
+        if (res.status === 401 || res.status === 403) {
+          verifySession();
+        }
       }
     } catch {
       setActionMessage({ type: 'error', text: 'Network error updating entitlements.' });
@@ -504,6 +514,26 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
           </button>
           <button
             type="button"
+            data-testid="admin-nav-tab-studio"
+            className={`admin-nav-tab ${adminTab === 'studio' ? 'active' : ''}`}
+            onClick={() => setAdminTab('studio')}
+            role="tab"
+            aria-selected={adminTab === 'studio'}
+          >
+            ✨ Template Studio
+          </button>
+          <button
+            type="button"
+            data-testid="admin-nav-tab-appearance"
+            className={`admin-nav-tab ${adminTab === 'appearance' ? 'active' : ''}`}
+            onClick={() => setAdminTab('appearance')}
+            role="tab"
+            aria-selected={adminTab === 'appearance'}
+          >
+            🎨 Business Appearance
+          </button>
+          <button
+            type="button"
             className={`admin-nav-tab ${adminTab === 'templates' ? 'active' : ''}`}
             onClick={() => setAdminTab('templates')}
             role="tab"
@@ -524,6 +554,32 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
 
         {adminTab === 'security' ? (
           <SecurityShieldDashboard />
+        ) : adminTab === 'studio' ? (
+          <AdminTemplateStudio
+            tenants={tenants}
+            selectedBusinessId={studioTenantId}
+            onChangeBusinessId={(tid) => setStudioTenantId(tid)}
+            onStudioPublished={(tid, st) => {
+              setActionMessage({
+                type: 'success',
+                text: `Published v${st?.published_version || 1} live for ${st?.business_name || tid}!`
+              });
+              fetchTenants();
+            }}
+            onOpenCustomerPreview={(tid) => onNavigateToReview && onNavigateToReview(tid)}
+          />
+        ) : adminTab === 'appearance' ? (
+          <AdminBusinessAppearance
+            tenants={tenants}
+            selectedBusinessId={studioTenantId}
+            onChangeBusinessId={(tid) => setStudioTenantId(tid)}
+            onOpenTemplateStudio={(tid) => {
+              setStudioTenantId(tid);
+              setAdminTab('studio');
+            }}
+            onOpenCardPreview={(tid) => onNavigateToCard && onNavigateToCard(tid)}
+            onOpenReviewPreview={(tid) => onNavigateToReview && onNavigateToReview(tid)}
+          />
         ) : adminTab === 'templates' ? (
           <TemplateManager
             tenants={tenants}
@@ -792,6 +848,20 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                           >
                             🔍 Details
                           </button>
+                          {t.entitlements?.includes('review_manager') && (
+                            <button
+                              type="button"
+                              className="tool-btn"
+                              data-testid={`open-studio-${t.id}`}
+                              onClick={() => {
+                                setStudioTenantId(t.id);
+                                setAdminTab('studio');
+                              }}
+                              title="Open Internal Template Studio for this client"
+                            >
+                              ✨ Studio
+                            </button>
+                          )}
                           {t.entitlements?.includes('review_manager') && (
                             <button
                               type="button"
@@ -1105,6 +1175,32 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                   onClick={() => setSelectedTenant(null)}
                 >
                   Close
+                </button>
+                {selectedTenant.entitlements?.includes('review_manager') && (
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-secondary"
+                    data-testid="detail-modal-open-studio-btn"
+                    onClick={() => {
+                      setStudioTenantId(selectedTenant.id);
+                      setSelectedTenant(null);
+                      setAdminTab('studio');
+                    }}
+                  >
+                    ✨ Template Studio
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-secondary"
+                  data-testid="detail-modal-open-appearance-btn"
+                  onClick={() => {
+                    setStudioTenantId(selectedTenant.id);
+                    setSelectedTenant(null);
+                    setAdminTab('appearance');
+                  }}
+                >
+                  🎨 Appearance Studio
                 </button>
                 {selectedTenant.entitlements?.includes('review_manager') && (
                   <button

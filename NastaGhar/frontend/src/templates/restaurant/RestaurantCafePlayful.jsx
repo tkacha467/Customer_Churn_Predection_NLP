@@ -18,8 +18,6 @@ export default function RestaurantCafePlayful({ templateData, journeyState = {} 
     toggleTopic = () => {},
     personalNote = '',
     setPersonalNote = () => {},
-    touchpointLabel = 'Table',
-    touchpointValue = null,
     ideas = [],
     selectedIdeaId = null,
     onSelectIdea = () => {},
@@ -76,11 +74,6 @@ export default function RestaurantCafePlayful({ templateData, journeyState = {} 
             <p style={{ margin: 0, fontSize: '0.92rem', color: '#9A3412', fontWeight: 600 }}>
               Specialty Coffee & All-Day Fresh Bakery
             </p>
-            {touchpointValue && (
-              <div style={{ marginTop: '10px', display: 'inline-block', padding: '4px 14px', borderRadius: '20px', backgroundColor: '#FFEDD5', color: peachDark, fontWeight: 800, fontSize: '0.82rem' }}>
-                {touchpointLabel}: {touchpointValue}
-              </div>
-            )}
           </header>
 
           {/* Bouncy Emoji Rating Card */}

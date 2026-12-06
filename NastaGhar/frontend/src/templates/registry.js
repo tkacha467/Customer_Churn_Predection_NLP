@@ -1,4 +1,5 @@
 import FallbackTemplate from './FallbackTemplate';
+import DynamicStudioTemplate from './DynamicStudioTemplate';
 
 // ── Restaurant / Food & Dining (F01–F05) ──
 import RestaurantClassicBistro from './restaurant/RestaurantClassicBistro';
@@ -679,6 +680,53 @@ export const TEMPLATE_REGISTRY = {
     deployable: false,
     preview_only: true,
   },
+
+  // ══════════════════════════════════════════════════════════════
+  // 15-CATEGORY DYNAMIC STUDIO TEMPLATES (45 Options)
+  // ══════════════════════════════════════════════════════════════
+  'restaurant_minimal_table': { name: 'Minimal Culinary Table', industry: 'restaurant', component: DynamicStudioTemplate, deployable: true },
+  'cafe_classic_roastery': { name: 'Heritage Coffee Roastery', industry: 'cafe', component: DynamicStudioTemplate, deployable: true },
+  'cafe_minimal_pour': { name: 'Minimal Pour-Over Bar', industry: 'cafe', component: DynamicStudioTemplate, deployable: true },
+  'cafe_modern_bakery': { name: 'Sunny Bakery & Cafe', industry: 'cafe', component: DynamicStudioTemplate, deployable: true },
+  'barber_classic_gentleman': { name: "Gentleman's Classic Lounge", industry: 'barber_shop', component: DynamicStudioTemplate, deployable: true },
+  'barber_minimal_clipper': { name: 'Crisp Grooming Studio', industry: 'barber_shop', component: DynamicStudioTemplate, deployable: true },
+  'barber_modern_blade': { name: 'Carbon & Bourbon Blade', industry: 'barber_shop', component: DynamicStudioTemplate, deployable: true },
+  'gym_classic_athletic': { name: 'Prestige Athletic Club', industry: 'gym_fitness', component: DynamicStudioTemplate, deployable: true },
+  'gym_minimal_zen': { name: 'Mindful Movement Studio', industry: 'gym_fitness', component: DynamicStudioTemplate, deployable: true },
+  'gym_modern_forge': { name: 'Iron Forge High-Voltage', industry: 'gym_fitness', component: DynamicStudioTemplate, deployable: true },
+  'mall_classic_atrium': { name: 'Grand Atrium Concierge', industry: 'shopping_mall', component: DynamicStudioTemplate, deployable: true },
+  'mall_minimal_wayfinder': { name: 'Clean Plaza Wayfinder', industry: 'shopping_mall', component: DynamicStudioTemplate, deployable: true },
+  'mall_modern_metro': { name: 'Metro Flagship Promenade', industry: 'shopping_mall', component: DynamicStudioTemplate, deployable: true },
+  'clothing_classic_atelier': { name: 'Haute Couture Atelier', industry: 'clothing_store', component: DynamicStudioTemplate, deployable: true },
+  'clothing_minimal_capsule': { name: 'Scandinavian Capsule Edit', industry: 'clothing_store', component: DynamicStudioTemplate, deployable: true },
+  'clothing_modern_streetwear': { name: 'Streetwear Seasonal Drop', industry: 'clothing_store', component: DynamicStudioTemplate, deployable: true },
+  'shoe_classic_cobbler': { name: 'Bespoke Footwear Craft', industry: 'shoe_store', component: DynamicStudioTemplate, deployable: true },
+  'shoe_minimal_gallery': { name: 'Minimalist Sneaker Gallery', industry: 'shoe_store', component: DynamicStudioTemplate, deployable: true },
+  'shoe_modern_vault': { name: 'Velocity Runner Vault', industry: 'shoe_store', component: DynamicStudioTemplate, deployable: true },
+  'dental_classic_family': { name: 'Gentle Family Dental', industry: 'dental_care', component: DynamicStudioTemplate, deployable: true },
+  'dental_minimal_pure': { name: 'Pure Clinical Orthodontics', industry: 'dental_care', component: DynamicStudioTemplate, deployable: true },
+  'dental_modern_smile': { name: 'Bright Smile Studio', industry: 'dental_care', component: DynamicStudioTemplate, deployable: true },
+  'salon_classic_sanctuary': { name: 'Botanical Spa Sanctuary', industry: 'salon_spa', component: DynamicStudioTemplate, deployable: true },
+  'salon_minimal_glow': { name: 'Pure Aesthetic Minimal', industry: 'salon_spa', component: DynamicStudioTemplate, deployable: true },
+  'salon_modern_glam': { name: 'Editorial Glam Lounge', industry: 'salon_spa', component: DynamicStudioTemplate, deployable: true },
+  'hotel_classic_heritage': { name: 'Heritage Palace & Resort', industry: 'hotel_hospitality', component: DynamicStudioTemplate, deployable: true },
+  'hotel_minimal_boutique': { name: 'Zen Boutique Retreat', industry: 'hotel_hospitality', component: DynamicStudioTemplate, deployable: true },
+  'hotel_modern_skyline': { name: 'Skyline Executive Suite', industry: 'hotel_hospitality', component: DynamicStudioTemplate, deployable: true },
+  'hospital_classic_trust': { name: 'Trusted Care Medical Center', industry: 'hospital_healthcare', component: DynamicStudioTemplate, deployable: true },
+  'hospital_minimal_clinic': { name: 'Calm Clinical Care', industry: 'hospital_healthcare', component: DynamicStudioTemplate, deployable: true },
+  'hospital_modern_medcenter': { name: 'Modern Multi-Specialty Hub', industry: 'hospital_healthcare', component: DynamicStudioTemplate, deployable: true },
+  'auto_classic_concierge': { name: 'Executive Motor Concierge', industry: 'automobile_showroom', component: DynamicStudioTemplate, deployable: true },
+  'auto_minimal_studio': { name: 'Pure Electric Showroom', industry: 'automobile_showroom', component: DynamicStudioTemplate, deployable: true },
+  'auto_modern_track': { name: 'Performance Track Flagship', industry: 'automobile_showroom', component: DynamicStudioTemplate, deployable: true },
+  'coaching_classic_academy': { name: 'Academic Honor Academy', industry: 'coaching_classes', component: DynamicStudioTemplate, deployable: true },
+  'coaching_minimal_study': { name: 'Focused Study Hall', industry: 'coaching_classes', component: DynamicStudioTemplate, deployable: true },
+  'coaching_modern_campus': { name: 'NextGen Career Campus', industry: 'coaching_classes', component: DynamicStudioTemplate, deployable: true },
+  'electronics_classic_audio': { name: 'Precision Hi-Fi & Tech', industry: 'electronics_store', component: DynamicStudioTemplate, deployable: true },
+  'electronics_minimal_spec': { name: 'Pure Spec Experience Store', industry: 'electronics_store', component: DynamicStudioTemplate, deployable: true },
+  'electronics_modern_cyber': { name: 'Cyber Flagship Arena', industry: 'electronics_store', component: DynamicStudioTemplate, deployable: true },
+  'grocery_classic_market': { name: 'Artisan Harvest Market', industry: 'grocery_store', component: DynamicStudioTemplate, deployable: true },
+  'grocery_minimal_pantry': { name: 'Fresh Pantry & Organics', industry: 'grocery_store', component: DynamicStudioTemplate, deployable: true },
+  'grocery_modern_express': { name: 'Express Neighborhood Mart', industry: 'grocery_store', component: DynamicStudioTemplate, deployable: true },
 };
 
 /**
@@ -686,6 +734,9 @@ export const TEMPLATE_REGISTRY = {
  */
 export function resolveTemplateComponent(templateData) {
   if (!templateData) return FallbackTemplate;
+  if (templateData.template?.is_studio_template || templateData.layout?.layout_variant || templateData.branding) {
+    return DynamicStudioTemplate;
+  }
 
   const slug = templateData.template?.slug;
   const id = templateData.template?.id;
@@ -706,5 +757,5 @@ export function resolveTemplateComponent(templateData) {
   if (indSlug === 'fitness' || indSlug === 'wellness') return FitnessIronForge;
   if (indSlug === 'clinic' || indSlug === 'healthcare') return ClinicMultiSpecialty;
 
-  return FallbackTemplate;
+  return DynamicStudioTemplate;
 }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../../lib/api';
+import TemplateRenderer from '../../templates/TemplateRenderer';
 
 export default function TemplateManager({ tenants = [], onAssignmentSuccess, onPreviewCustomer }) {
   const [industries, setIndustries] = useState([]);
@@ -287,71 +288,61 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess, onP
             </div>
 
             <div className="tm-preview-body">
-              {/* Mock Rendered Frame */}
-              <div
-                className="tm-preview-frame"
-                style={{
-                  backgroundColor: previewTemplate.configuration?.theme?.backgroundColor || '#0d130e',
-                  color: previewTemplate.configuration?.theme?.textColor || '#f8fafc',
-                }}
-              >
-                {/* Hero preview */}
-                <div
-                  className="tm-preview-hero"
-                  style={{
-                    backgroundColor: previewTemplate.configuration?.theme?.cardBackground || '#162017',
-                    borderBottom: `2px solid ${previewTemplate.configuration?.theme?.primaryAccent || '#f97316'}`,
+              <div className="tm-preview-frame" style={{ padding: 0, overflow: 'hidden' }}>
+                <TemplateRenderer
+                  templateData={{
+                    businessId: 'preview',
+                    businessName: 'Sample Business Experience',
+                    category: previewTemplate.industry_name,
+                    industry: {
+                      slug: previewTemplate.industry_slug,
+                      studioCategorySlug: previewTemplate.industry_slug,
+                      name: previewTemplate.industry_name,
+                      icon: previewTemplate.industry_icon,
+                    },
+                    template: {
+                      id: previewTemplate.id,
+                      slug: previewTemplate.slug,
+                      is_studio_template: Boolean(previewTemplate.configuration?.layout?.layout_variant),
+                    },
+                    theme: previewTemplate.configuration?.theme || {},
+                    layout: previewTemplate.configuration?.layout || {},
+                    branding: previewTemplate.configuration?.branding || {},
+                    experienceLabels: previewTemplate.configuration?.experienceLabels || {},
                   }}
-                >
-                  <div className="tm-preview-badge" style={{ backgroundColor: previewTemplate.configuration?.theme?.primaryAccent || '#f97316' }}>
-                    {previewTemplate.configuration?.theme?.badgeText || 'Vraja Experience'}
-                  </div>
-                  <h3>Sample Business Experience</h3>
-                  <p>Customer review & feedback assistant</p>
-                </div>
-
-                {/* Rating Stars Mock */}
-                <div className="tm-preview-stars">
-                  <span className="tm-star-mock">★</span>
-                  <span className="tm-star-mock">★</span>
-                  <span className="tm-star-mock">★</span>
-                  <span className="tm-star-mock">★</span>
-                  <span className="tm-star-mock active" style={{ color: previewTemplate.configuration?.theme?.primaryAccent || '#f97316' }}>★</span>
-                  <div className="tm-star-caption">Loved it! 🤩</div>
-                </div>
-
-                {/* Topic Chips Mock */}
-                <div className="tm-preview-chips-box">
-                  <div className="tm-preview-sub">
-                    {previewTemplate.configuration?.experienceLabels?.whatStoodOut || 'What stood out?'}
-                  </div>
-                  <div className="tm-preview-chips-grid">
-                    {(previewTemplate.configuration?.topics || []).map((top, i) => (
-                      <div
-                        key={i}
-                        className={`tm-preview-chip ${i === 0 ? 'selected' : ''}`}
-                        style={i === 0 ? { borderColor: previewTemplate.configuration?.theme?.primaryAccent, background: 'rgba(255,255,255,0.08)' } : {}}
-                      >
-                        <span>{top.icon}</span>
-                        <span>{top.label}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Action CTA Mock */}
-                <div className="tm-preview-actions">
-                  <button
-                    type="button"
-                    className="tm-preview-cta"
-                    style={{ backgroundColor: previewTemplate.configuration?.theme?.primaryAccent || '#f97316' }}
-                  >
-                    Copy & Open Google Review →
-                  </button>
-                  <div className="tm-preview-antigating">
-                    🔒 Google Anti-Gating Compliant: Direct Google Maps access on all ratings
-                  </div>
-                </div>
+                  journeyState={{
+                    rating: 5,
+                    setRating: () => {},
+                    hoverRating: 0,
+                    setHoverRating: () => {},
+                    ratingLabel: { emoji: '🤩', text: 'Loved it!' },
+                    availableTopics: previewTemplate.configuration?.topics || [],
+                    selectedTopics: (previewTemplate.configuration?.topics || []).slice(0, 2).map((t) => t.label),
+                    toggleTopic: () => {},
+                    personalNote: '',
+                    setPersonalNote: () => {},
+                    ideas: [
+                      { id: '1', focus: 'Short & Natural', text: 'Wonderful experience, great service and attention to detail!' },
+                      { id: '2', focus: 'Detailed', text: 'Everything from start to finish exceeded expectations. Highly recommended!' },
+                    ],
+                    selectedIdeaId: '1',
+                    onSelectIdea: () => {},
+                    draftReview: '',
+                    setDraftReview: () => {},
+                    onDirectGoogleHandoff: () => {},
+                    onOpenPrivateFeedback: () => {},
+                    t: {
+                      howWasVisit: 'How was your experience?',
+                      whatStoodOut: 'What stood out?',
+                      personalNote: 'Personal note',
+                      optional: 'optional',
+                      reviewIdeas: 'AI Review Suggestions',
+                      copyAndOpenGoogle: 'Copy & Open Google Review',
+                      sendPrivateNote: 'Send private note',
+                    },
+                  }}
+                  previewViewport={previewViewport === 'mobile' ? 'mobile' : 'desktop'}
+                />
               </div>
             </div>
           </div>

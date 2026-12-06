@@ -100,14 +100,20 @@ def test_1_owner_alpha_can_access_authorized_alpha_data():
     assert sess_data["active_tenant"]["id"] == "tenant_alpha"
     assert sess_data["active_tenant"]["role"] == "owner"
 
-    # Can update Alpha config
+    # Can update Alpha config (content fields; primary_accent is Platform Admin only)
     cfg_res = client.post("/api/businesses/tenant_alpha/config", json={
         "business_name": "Cafe Alpha Updated",
-        "google_review_url": "https://g.page/r/alpha-updated/review",
-        "primary_accent": "#00ff00"
+        "google_review_url": "https://g.page/r/alpha-updated/review"
     })
     assert cfg_res.status_code == 200
     assert cfg_res.json()["business_name"] == "Cafe Alpha Updated"
+
+    # Owner cannot directly mutate primary_accent
+    assert client.post("/api/businesses/tenant_alpha/config", json={
+        "business_name": "Cafe Alpha Updated",
+        "google_review_url": "https://g.page/r/alpha-updated/review",
+        "primary_accent": "#00ff00"
+    }).status_code == 403
 
     # Can read Alpha analytics
     analytics_res = client.get("/api/reviews/analytics?business_id=tenant_alpha")

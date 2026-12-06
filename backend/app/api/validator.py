@@ -6,6 +6,7 @@ Never silently fabricates success when required inference fails or times out.
 """
 
 from typing import Dict, Any, Tuple, List, Optional, Callable
+from backend.app.config.settings import is_nlp_models_enabled
 from backend.app.preprocessing.text_cleaner import text_cleaner
 from backend.app.models.sentiment import sentiment_model
 from backend.app.models.sarcasm import sarcasm_model
@@ -46,7 +47,18 @@ class ReviewValidator:
             "is_sarcastic": is_sarcastic,
             "warnings": warnings,
             "probabilities": fused_probs,
+            "validation_mode": "nlp_fusion",
+            "nlp_validated": True,
         }
+
+    def _run_deterministic_validation(self, rating: int, review_text: str) -> Dict[str, Any]:
+        """Runs zero-ML deterministic dictionary validation when NLP models are disabled."""
+        from backend.app.core.dictionary.engine import validate_dictionary_composition
+        return validate_dictionary_composition(
+            rating=rating,
+            review_text=review_text,
+            has_arbitrary_customer_text=True,
+        )
 
     def validate_direct(self, rating: int, review_text: str, business_id: str | None = None) -> Dict[str, Any]:
         """
@@ -62,10 +74,15 @@ class ReviewValidator:
                 "rating_consistent": False,
                 "is_sarcastic": False,
                 "warnings": ["Review text is empty."],
+                "validation_mode": "deterministic_dictionary" if not is_nlp_models_enabled() else "nlp_fusion",
+                "nlp_validated": bool(is_nlp_models_enabled()),
             }
 
         if len(text) > MAX_REVIEW_LENGTH:
             text = text[:MAX_REVIEW_LENGTH]
+
+        if not is_nlp_models_enabled():
+            return self._run_deterministic_validation(rating, text)
 
         cleaned = text_cleaner.clean(text)
         scope_id = business_id or "default"
@@ -91,8 +108,8 @@ class ReviewValidator:
     ) -> Dict[str, Any]:
         """
         Runs the review text through the existing sentiment and sarcasm fusion engine,
-        then evaluates consistency against the user's star rating.
-        Protected by AQRM adaptive admission, fair queuing, real execution timeout,
+        or deterministic dictionary validation when ENABLE_NLP_MODELS=false.
+        Protected by AQRM adaptive admission, fair queuing, critical resource protection,
         payload size limits, and 30-second context-scoped duplicate-inference caching.
         """
         text = review_text.strip() if review_text else ""
@@ -103,13 +120,39 @@ class ReviewValidator:
                 "rating_consistent": False,
                 "is_sarcastic": False,
                 "warnings": ["Review text is empty."],
+                "validation_mode": "deterministic_dictionary" if not is_nlp_models_enabled() else "nlp_fusion",
+                "nlp_validated": bool(is_nlp_models_enabled()),
             }
 
         if len(text) > MAX_REVIEW_LENGTH:
             text = text[:MAX_REVIEW_LENGTH]
 
-        cleaned = text_cleaner.clean(text)
         scope_id = business_id or "default"
+
+        if not is_nlp_models_enabled():
+            from backend.app.core.inference.scheduler import InferenceOverloadError
+            _, h_dec = inference_guard.evaluate_hybrid_mode()
+            if inference_guard.ahre_config.enabled and h_dec.critical_pressure and not h_dec.use_dictionary:
+                with inference_guard._lock:
+                    inference_guard._total_overloads += 1
+                raise InferenceOverloadError(
+                    "Service is temporarily under critical load. Please try again shortly.",
+                    error_code="RESOURCE_PRESSURE_CRITICAL",
+                )
+            det_cache_key = inference_guard.make_cache_key("validate_det", scope_id, rating, text)
+            return inference_guard.run_dictionary_guarded(
+                self._run_deterministic_validation,
+                rating,
+                text,
+                cache_key=det_cache_key,
+                cache_ttl_seconds=30.0,
+                session_expires_at=session_expires_at,
+                is_disconnected=is_disconnected,
+                trigger_reason="resource" if h_dec.use_dictionary else "nlp_disabled",
+                critical_pressure=h_dec.critical_pressure,
+            )
+
+        cleaned = text_cleaner.clean(text)
         cache_key = inference_guard.make_cache_key("validate", scope_id, rating, cleaned)
 
         return inference_guard.run_guarded(

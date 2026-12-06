@@ -43,6 +43,7 @@ def _is_safe_500_detail(detail: Any) -> bool:
             "QUEUE_CAPACITY_REACHED",
             "QUEUE_WAIT_TIMEOUT",
             "RESOURCE_PRESSURE_CRITICAL",
+            "NLP_MODELS_DISABLED",
         )
     if not isinstance(detail, str) or not detail.strip():
         return False
@@ -87,8 +88,9 @@ def get_allowed_hosts() -> list[str]:
     return hosts
 
 # Import Canonical Modular Architecture
-from backend.app.config.settings import settings
+from backend.app.config.settings import settings, is_nlp_models_enabled
 from backend.app.preprocessing.text_cleaner import text_cleaner
+from backend.app.models.model_loader import NLPModelsDisabledError
 from backend.app.models.sentiment import sentiment_model
 from backend.app.models.sarcasm import sarcasm_model
 from backend.app.fusion.engine import fusion_engine
@@ -379,6 +381,14 @@ app.include_router(review_router, prefix="/api", tags=["review_assistant"])
 from backend.app.api.template_routes import template_router
 app.include_router(template_router, prefix="/api", tags=["industry_templates"])
 
+# Register Product A Multi-Industry Review Studio endpoints
+from backend.app.api.studio_routes import studio_router
+app.include_router(studio_router, prefix="/api", tags=["review_studio"])
+
+# Register Client Business Review Content Management endpoints
+from backend.app.api.content_routes import content_router
+app.include_router(content_router, prefix="/api", tags=["review_content"])
+
 # Register Platform Security Shield endpoints
 from backend.app.api.security_routes import security_router
 app.include_router(security_router, prefix="/api", tags=["security_shield"])
@@ -393,18 +403,41 @@ def health_check():
 
 import threading
 
+def is_startup_model_priming_enabled() -> bool:
+    """
+    Controls whether FastAPI startup launches background RoBERTa/PyTorch model priming.
+    Always returns False when ENABLE_NLP_MODELS=false.
+    Defaults to True when unset so standard deployments keep warm startup behavior;
+    set ENABLE_STARTUP_MODEL_PRIMING=false (and/or ENABLE_NLP_MODELS=false) on 1 GB RAM VMs.
+    """
+    if not is_nlp_models_enabled():
+        return False
+    raw = os.getenv("ENABLE_STARTUP_MODEL_PRIMING")
+    if raw is None or not raw.strip():
+        return True
+    norm = raw.strip().lower()
+    if norm in ("true", "1", "yes", "on"):
+        return True
+    if norm in ("false", "0", "no", "off"):
+        return False
+    return True
+
+
 @app.on_event("startup")
 def startup_event():
-    print(f"Loaded sentiment model: {settings.models.sentiment_model}")
-    print(f"Loaded sarcasm model: {settings.models.sarcasm_model}")
-    def prime():
-        try:
-            sentiment_model.predict("test")
-            sarcasm_model.predict("test")
-            print("Models primed and ready.")
-        except Exception as e:
-            print(f"Background model priming warning: {e}")
-    threading.Thread(target=prime, daemon=True).start()
+    if is_startup_model_priming_enabled():
+        print(f"Loaded sentiment model: {settings.models.sentiment_model}")
+        print(f"Loaded sarcasm model: {settings.models.sarcasm_model}")
+        def prime():
+            try:
+                sentiment_model.predict("test")
+                sarcasm_model.predict("test")
+                print("Models primed and ready.")
+            except Exception as e:
+                print(f"Background model priming warning: {e}")
+        threading.Thread(target=prime, daemon=True).start()
+    else:
+        print("Startup RoBERTa model priming disabled (ENABLE_STARTUP_MODEL_PRIMING=false).")
 
     # Start decoupled Security Shield alert notification worker
     try:
@@ -540,6 +573,15 @@ def _execute_model_pipeline_sync(req: ReviewRequest, debug: bool = False):
 
 
 def run_inference_pipeline(req: ReviewRequest, debug=False):
+    if not is_nlp_models_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error_code": "NLP_MODELS_DISABLED",
+                "message": "Optional PyTorch/RoBERTa NLP models are disabled (ENABLE_NLP_MODELS=false).",
+            },
+            headers={"Cache-Control": "no-store"},
+        )
     text = (req.review or "").strip()
     if not text:
         raise HTTPException(status_code=400, detail="Review text cannot be empty")
@@ -554,6 +596,12 @@ def run_inference_pipeline(req: ReviewRequest, debug=False):
             tenant_id="__owner_admin__",
             business_id="__owner_admin__",
             operation_type="owner_debug" if debug else "owner_predict",
+        )
+    except NLPModelsDisabledError as e:
+        raise HTTPException(
+            status_code=503,
+            detail={"error_code": "NLP_MODELS_DISABLED", "message": str(e)},
+            headers={"Cache-Control": "no-store"},
         )
     except (InferenceOverloadError, InferenceTimeoutError) as e:
         raise HTTPException(

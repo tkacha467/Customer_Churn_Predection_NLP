@@ -2,9 +2,16 @@ import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app
 
-client = TestClient(app)
-login = client.post("/api/auth/login", json={"password": "test-only-owner-password"})
-assert login.status_code == 200
+
+@pytest.fixture
+def client():
+    """Per-test authenticated owner TestClient (zero module-level auth during collection)."""
+    c = TestClient(app)
+    res = c.post("/api/auth/login", json={"password": "test-only-owner-password"})
+    assert res.status_code == 200
+    c.login_response = res
+    return c
+
 
 def test_owner_data_and_mutations_require_authentication():
     anonymous = TestClient(app)
@@ -14,7 +21,9 @@ def test_owner_data_and_mutations_require_authentication():
         "google_review_url": "https://g.page/r/test/review"
     }).status_code == 401
 
-def test_owner_session_is_signed_http_only_and_logout_works():
+
+def test_owner_session_is_signed_http_only_and_logout_works(client):
+    login = client.login_response
     cookie = login.cookies.get("nasta_owner_session")
     assert cookie
     assert "httponly" in login.headers.get("set-cookie", "").lower()
@@ -23,7 +32,8 @@ def test_owner_session_is_signed_http_only_and_logout_works():
     assert client.get("/api/auth/session").status_code == 401
     assert client.post("/api/auth/login", json={"password": "test-only-owner-password"}).status_code == 200
 
-def test_health_and_cors_allowlist():
+
+def test_health_and_cors_allowlist(client):
     assert client.get("/healthz").json() == {"status": "ok"}
     response = client.options(
         "/api/auth/session",
@@ -56,14 +66,14 @@ def test_business_configuration_persists_atomically():
     assert reloaded["business_name"] == "Persistence Check"
     assert reloaded["review_url"] == "https://g.page/r/persistence-check/review"
 
-def test_get_business_review_link():
+def test_get_business_review_link(client):
     res = client.get("/api/businesses/test_cafe/review-link")
     assert res.status_code == 200
     data = res.json()
     assert data["business_id"] == "test_cafe"
     assert "review_url" in data
 
-def test_update_business_config():
+def test_update_business_config(client):
     payload = {
         "business_name": "Artisan Coffee Roasters",
         "google_review_url": "https://g.page/r/artisan-coffee/review"
@@ -74,7 +84,7 @@ def test_update_business_config():
     assert data["review_url"] == "https://g.page/r/artisan-coffee/review"
     assert data["is_configured"] is True
 
-def test_generate_review_5_star():
+def test_generate_review_5_star(client):
     payload = {
         "business_id": "artisan_coffee",
         "rating": 5,
@@ -92,7 +102,7 @@ def test_generate_review_5_star():
     assert data["rating_consistent"] is True
     assert data["sentiment"] in ["Positive", "Neutral"]
 
-def test_generate_review_3_star():
+def test_generate_review_3_star(client):
     payload = {
         "business_id": "artisan_coffee",
         "rating": 3,
@@ -107,7 +117,7 @@ def test_generate_review_3_star():
     assert "review" in data
     assert data["rating_consistent"] is True
 
-def test_validate_review_consistency():
+def test_validate_review_consistency(client):
     # Valid positive review for 5 stars
     res = client.post("/api/reviews/validate", json={
         "rating": 5,
@@ -128,7 +138,7 @@ def test_validate_review_consistency():
     assert data_inc["rating_consistent"] is False
     assert len(data_inc["warnings"]) > 0
 
-def test_analytics_and_session():
+def test_analytics_and_session(client):
     # Create session
     sess_res = client.post("/api/reviews/session", json={"business_id": "test_cafe"})
     assert sess_res.status_code == 200
@@ -149,7 +159,7 @@ def test_analytics_and_session():
     assert "total_generations" in analytics_data
     assert "google_clicks" in analytics_data
 
-def test_manager_reply_generation():
+def test_manager_reply_generation(client):
     payload = {
         "guest_review": "The iced matcha latte was incredible and staff was so welcoming!",
         "rating": 5,
@@ -164,7 +174,7 @@ def test_manager_reply_generation():
     assert "Samantha" in data["reply"]
     assert "Chef Marco" in data["reply"]
 
-def test_private_feedback_escalation():
+def test_private_feedback_escalation(client):
     payload = {
         "business_id": "test_cafe",
         "table_number": "Table 7",
@@ -179,7 +189,7 @@ def test_private_feedback_escalation():
     assert data["status"] == "escalated"
     assert "ticket_id" in data
 
-def test_frontend_analytics_events_accepted():
+def test_frontend_analytics_events_accepted(client):
     """Regression: all event names emitted by CustomerReview.jsx must be accepted.
 
     Previously these returned 422 because ALLOWED_ANALYTICS_EVENTS only
@@ -214,7 +224,7 @@ def test_frontend_analytics_events_accepted():
         )
         assert res.json()["status"] == "recorded"
 
-def test_unknown_analytics_event_rejected():
+def test_unknown_analytics_event_rejected(client):
     """Unknown event names must still be rejected with 422."""
     res = client.post("/api/reviews/events", json={
         "event_name": "totally_made_up_event",
@@ -222,8 +232,12 @@ def test_unknown_analytics_event_rejected():
     })
     assert res.status_code == 422
 
-def test_generate_review_hindi_devanagari():
-    """Native Devanagari script Hindi review generation with zero fabrication."""
+def _has_indic_unicode(text: str) -> bool:
+    return any(0x0900 <= ord(c) <= 0x097F or 0x0A80 <= ord(c) <= 0x0AFF for c in text)
+
+
+def test_generate_review_hindi_devanagari(client):
+    """Romanized Hindi review generation (Latin script only) with zero fabrication."""
     payload = {
         "business_id": "default_business",
         "rating": 5,
@@ -236,8 +250,8 @@ def test_generate_review_hindi_devanagari():
     data = res.json()
     assert "review" in data
     review = data["review"]
-    # Check that it contains Devanagari Unicode characters (0x0900 - 0x097F)
-    assert any(0x0900 <= ord(c) <= 0x097F for c in review), "Must contain Devanagari script for Hindi"
+    assert not _has_indic_unicode(review), "Romanized Hindi must NOT contain Devanagari/Gujarati Unicode"
+    assert any(w in review.lower() for w in ["bahut", "achha", "aur", "raha", "pasand", "shandar"])
     # Never expose internal placeholder 'default_business'
     assert "default_business" not in review
     # User note should be incorporated
@@ -245,8 +259,8 @@ def test_generate_review_hindi_devanagari():
     # Consistent with 5 stars
     assert data["rating_consistent"] is True
 
-def test_generate_review_gujarati_native_script():
-    """Native Gujarati Unicode script review generation with zero fabrication and resolved business name."""
+def test_generate_review_gujarati_native_script(client):
+    """Romanized Gujarati review generation (Latin script only) with zero fabrication and resolved business name."""
     payload = {
         "business_id": "default_business",
         "rating": 5,
@@ -259,8 +273,8 @@ def test_generate_review_gujarati_native_script():
     data = res.json()
     assert "review" in data
     review = data["review"]
-    # Check that it contains Gujarati Unicode characters (0x0A80 - 0x0AFF)
-    assert any(0x0A80 <= ord(c) <= 0x0AFF for c in review), "Must contain Gujarati native script"
+    assert not _has_indic_unicode(review), "Romanized Gujarati must NOT contain Gujarati/Devanagari Unicode"
+    assert any(w in review.lower() for w in ["saras", "khub", "ane", "rahyo", "gamyo", "lagyu"])
     # Must never expose 'default_business' placeholder
     assert "default_business" not in review
     # User note incorporated
@@ -268,9 +282,9 @@ def test_generate_review_gujarati_native_script():
     # Rating consistency
     assert data["rating_consistent"] is True
 
-def test_multilingual_candidate_ideas():
-    """Review candidate ideas generated directly in native scripts: Gujarati Unicode, Devanagari Hindi, and English."""
-    # 1. Hindi candidate ideas in Devanagari script
+def test_multilingual_candidate_ideas(client):
+    """Review candidate ideas generated in natural Latin-script Romanized Hindi, Romanized Gujarati, and English."""
+    # 1. Romanized Hindi candidate ideas
     res_hi = client.post("/api/reviews/ideas", json={
         "rating": 5,
         "aspects": ["Taste", "Staff"],
@@ -281,10 +295,11 @@ def test_multilingual_candidate_ideas():
     ideas_hi = res_hi.json()["ideas"]
     assert len(ideas_hi) >= 3
     hi_text = " ".join([i["text"] for i in ideas_hi])
-    assert any(0x0900 <= ord(c) <= 0x097F for c in hi_text), "Must contain Devanagari script in Hindi ideas"
+    assert not _has_indic_unicode(hi_text), "Hindi ideas must use Romanized Latin script"
+    assert any(w in hi_text.lower() for w in ["bahut", "achha", "aur", "raha", "shandar"])
     assert "default_business" not in hi_text
 
-    # 2. Gujarati candidate ideas in Gujarati script
+    # 2. Romanized Gujarati candidate ideas
     res_gu = client.post("/api/reviews/ideas", json={
         "rating": 5,
         "aspects": ["Breakfast", "Cleanliness"],
@@ -295,11 +310,14 @@ def test_multilingual_candidate_ideas():
     ideas_gu = res_gu.json()["ideas"]
     assert len(ideas_gu) >= 3
     gu_text = " ".join([i["text"] for i in ideas_gu])
-    assert any(0x0A80 <= ord(c) <= 0x0AFF for c in gu_text), "Must contain Gujarati script in Gujarati ideas"
+    assert not _has_indic_unicode(gu_text), "Gujarati ideas must use Romanized Latin script"
+    assert any(w in gu_text.lower() for w in ["saras", "khub", "ane", "rahyo", "gamyo"])
     assert "default_business" not in gu_text
-    # Check style labels in Gujarati
+    # Check distinct style labels & word lengths
     focus_labels = [i["focus"] for i in ideas_gu]
-    assert any("સ્વાભાવિક" in f or "વિગતવાર" in f or "વ્યક્તિગત" in f for f in focus_labels)
+    assert focus_labels == ["Short & Natural", "Medium & Expressive", "Detailed & Personal"]
+    wc = [len(i["text"].split()) for i in ideas_gu]
+    assert wc[0] < wc[1] < wc[2], f"Expected Short < Medium < Detailed word lengths, got {wc}"
 
     # 3. English candidate ideas
     res_en = client.post("/api/reviews/ideas", json={
@@ -314,8 +332,8 @@ def test_multilingual_candidate_ideas():
     assert "breakfast" in en_text.lower() or "chai" in en_text.lower()
     assert "default_business" not in en_text
 
-def test_gujarati_review_with_english_proper_nouns_and_dynamic_tenant():
-    """Verify Gujarati review preserves English proper nouns and resolves custom business name dynamically."""
+def test_gujarati_review_with_english_proper_nouns_and_dynamic_tenant(client):
+    """Verify Romanized Gujarati review preserves English proper nouns and resolves custom business name dynamically."""
     payload = {
         "business_id": "artisan_coffee",
         "rating": 5,
@@ -326,8 +344,8 @@ def test_gujarati_review_with_english_proper_nouns_and_dynamic_tenant():
     res = client.post("/api/reviews/generate", json=payload)
     assert res.status_code == 200
     review = res.json()["review"]
-    # Script check
-    assert any(0x0A80 <= ord(c) <= 0x0AFF for c in review), "Must contain Gujarati script"
+    assert not _has_indic_unicode(review), "Romanized Gujarati must stay in Latin script"
+    assert any(w in review.lower() for w in ["saras", "khub", "ane", "rahyo", "lagyu"])
     # Never leak default_business
     assert "default_business" not in review
     # Preserves English proper nouns without corruption
@@ -335,7 +353,7 @@ def test_gujarati_review_with_english_proper_nouns_and_dynamic_tenant():
     # Resolves tenant name
     assert "artisan coffee" in review.lower()
 
-def test_backward_compatibility_omitted_language():
+def test_backward_compatibility_omitted_language(client):
     """When language is omitted, system gracefully defaults to English without breaking clients."""
     # Ideas endpoint without language
     res_ideas = client.post("/api/reviews/ideas", json={
@@ -353,7 +371,7 @@ def test_backward_compatibility_omitted_language():
     assert res_gen.status_code == 200
     assert "review" in res_gen.json()
 
-def test_unknown_or_invalid_language_handling():
+def test_unknown_or_invalid_language_handling(client):
     """Unknown language inputs smoothly fall back to English without throwing errors."""
     res = client.post("/api/reviews/generate", json={
         "rating": 5,
@@ -364,7 +382,7 @@ def test_unknown_or_invalid_language_handling():
     assert "review" in res.json()
     assert len(res.json()["review"]) > 10
 
-def test_hospitality_specific_topics_configuration():
+def test_hospitality_specific_topics_configuration(client):
     """Hospitality categories (Cafe, Restaurant, Hotel, Salon) have tailored topic presets."""
     # Artisan Coffee has category "Cafe" without explicit topics override
     res = client.get("/api/businesses/artisan_coffee/review-link")
@@ -372,7 +390,7 @@ def test_hospitality_specific_topics_configuration():
     topics = res.json()["topics"]
     assert "Chai / Coffee" in topics or "Food & Taste" in topics or "Cleanliness" in topics
 
-def test_duplicate_submission_protection_idempotency():
+def test_duplicate_submission_protection_idempotency(client):
     """Rapid duplicate submissions with identical payload return the existing ticket idempotently."""
     payload = {
         "business_id": "default_business",

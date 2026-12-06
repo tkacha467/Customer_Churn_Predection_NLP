@@ -5,6 +5,7 @@ sentiment validation, session tracking, and simplified restaurant owner analytic
 """
 
 import os
+import re
 import time
 import uuid
 from typing import Dict, Any, List, Optional, Callable
@@ -25,6 +26,7 @@ from backend.app.schemas import (
     PrivateFeedbackRequest,
     PrivateFeedbackResponse
 )
+from backend.app.config.settings import is_nlp_models_enabled
 from backend.app.api.generator import review_generator
 from backend.app.api.prompts import normalize_language
 from backend.app.api.validator import review_validator
@@ -38,6 +40,59 @@ class _RateLimitCompatDict(dict):
     def clear(self) -> None:
         super().clear()
         layered_rate_limiter.clear()
+
+
+VALID_EVENT_SOURCES = (
+    "production_customer",
+    "local_development",
+    "automated_test",
+    "preview",
+    "internal_admin",
+    "demo_seed",
+)
+
+NON_CUSTOMER_EVENT_SOURCES = frozenset({
+    "local_development",
+    "automated_test",
+    "preview",
+    "internal_admin",
+    "demo_seed",
+})
+
+_LOCAL_HOSTS = frozenset({"", "localhost", "127.0.0.1", "::1", "0.0.0.0", "testserver"})
+
+
+def classify_event_source(
+    traffic_source: str = "customer",
+    request_host: Optional[str] = None,
+    explicit_demo_seed: bool = False,
+) -> str:
+    """
+    Server-side event-source classifier. Never trusts client-supplied labels.
+    """
+    if traffic_source == "internal_admin":
+        return "internal_admin"
+    if traffic_source == "preview":
+        return "preview"
+    if explicit_demo_seed:
+        return "demo_seed"
+
+    env = os.getenv("ENVIRONMENT", "").strip().lower()
+    is_pytest = bool(os.getenv("PYTEST_CURRENT_TEST"))
+    if env == "test" or (is_pytest and os.getenv("VAJRA_SIMULATE_PRODUCTION_EVENT") != "1"):
+        return "automated_test"
+
+    if env in ("production", "staging"):
+        raw_host = (request_host or "").strip().lower()
+        if raw_host.startswith("["):
+            host_only = raw_host.split("]")[0].lstrip("[")
+        else:
+            host_only = raw_host.split(":")[0]
+        if host_only in _LOCAL_HOSTS and os.getenv("ALLOW_LOCALHOST_CUSTOMER_ANALYTICS", "").strip().lower() != "true":
+            return "local_development"
+        return "production_customer"
+
+    return "local_development"
 
 
 class ReviewService:
@@ -153,8 +208,11 @@ class ReviewService:
         traffic_source: str = "customer",
         idempotency_key: Optional[str] = None,
         session_verified: bool = False,
+        request_host: Optional[str] = None,
+        explicit_demo_seed: bool = False,
     ) -> Dict[str, Any]:
         meta = dict(metadata or {})
+        meta.pop("event_source", None)
         resolved_tid = tenant_id or meta.get("business_id") or "default_business"
         if "business_id" not in meta:
             meta["business_id"] = resolved_tid
@@ -176,7 +234,14 @@ class ReviewService:
             if sess and sess.get("traffic_source"):
                 traffic_source = sess["traffic_source"]
 
+        event_source = classify_event_source(
+            traffic_source=traffic_source,
+            request_host=request_host,
+            explicit_demo_seed=explicit_demo_seed,
+        )
+
         meta["traffic_source"] = traffic_source
+        meta["event_source"] = event_source
         meta["is_preview"] = traffic_source in ("preview", "internal_admin")
         meta["session_verified"] = session_verified
 
@@ -187,6 +252,7 @@ class ReviewService:
             return {
                 "status": "recorded",
                 "traffic_source": traffic_source,
+                "event_source": event_source,
                 "session_verified": session_verified,
                 "deduplicated": True,
             }
@@ -204,6 +270,7 @@ class ReviewService:
             "timestamp": now,
             "metadata": meta,
             "traffic_source": traffic_source,
+            "event_source": event_source,
         }
 
         # Segregated database storage (preview table vs. analytics_events)
@@ -222,6 +289,7 @@ class ReviewService:
         return {
             "status": "recorded",
             "traffic_source": traffic_source,
+            "event_source": event_source,
             "session_verified": session_verified,
             "deduplicated": False,
             "event_id": event_id,
@@ -243,10 +311,7 @@ class ReviewService:
         # If client provided a valid non-placeholder name, consider it
         if client_name and client_name.strip() and client_name.strip() not in ("default_business", "default", "the restaurant"):
             if client_name.strip() in ("Nasta Ghar", "NastaGhar"):
-                if norm_lang == "gujarati":
-                    return "નાસ્તા ઘર"
-                elif norm_lang == "hindi":
-                    return "नाश्ता घर"
+                return "Nasta Ghar"
             return client_name.strip()
 
         from backend.app.core.database.storage import ReviewStore
@@ -272,60 +337,53 @@ class ReviewService:
 
         if is_placeholder:
             if valid_id in ("default_business", "nasta_ghar", "nasta-ghar", ""):
-                if norm_lang == "gujarati":
-                    return "નાસ્તા ઘર"
-                elif norm_lang == "hindi":
-                    return "नाश्ता घर"
                 return "Nasta Ghar"
 
             cat = tenant.get("category", "") if tenant else ""
             if cat:
                 if norm_lang == "gujarati":
-                    return f"આ {cat}"
+                    return f"aa {cat}"
                 elif norm_lang == "hindi":
-                    return f"इस {cat}"
+                    return f"is {cat}"
                 return f"the {cat.lower()}"
 
             if norm_lang == "gujarati":
-                return "અહીં"
+                return "ahi"
             elif norm_lang == "hindi":
-                return "यहाँ"
+                return "yahan"
             return "the restaurant"
 
         if biz_name.strip() in ("Nasta Ghar", "NastaGhar"):
-            if norm_lang == "gujarati":
-                return "નાસ્તા ઘર"
-            elif norm_lang == "hindi":
-                return "नाश्ता घर"
+            return "Nasta Ghar"
 
         return biz_name.strip()
 
     def validate_script_fidelity(self, text: str, language: str) -> bool:
         """
-        Validates that generated text contains and is primarily composed in the
-        appropriate native Unicode script (Gujarati for 'gu', Devanagari for 'hi').
+        Validates that generated text contains strictly Latin/Romanized script characters
+        (zero Devanagari 0x0900-0x097F or Gujarati 0x0A80-0x0AFF Unicode script output),
+        and preserves Romanized Hindi/Gujarati cues when those locales are requested.
         """
         if not text or not text.strip():
             return False
+        has_native_indic = any((0x0900 <= ord(c) <= 0x097F) or (0x0A80 <= ord(c) <= 0x0AFF) for c in text)
+        if has_native_indic:
+            return False
+        latin_chars = sum(1 for c in text if 'a' <= c.lower() <= 'z')
+        if latin_chars < 5:
+            return False
         l = normalize_language(language)
+        low = text.lower()
         if l == "gujarati":
-            # Gujarati Unicode range: 0x0A80 to 0x0AFF
-            guj_chars = sum(1 for c in text if 0x0A80 <= ord(c) <= 0x0AFF)
-            if guj_chars < 3:
-                return False
-            latin_chars = sum(1 for c in text if 'a' <= c.lower() <= 'z')
-            if latin_chars > guj_chars * 2:
-                return False
-            return True
-        elif l == "hindi":
-            # Devanagari Unicode range: 0x0900 to 0x097F
-            hin_chars = sum(1 for c in text if 0x0900 <= ord(c) <= 0x097F)
-            if hin_chars < 3:
-                return False
-            latin_chars = sum(1 for c in text if 'a' <= c.lower() <= 'z')
-            if latin_chars > hin_chars * 2:
-                return False
-            return True
+            return bool(re.search(
+                r"\b(?:ane|khub|saras|rahyu|rahyo|hatu|hata|gamyo|che|tamaro|maro|mane|ahi|nathi|dhyan|ekandare|mulakat|sudharo|apeksha)\b",
+                low,
+            ))
+        if l == "hindi":
+            return bool(re.search(
+                r"\b(?:aur|bahut|achha|achhe|achhi|raha|rahi|nahi|kaafi|yahan|pasand|zaroor|shandar|behtar|thoda|kul|anubhav|ummeed|sudhar)\b",
+                low,
+            ))
         return True
 
     def generate_ideas(
@@ -338,6 +396,7 @@ class ReviewService:
         session_jti: Optional[str] = None,
         session_expires_at: Optional[float] = None,
         is_disconnected: Optional[Callable[[], bool]] = None,
+        request_host: Optional[str] = None,
     ) -> ReviewIdeasResponse:
         """Generates 3 distinct, customer-grounded review candidate ideas in native script (AHRE hybrid aware)."""
         resolved_name = resolved_business_name or self.resolve_business_name(
@@ -448,8 +507,8 @@ class ReviewService:
                 "Service is temporarily under critical load. Please try again shortly.",
                 error_code="RESOURCE_PRESSURE_CRITICAL",
             )
-        if inference_guard.ahre_config.enabled and h_dec.use_dictionary:
-            if inference_guard.ahre_config.fallback_for_eligible_waiting_requests:
+        if (inference_guard.ahre_config.enabled and h_dec.use_dictionary) or (not is_nlp_models_enabled()):
+            if inference_guard.ahre_config.enabled and h_dec.use_dictionary and inference_guard.ahre_config.fallback_for_eligible_waiting_requests:
                 inference_guard.migrate_eligible_waiting_ops()
             res_bundle = inference_guard.run_dictionary_guarded(
                 _exec_dict_ideas,
@@ -457,7 +516,7 @@ class ReviewService:
                 cache_ttl_seconds=30.0,
                 session_expires_at=session_expires_at,
                 is_disconnected=is_disconnected,
-                trigger_reason="resource",
+                trigger_reason="resource" if h_dec.use_dictionary else "nlp_disabled",
                 critical_pressure=h_dec.critical_pressure,
             )
         else:
@@ -517,15 +576,22 @@ class ReviewService:
                 )
 
         ideas = [ReviewIdeaItem(**item) for item in res_bundle["ideas"]]
-        self.record_event("review_ideas_generated", metadata={
-            "business_id": req.business_id,
-            "rating": req.rating,
-            "aspects": req.aspects or [],
-            "has_note": bool(req.user_note),
-            "language": req.language or "english",
-            "industry_id": resolved_industry,
-            "generation_mode": res_bundle.get("generation_mode", "ai"),
-        })
+        self.record_event(
+            "review_ideas_generated",
+            session_id=session_jti,
+            metadata={
+                "business_id": req.business_id,
+                "rating": req.rating,
+                "aspects": req.aspects or [],
+                "has_note": bool(req.user_note),
+                "language": req.language or "english",
+                "industry_id": resolved_industry,
+                "generation_mode": res_bundle.get("generation_mode", "ai"),
+            },
+            tenant_id=canonical_tenant,
+            session_verified=bool(session_jti),
+            request_host=request_host,
+        )
         return ReviewIdeasResponse(
             ideas=ideas,
             generation_mode=res_bundle.get("generation_mode", "ai"),
@@ -545,6 +611,7 @@ class ReviewService:
         session_jti: Optional[str] = None,
         session_expires_at: Optional[float] = None,
         is_disconnected: Optional[Callable[[], bool]] = None,
+        request_host: Optional[str] = None,
     ) -> ReviewGenerateResponse:
         session_id = req.session_id or session_jti or str(uuid.uuid4())
         canonical_tenant = tenant_id or (
@@ -562,7 +629,7 @@ class ReviewService:
             "tone": req.tone,
             "language": req.language or "english",
             "industry_id": resolved_industry
-        })
+        }, tenant_id=canonical_tenant, request_host=request_host)
 
         resolved_name = resolved_business_name or self.resolve_business_name(
             req.business_id,
@@ -774,8 +841,8 @@ class ReviewService:
                 "Service is temporarily under critical load. Please try again shortly.",
                 error_code="RESOURCE_PRESSURE_CRITICAL",
             )
-        if inference_guard.ahre_config.enabled and h_dec.use_dictionary:
-            if inference_guard.ahre_config.fallback_for_eligible_waiting_requests:
+        if (inference_guard.ahre_config.enabled and h_dec.use_dictionary) or (not is_nlp_models_enabled() and not is_external_llm):
+            if inference_guard.ahre_config.enabled and h_dec.use_dictionary and inference_guard.ahre_config.fallback_for_eligible_waiting_requests:
                 inference_guard.migrate_eligible_waiting_ops()
             wf_result = inference_guard.run_dictionary_guarded(
                 _exec_dict_generate,
@@ -783,7 +850,7 @@ class ReviewService:
                 cache_ttl_seconds=3.0,
                 session_expires_at=session_expires_at,
                 is_disconnected=is_disconnected,
-                trigger_reason="resource",
+                trigger_reason="resource" if h_dec.use_dictionary else "nlp_disabled",
                 critical_pressure=h_dec.critical_pressure,
             )
         elif is_external_llm:
@@ -860,7 +927,7 @@ class ReviewService:
                 "business_id": req.business_id,
                 "reason": "sentiment_mismatch",
                 "attempt": regen_att,
-            })
+            }, tenant_id=canonical_tenant, request_host=request_host)
 
         is_consistent = best_val.get("rating_consistent", True)
         sentiment = best_val.get("sentiment", "Neutral")
@@ -879,7 +946,7 @@ class ReviewService:
             "requested_aspects": coverage["requested"],
             "covered_aspects": coverage["covered"],
             "missing_aspects": coverage["missing"],
-        })
+        }, tenant_id=canonical_tenant, request_host=request_host)
 
         warnings = list(best_val.get("warnings", []))
         if not is_consistent and attempt >= max_attempts and generation_mode == "ai":
@@ -934,8 +1001,8 @@ class ReviewService:
             rating_consistent=val_res["rating_consistent"],
             warnings=val_res["warnings"],
             is_sarcastic=val_res["is_sarcastic"],
-            validation_mode="nlp_fusion",
-            nlp_validated=True,
+            validation_mode=val_res.get("validation_mode", "nlp_fusion"),
+            nlp_validated=bool(val_res.get("nlp_validated", True)),
         )
 
     def submit_private_feedback(self, req: PrivateFeedbackRequest) -> PrivateFeedbackResponse:
@@ -1028,11 +1095,53 @@ class ReviewService:
         except Exception:
             tz = zoneinfo.ZoneInfo("Asia/Kolkata")
 
-        events = self._store.list_events(business_id=business_id)
+        raw_events = self._store.list_events(business_id=business_id)
         if start_timestamp is not None:
-            events = [e for e in events if e.get("timestamp", 0) >= start_timestamp]
+            raw_events = [e for e in raw_events if e.get("timestamp", 0) >= start_timestamp]
         if end_timestamp is not None:
-            events = [e for e in events if e.get("timestamp", 0) < end_timestamp]
+            raw_events = [e for e in raw_events if e.get("timestamp", 0) < end_timestamp]
+
+        # Provenance & event-source filtering:
+        # Exclude local_development, automated_test, preview, internal_admin, demo_seed.
+        # Keep production_customer and pre-repair historical_unknown_provenance (explicitly disclosed).
+        events = []
+        verified_production_count = 0
+        historical_unknown_count = 0
+        excluded_non_customer_count = 0
+
+        for ev in raw_events:
+            ev_source = ev.get("event_source") or (ev.get("metadata") or {}).get("event_source")
+            if ev_source in NON_CUSTOMER_EVENT_SOURCES:
+                excluded_non_customer_count += 1
+                continue
+            if ev_source == "production_customer":
+                verified_production_count += 1
+            else:
+                historical_unknown_count += 1
+            events.append(ev)
+
+        if verified_production_count > 0 and historical_unknown_count > 0:
+            provenance_status = "mixed_historical_and_production"
+        elif verified_production_count > 0:
+            provenance_status = "verified_production"
+        elif historical_unknown_count > 0:
+            provenance_status = "historical_unknown"
+        else:
+            provenance_status = "no_data"
+
+        provenance_summary = {
+            "provenance_status": provenance_status,
+            "verified_production_events": verified_production_count,
+            "historical_unknown_events": historical_unknown_count,
+            "excluded_non_customer_events": excluded_non_customer_count,
+            "has_unverified_historical_data": historical_unknown_count > 0,
+            "historical_warning": (
+                "Historical records created before server-side event provenance tracking have unknown origin "
+                "and are not confirmed customer activity."
+                if historical_unknown_count > 0
+                else None
+            ),
+        }
 
         tickets = self._store.list_tickets(business_id=business_id, limit=500)
         if start_timestamp is not None:
@@ -1089,8 +1198,6 @@ class ReviewService:
             ev_name = ev.get("event_name", "unknown")
             event_counts[ev_name] += 1
             meta = ev.get("metadata", {})
-            if "rating" in meta:
-                ratings_count[str(meta["rating"])] += 1
             if "sentiment" in meta:
                 sentiment_breakdown[meta["sentiment"].lower()] += 1
             if "aspects" in meta and isinstance(meta["aspects"], list):
@@ -1186,6 +1293,49 @@ class ReviewService:
             elif en == "google_maps_redirect":
                 session_handoff_timestamps[s_str].append(ts)
 
+        # Authoritative single-rating-per-session aggregation (Phase 4):
+        # Never multiply one rating across multiple lifecycle events.
+        # Priority per valid session: latest 'rating_selected' > fallback ('review_generation_completed', 'review_ideas_generated', 'private_feedback_submitted').
+        session_selected_ratings = {}
+        session_fallback_ratings = {}
+        legacy_rating_events = []
+        legacy_fallback_rating_events = []
+
+        for ev in events:
+            en = ev.get("event_name", "")
+            meta = ev.get("metadata") or {}
+            raw_r = meta.get("rating")
+            if raw_r is None:
+                continue
+            r_str = str(raw_r).strip()
+            if not r_str.isdigit():
+                continue
+            sid = ev.get("session_id")
+            if _is_valid_session(sid):
+                s_str = str(sid).strip()
+                if en == "rating_selected":
+                    session_selected_ratings[s_str] = r_str
+                elif en in ("review_generation_completed", "review_ideas_generated", "private_feedback_submitted"):
+                    session_fallback_ratings[s_str] = r_str
+            else:
+                if en == "rating_selected":
+                    legacy_rating_events.append((ev.get("event_id") or str(ev.get("timestamp")), r_str))
+                elif en in ("review_generation_completed", "private_feedback_submitted"):
+                    legacy_fallback_rating_events.append((ev.get("event_id") or str(ev.get("timestamp")), r_str))
+
+        all_valid_rated_sids = set(session_selected_ratings.keys()) | set(session_fallback_ratings.keys())
+        for s_str in all_valid_rated_sids:
+            chosen_r = session_selected_ratings.get(s_str) or session_fallback_ratings.get(s_str)
+            if chosen_r:
+                ratings_count[chosen_r] += 1
+
+        seen_legacy_ids = set()
+        legacy_pool = legacy_rating_events if legacy_rating_events else legacy_fallback_rating_events
+        for eid, r_str in legacy_pool:
+            if eid not in seen_legacy_ids:
+                seen_legacy_ids.add(eid)
+                ratings_count[r_str] += 1
+
         eligible_generation_sessions = set()
         eligible_handoff_sessions = set()
 
@@ -1226,18 +1376,22 @@ class ReviewService:
 
         qr_scans = event_counts.get("session_created", 0)
 
-        # Peak usage time calculation
-        busiest_hour_key = max(hourly_distribution.items(), key=lambda x: x[1])[0] if events else "13:00"
-        busiest_hour_int = int(busiest_hour_key.split(":")[0])
-        peak_usage_time = f"{busiest_hour_int:02d}:00 – {((busiest_hour_int + 1) % 24):02d}:00"
+        # Peak usage time calculation (no fabricated default when events are empty)
+        if events:
+            busiest_hour_key = max(hourly_distribution.items(), key=lambda x: x[1])[0]
+            busiest_hour_int = int(busiest_hour_key.split(":")[0])
+            peak_usage_time = f"{busiest_hour_int:02d}:00 – {((busiest_hour_int + 1) % 24):02d}:00"
+        else:
+            busiest_hour_key = None
+            peak_usage_time = "No data yet"
 
-        # Busiest day calculation
-        busiest_day = max(weekly_distribution.items(), key=lambda x: x[1])[0] if events else "Sunday"
+        # Busiest day calculation (no fabricated default when events are empty)
+        busiest_day = max(weekly_distribution.items(), key=lambda x: x[1])[0] if events else "No data yet"
 
-        # Calculate Customer Rating Overview
+        # Calculate Customer Rating Overview (None when no ratings exist; never fabricate 5.0)
         total_rated = sum(ratings_count.values())
         weighted_sum = sum(int(r) * cnt for r, cnt in ratings_count.items() if r.isdigit())
-        avg_rating = round(weighted_sum / total_rated, 1) if total_rated > 0 else 5.0
+        avg_rating = round(weighted_sum / total_rated, 1) if total_rated > 0 else None
 
         # Festival analysis computation
         festival_analysis = []
@@ -1304,8 +1458,11 @@ class ReviewService:
             
             if name in ("review_generation_completed", "review_ideas_generated"):
                 table = meta.get("table_number") or "Table"
-                r = meta.get("rating", 5)
-                recent_activity.append(f"{t_str} • {table} created a {r}-star draft")
+                r = meta.get("rating")
+                if r is not None:
+                    recent_activity.append(f"{t_str} • {table} created a {r}-star draft")
+                else:
+                    recent_activity.append(f"{t_str} • {table} created a review draft")
             elif name in ("google_review_link_opened", "google_review_link_clicked", "google_maps_redirect"):
                 handoff_key = f"{sid}:{t_str}" if sid and sid != "anonymous" else ev.get("event_id")
                 if handoff_key not in seen_handoff_keys:
@@ -1339,7 +1496,11 @@ class ReviewService:
                 "average_rating": avg_rating,
                 "total_ratings": total_rated,
                 "distribution": dict(ratings_count),
+                "deduplicated": True,
+                "authoritative_event": "rating_selected",
+                "source_note": "Customer-selected ratings during review assistant sessions (deduplicated per session; not published Google reviews).",
             },
+            "provenance_summary": provenance_summary,
             "rating_distribution": dict(ratings_count),
             "sentiment_distribution": dict(sentiment_breakdown),
 
@@ -1387,11 +1548,53 @@ class ReviewService:
         except Exception:
             tz = zoneinfo.ZoneInfo("Asia/Kolkata")
 
-        events = self._store.list_events(business_id=business_id)
+        raw_events = self._store.list_events(business_id=business_id)
         if start_timestamp is not None:
-            events = [e for e in events if e.get("timestamp", 0) >= start_timestamp]
+            raw_events = [e for e in raw_events if e.get("timestamp", 0) >= start_timestamp]
         if end_timestamp is not None:
-            events = [e for e in events if e.get("timestamp", 0) < end_timestamp]
+            raw_events = [e for e in raw_events if e.get("timestamp", 0) < end_timestamp]
+
+        # Provenance & event-source filtering:
+        # Exclude local_development, automated_test, preview, internal_admin, demo_seed.
+        # Keep production_customer and pre-repair historical_unknown_provenance (explicitly disclosed).
+        events = []
+        verified_production_count = 0
+        historical_unknown_count = 0
+        excluded_non_customer_count = 0
+
+        for ev in raw_events:
+            ev_source = ev.get("event_source") or (ev.get("metadata") or {}).get("event_source")
+            if ev_source in NON_CUSTOMER_EVENT_SOURCES:
+                excluded_non_customer_count += 1
+                continue
+            if ev_source == "production_customer":
+                verified_production_count += 1
+            else:
+                historical_unknown_count += 1
+            events.append(ev)
+
+        if verified_production_count > 0 and historical_unknown_count > 0:
+            provenance_status = "mixed_historical_and_production"
+        elif verified_production_count > 0:
+            provenance_status = "verified_production"
+        elif historical_unknown_count > 0:
+            provenance_status = "historical_unknown"
+        else:
+            provenance_status = "no_data"
+
+        provenance_summary = {
+            "provenance_status": provenance_status,
+            "verified_production_events": verified_production_count,
+            "historical_unknown_events": historical_unknown_count,
+            "excluded_non_customer_events": excluded_non_customer_count,
+            "has_unverified_historical_data": historical_unknown_count > 0,
+            "historical_warning": (
+                "Historical records created before server-side event provenance tracking have unknown origin "
+                "and are not confirmed customer activity."
+                if historical_unknown_count > 0
+                else None
+            ),
+        }
 
         # Sort chronologically
         events.sort(key=lambda x: x.get("timestamp", 0))

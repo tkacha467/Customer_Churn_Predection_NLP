@@ -15,17 +15,6 @@ const COMMON_TIMEZONES = [
   { value: 'UTC', label: 'UTC (Coordinated Universal Time)' },
 ];
 
-const PRESET_ACCENTS = [
-  '#174D3A', // Deep Emerald
-  '#C6A66B', // Muted Gold
-  '#078BFF', // Royal Blue
-  '#F97316', // Sunset Orange
-  '#D94841', // Crimson
-  '#6366F1', // Indigo
-  '#0D9488', // Teal
-  '#26352D', // Charcoal
-];
-
 export function SharedBusinessProfileView() {
   const {
     activeTenant,
@@ -50,7 +39,6 @@ export function SharedBusinessProfileView() {
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [openingHours, setOpeningHours] = useState('');
   const [mapUrl, setMapUrl] = useState('');
-  const [brandAccent, setBrandAccent] = useState('#174D3A');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [logoPath, setLogoPath] = useState('');
 
@@ -81,7 +69,6 @@ export function SharedBusinessProfileView() {
     setWebsiteUrl(profile.website_url || '');
     setOpeningHours(profile.opening_hours || '');
     setMapUrl(profile.map_url || '');
-    setBrandAccent(profile.brand_accent || '#174D3A');
     setTimezone(profile.timezone || 'Asia/Kolkata');
     setLogoPath(profile.logo_path || '');
   }, []);
@@ -128,7 +115,6 @@ export function SharedBusinessProfileView() {
         website_url: websiteUrl.trim(),
         opening_hours: openingHours.trim(),
         map_url: mapUrl.trim(),
-        brand_accent: brandAccent.trim() || null,
         timezone: timezone.trim() || 'Asia/Kolkata',
       };
 
@@ -534,59 +520,20 @@ export function SharedBusinessProfileView() {
         </div>
 
         {/* -------------------------------------------------------------
-         * Section 5: Brand Styling & Timezone
+         * Section 5: Operational Timezone
          * ----------------------------------------------------------- */}
         <div className="vraja-profile-section-card">
           <div className="section-header">
-            <span className="section-icon">🎨</span>
+            <span className="section-icon">🕒</span>
             <div>
-              <h3 className="section-title">Branding Accent & Timezone</h3>
-              <p className="section-desc">Canonical brand color and analytics reporting timezone.</p>
+              <h3 className="section-title">Operational Timezone &amp; Platform Governance</h3>
+              <p className="section-desc">
+                Analytics reporting timezone. Visual theme and brand accent colors are centrally managed by VAJRA AI Admin.
+              </p>
             </div>
           </div>
 
           <div className="form-fields-grid">
-            <div className="field-group">
-              <label htmlFor="brand_accent">Brand Accent Color</label>
-              <div className="color-picker-row">
-                <input
-                  id="brand_accent_picker"
-                  type="color"
-                  value={brandAccent || '#174D3A'}
-                  onChange={handleFieldChange(setBrandAccent)}
-                  disabled={isReadOnly || isSaving}
-                  className="color-input"
-                />
-                <input
-                  id="brand_accent"
-                  type="text"
-                  value={brandAccent || ''}
-                  onChange={handleFieldChange(setBrandAccent)}
-                  placeholder="#174D3A"
-                  disabled={isReadOnly || isSaving}
-                  maxLength={7}
-                  className="hex-input"
-                />
-              </div>
-              <div className="preset-swatches">
-                {PRESET_ACCENTS.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    className="swatch-btn"
-                    style={{ backgroundColor: hex }}
-                    onClick={() => {
-                      if (!isReadOnly) {
-                        setBrandAccent(hex);
-                        setIsDirty(true);
-                      }
-                    }}
-                    title={hex}
-                  />
-                ))}
-              </div>
-            </div>
-
             <div className="field-group">
               <label htmlFor="timezone">Operational Timezone</label>
               <select

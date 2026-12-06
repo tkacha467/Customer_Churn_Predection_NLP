@@ -1,0 +1,29 @@
+# PROPOSED systemd unit: /etc/systemd/system/vajra-valkey.service
+[Unit]
+Description=VAJRA AI Co-Located Valkey Security State Store (64 MB Cap)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=valkey
+Group=valkey
+ExecStart=/usr/bin/valkey-server /etc/valkey/vajra-valkey.conf --supervised systemd
+ExecStop=/usr/bin/valkey-cli -h 127.0.0.1 -p 6379 shutdown
+Restart=always
+RestartSec=3s
+StartLimitIntervalSec=120
+StartLimitBurst=10
+
+# Memory containment on 1 GB RAM host
+MemoryHigh=96M
+MemoryMax=128M
+OOMScoreAdjust=-200
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vajra-valkey /var/log/vajra
+
+[Install]
+WantedBy=multi-user.target

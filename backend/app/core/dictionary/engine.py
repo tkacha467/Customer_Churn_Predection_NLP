@@ -51,17 +51,8 @@ def normalize_language_with_status(lang: Optional[str]) -> Tuple[str, bool]:
 
 def _clean_business_name(name: Optional[str], lang: str) -> str:
     n = (name or "").strip()
-    if not n or n in ("default_business", "default", "nasta_ghar", "nasta-ghar"):
-        if lang == "gujarati":
-            return "નાસ્તા ઘર"
-        if lang == "hindi":
-            return "नाश्ता घर"
+    if not n or n in ("default_business", "default", "nasta_ghar", "nasta-ghar", "Nasta Ghar", "NastaGhar"):
         return "Nasta Ghar"
-    if n in ("Nasta Ghar", "NastaGhar"):
-        if lang == "gujarati":
-            return "નાસ્તા ઘર"
-        if lang == "hindi":
-            return "नाश्ता घर"
     return n
 
 
@@ -173,7 +164,7 @@ def localize_topic(topic: str, lang: str) -> str:
         return TOPIC_LOCALIZATIONS[norm_amp][norm_lang]
 
     # Translate compound custom tenant phrases token-by-token when known words exist
-    conj = " और " if norm_lang == "hindi" else " અને "
+    conj = " aur " if norm_lang == "hindi" else " ane "
     if " & " in clean or " / " in clean:
         subparts = [p.strip() for p in re.split(r"\s*(?:&|/)\s*", clean) if p.strip()]
         if len(subparts) > 1:
@@ -207,12 +198,12 @@ def _join_localized_topics(items: List[str], lang: str) -> str:
         return items[0]
     if lang == "hindi":
         if len(items) == 2:
-            return f"{items[0]} और {items[1]}"
-        return f"{', '.join(items[:-1])} और {items[-1]}"
+            return f"{items[0]} aur {items[1]}"
+        return f"{', '.join(items[:-1])} aur {items[-1]}"
     if lang == "gujarati":
         if len(items) == 2:
-            return f"{items[0]} અને {items[1]}"
-        return f"{', '.join(items[:-1])} અને {items[-1]}"
+            return f"{items[0]} ane {items[1]}"
+        return f"{', '.join(items[:-1])} ane {items[-1]}"
     if len(items) == 2:
         return f"{items[0]} and {items[1]}"
     return f"{', '.join(items[:-1])}, and {items[-1]}"
@@ -248,26 +239,26 @@ def _format_topics(aspects: List[str], lang: str, is_restaurant: bool = False) -
 _COV_STOPWORDS = {"the", "and", "or", "for", "of", "in", "on", "to", "with", "&", "/", "-", "area", "zone"}
 
 _EXPLICIT_TOPIC_SYNONYMS: Dict[str, Tuple[str, ...]] = {
-    "coffee": ("coffee", "espresso", "latte", "cappuccino", "americano", "कॉफ़ी", "કૉફી", "કોફી"),
-    "chai": ("chai", "tea", "चाय", "ચા"),
-    "tea": ("tea", "chai", "चाय", "ચા"),
-    "chai & tea": ("chai", "tea", "beverages", "चाय", "ચા"),
-    "chai & beverages": ("chai", "tea", "beverage", "beverages", "drink", "drinks", "चाय", "पेय", "ચા", "પીણાં"),
-    "chai / coffee": ("chai", "tea", "coffee", "चाय", "कॉफ़ी", "ચા", "કૉફી", "કોફી"),
-    "breakfast": ("breakfast", "morning meal", "nasta", "poha", "नाश्ता", "નાસ્તો", "નાસ્તા"),
-    "snacks": ("snacks", "snack", "farsan", "स्नैक्स", "नाश्ता", "ફરસાણ", "સ્નેક્સ"),
-    "food quality": ("food quality", "food", "dishes", "meal", "भोजन", "खाना", "ભોજન", "જમવાનું"),
-    "taste & flavour": ("taste", "flavour", "flavor", "tasty", "delicious", "स्वाद", "स्वादिष्ट", "સ્વાદ", "સ્વાદિષ્ટ"),
-    "service speed": ("service speed", "quick service", "fast service", "prompt service", "service", "speed", "prompt", "तेज़ सर्विस", "सर्विस", "ઝડપી સર્વિસ", "સર્વિસ"),
-    "quick service": ("quick service", "fast service", "prompt service", "service speed", "quick", "service", "तेज़ सर्विस", "सर्विस", "ઝડપી સર્વિસ", "સર્વિસ"),
-    "service": ("service", "servicing", "turnaround", "सर्विस", "સેવા", "સર્વિસ"),
-    "staff hospitality": ("staff", "hospitality", "team", "courteous", "helpful", "स्टाफ", "आतिथ्य", "व्यवहार", "સ્ટાફ", "આતિથ્ય", "વ્યવહાર"),
-    "friendly staff": ("friendly staff", "staff", "warm team", "courteous", "मिलनसार स्टाफ", "स्टाफ", "સ્ટાફ", "મિલનસાર"),
-    "cleanliness": ("cleanliness", "clean", "hygiene", "hygienic", "tidy", "neat", "sanitiz", "साफ़-सफ़ाई", "स्वच्छता", "सफ़ाई", "સ્વચ્છતા", "સાફ"),
-    "ambiance & seating": ("ambiance", "ambience", "atmosphere", "vibe", "seating", "sitting", "decor", "माहौल", "बैठक", "વાતાવરણ", "બેઠક"),
-    "ambience": ("ambience", "ambiance", "atmosphere", "vibe", "decor", "माहौल", "વાતાવરણ"),
-    "sitting area": ("sitting", "seating", "seats", "tables", "बैठक", "બેઠક"),
-    "value for money": ("value for money", "value", "pricing", "price", "affordable", "worth", "reasonable", "किफ़ायती", "दाम", "વાજબી", "ભાવ", "કિંમત"),
+    "coffee": ("coffee", "espresso", "latte", "cappuccino", "americano"),
+    "chai": ("chai", "tea", "cha"),
+    "tea": ("tea", "chai", "cha"),
+    "chai & tea": ("chai", "tea", "cha", "beverages"),
+    "chai & beverages": ("chai", "tea", "cha", "beverage", "beverages", "drink", "drinks"),
+    "chai / coffee": ("chai", "tea", "cha", "coffee"),
+    "breakfast": ("breakfast", "morning meal", "nashta", "nashto", "nasta", "poha"),
+    "snacks": ("snacks", "snack", "farsan", "nashta"),
+    "food quality": ("food quality", "food", "dishes", "meal", "khana", "khavanu", "quality"),
+    "taste & flavour": ("taste", "flavour", "flavor", "tasty", "delicious", "swad"),
+    "service speed": ("service speed", "quick service", "fast service", "prompt service", "service", "speed", "prompt", "tez service", "jadpi service"),
+    "quick service": ("quick service", "fast service", "prompt service", "service speed", "quick", "service", "tez service", "jadpi service"),
+    "service": ("service", "servicing", "turnaround", "seva"),
+    "staff hospitality": ("staff", "hospitality", "team", "courteous", "helpful", "vyavhar"),
+    "friendly staff": ("friendly staff", "staff", "warm team", "courteous", "friendly"),
+    "cleanliness": ("cleanliness", "clean", "hygiene", "hygienic", "tidy", "neat", "sanitiz", "saf-safai", "safai", "swachhta", "saaf"),
+    "ambiance & seating": ("ambiance", "ambience", "atmosphere", "vibe", "seating", "sitting", "decor", "mahol"),
+    "ambience": ("ambience", "ambiance", "atmosphere", "vibe", "decor", "mahol"),
+    "sitting area": ("sitting", "seating", "seats", "tables"),
+    "value for money": ("value for money", "value", "pricing", "price", "affordable", "worth", "reasonable", "bhav", "daam", "value"),
 }
 
 
@@ -375,17 +366,18 @@ def compose_dictionary_ideas(
     effective_topics: Optional[List[str]] = None,
 ) -> List[Dict[str, str]]:
     """
-    Generates 3 distinct, zero-fabrication contextual review ideas using the structured dictionary.
+    Generates 3 genuinely distinct, zero-fabrication review ideas calibrated to
+    Short (10-18w), Medium (20-30w), and Detailed (35-50w) lengths in English or Romanized HI/GU.
     """
     r = _clamp_rating(rating)
     lang, supported_lang = normalize_language_with_status(language)
     b_name = _clean_business_name(business_name, lang)
-    ind_id, visit_noun, _, alt_visit = _resolve_framings(industry_id, category, lang)
+    ind_id, visit_noun, default_aspects_phrase, alt_visit = _resolve_framings(industry_id, category, lang)
     is_restaurant = (ind_id == "restaurant")
 
     clean_aspects = deduplicate_aspects(aspects)
     topic_primary, topic_secondary = _split_topics_for_clauses(clean_aspects, lang)
-    topic_str = _format_topics(clean_aspects, lang, is_restaurant)
+    all_topics_str = _format_topics(clean_aspects, lang, is_restaurant)
     clean_note = _sanitize_note(user_note)
     note_fragment = f" {clean_note.rstrip('.!')}." if clean_note else ""
 
@@ -394,71 +386,174 @@ def compose_dictionary_ideas(
     extra_clauses = ADDITIONAL_TOPIC_CLAUSES[r][lang]
     closings = RATING_CLOSINGS[r][lang]
 
-    # Maintain exact historical focus labels tested across EN/HI/GU suites
     if lang == "gujarati":
-        focuses = ("ટૂંકું અને સ્વાભાવિક", "વિગતવાર અને અભિવ્યક્તિપૂર્ણ", "સરળ અને વ્યક્તિગત")
+        focuses = ("Short & Natural", "Medium & Expressive", "Detailed & Personal")
     elif lang == "hindi":
-        focuses = ("छोटा और स्वाभाविक", "विस्तृत और स्पष्ट", "सरल और व्यक्तिगत")
+        focuses = ("Short & Natural", "Medium & Expressive", "Detailed & Personal")
     else:
-        focuses = ("Short & Natural", "Detailed & Expressive", "Simple & Personal")
+        focuses = ("Short & Natural", "Medium & Expressive", "Detailed & Personal")
 
-    # Deterministic variation anchor so different tenants/aspects feel varied without random thrashing
-    seed_bytes = hashlib.sha256(f"{ind_id}|{category or ''}|{topic_str}|{r}|{b_name}".encode("utf-8")).digest()
+    seed_bytes = hashlib.sha256(f"{ind_id}|{category or ''}|{all_topics_str}|{r}|{b_name}".encode("utf-8")).digest()
     base_idx = seed_bytes[0]
 
     emojis_opt1 = _select_emojis(r, clean_aspects, "single", ind_id)
     emojis_opt2 = _select_emojis(r, clean_aspects, "light", ind_id)
+    v_alt = alt_visit if alt_visit else visit_noun
 
-    sec_1 = f" {extra_clauses[base_idx % len(extra_clauses)].format(topic=topic_secondary)}" if topic_secondary else ""
-    sec_2 = f" {extra_clauses[(base_idx + 1) % len(extra_clauses)].format(topic=topic_secondary)}" if topic_secondary else ""
-
-    # Idea 1: Short & Natural (covers ALL selected categories cleanly across 1 or 2 balanced clauses)
-    open_1 = openings[base_idx % len(openings)].format(biz=b_name, visit=visit_noun)
-    if topic_primary:
-        t_part_1 = topic_clauses[base_idx % len(topic_clauses)].format(topic=topic_primary)
-        idea_1_text = f"{open_1} {t_part_1}{sec_1}{note_fragment}{emojis_opt1}".strip()
-    elif clean_note:
-        idea_1_text = f"{open_1}{note_fragment}{emojis_opt1}".strip()
-    else:
-        if r >= 4 or r <= 2:
-            c1 = closings[base_idx % len(closings)]
-            idea_1_text = f"{open_1} {c1}{emojis_opt1}".strip()
+    # ─── OPTION 1: SHORT & NATURAL (~10–18 words, single concise sentence) ──────
+    if lang == "gujarati":
+        if all_topics_str:
+            short_tpl = {
+                5: "{biz} nu {topics} khub saras hatu, {visit} sachche gamyo.",
+                4: "{biz} ma {visit} saras rahyo, {topics} pan saru hatu.",
+                3: "{biz} ma {visit} thik rahyo; {topics} samanya hatu.",
+                2: "{biz} ma {visit} karta {topics} par vadhare dhyan jaruri hatu.",
+                1: "{biz} ma {visit} kharab rahyo; {topics} bilkul saru na hatu.",
+            }[r]
+            idea_1_text = short_tpl.format(biz=b_name, topics=all_topics_str, visit=visit_noun)
         else:
-            starter = NEUTRAL_EMPTY_INFO_PROMPTS[lang][0].format(biz=b_name, visit=visit_noun)
-            idea_1_text = f"{open_1} {starter}".strip()
+            short_empty = {
+                5: "{biz} par maro {visit} sachche khub saras ane yaadgar rahyo!",
+                4: "Ekandare {biz} par maro {visit} khub saras ane santoshkarak rahyo.",
+                3: "{biz} ma aavno {visit} samanya ane thik-thak rahyo.",
+                2: "{biz} par maro {visit} thodo apeksha karta ocho rahyo.",
+                1: "{biz} par aaj no {visit} bilkul santoshkarak rahyo nahi.",
+            }[r]
+            idea_1_text = short_empty.format(biz=b_name, visit=visit_noun)
+    elif lang == "hindi":
+        if all_topics_str:
+            short_tpl = {
+                5: "{biz} ka {topics} bahut achha tha, {visit} pasand aaya.",
+                4: "{biz} me {visit} achha raha, {topics} bhi pasand aaya.",
+                3: "{biz} me {visit} thik raha aur {topics} samanya laga.",
+                2: "{biz} me {visit} par {topics} me aur dhyan zaroori tha.",
+                1: "{biz} me {visit} kharab raha; {topics} achha nahi tha.",
+            }[r]
+            idea_1_text = short_tpl.format(biz=b_name, topics=all_topics_str, visit=visit_noun)
+        else:
+            short_empty = {
+                5: "{biz} par mera {visit} sach me bahut hi shandar aur badhiya raha!",
+                4: "Kul milakar {biz} par mera {visit} kaafi achha aur sukhad raha.",
+                3: "{biz} me aaj ka {visit} bilkul samanya aur thik-thak raha.",
+                2: "{biz} par aaj ka {visit} thoda ummeed se kam raha.",
+                1: "{biz} par aaj ka {visit} bilkul santoshjanak nahi raha.",
+            }[r]
+            idea_1_text = short_empty.format(biz=b_name, visit=visit_noun)
+    else:
+        if all_topics_str:
+            short_tpl = {
+                5: "Loved my {visit} at {biz}; the {topics} really stood out.",
+                4: "Had a pleasant {visit} at {biz} with nice {topics}.",
+                3: "Decent {visit} at {biz}; the {topics} felt fairly average.",
+                2: "Expected better {topics} during my {visit} at {biz}.",
+                1: "Disappointing {visit} at {biz}; the {topics} needed better care.",
+            }[r]
+            idea_1_text = short_tpl.format(biz=b_name, topics=all_topics_str, visit=visit_noun)
+        else:
+            short_empty = {
+                5: "Had a wonderful {visit} at {biz} today and would happily return!",
+                4: "Very pleasant {visit} at {biz} overall; glad I visited today.",
+                3: "Had a fairly average {visit} at {biz} overall with mixed moments.",
+                2: "My {visit} at {biz} fell somewhat below expectations today.",
+                1: "Had a disappointing {visit} at {biz} today; needs real improvement.",
+            }[r]
+            idea_1_text = short_empty.format(biz=b_name, visit=visit_noun)
 
-    # Idea 2: Detailed & Expressive (distinct opening + primary & secondary topic clauses + closing)
-    open_2 = openings[(base_idx + 1) % len(openings)].format(biz=b_name, visit=alt_visit if alt_visit else visit_noun)
+    if clean_note and len(clean_aspects) <= 1:
+        idea_1_text = f"{idea_1_text}{note_fragment}"
+    idea_1_text = f"{idea_1_text}{emojis_opt1}".strip()
+
+    # ─── OPTION 2: MEDIUM & EXPRESSIVE (~20–30 words, 1–2 natural sentences) ────
+    open_2 = openings[(base_idx + 1) % len(openings)].format(biz=b_name, visit=v_alt)
     close_2 = closings[(base_idx + 1) % len(closings)]
     if topic_primary:
         t_part_2 = topic_clauses[(base_idx + 1) % len(topic_clauses)].format(topic=topic_primary)
+        sec_2 = f" {extra_clauses[(base_idx + 1) % len(extra_clauses)].format(topic=topic_secondary)}" if topic_secondary else ""
         idea_2_text = f"{open_2} {t_part_2}{sec_2}{note_fragment} {close_2}{emojis_opt2}".strip()
     elif clean_note:
         idea_2_text = f"{open_2}{note_fragment} {close_2}{emojis_opt2}".strip()
     else:
-        idea_2_text = f"{open_2} {close_2}{emojis_opt2}".strip()
-
-    # Idea 3: Simple & Personal (covers ALL selected categories naturally)
-    open_3 = openings[(base_idx + 2) % len(openings)].format(biz=b_name, visit=visit_noun)
-    close_3 = closings[(base_idx + 2) % len(closings)]
-    if topic_primary:
-        if lang == "hindi":
-            personal_topic = f"{topic_primary} का अनुभव उल्लेखनीय रहा।" if r >= 4 else (
-                f"{topic_primary} का अनुभव सामान्य रहा।" if r == 3 else f"{topic_primary} पर ध्यान देने की अपेक्षा रही।"
-            )
-        elif lang == "gujarati":
-            personal_topic = f"{topic_primary}નો અનુભવ નોંધપાત્ર રહ્યો." if r >= 4 else (
-                f"{topic_primary}નો અનુભવ સામાન્ય રહ્યો." if r == 3 else f"{topic_primary} પર વધુ ધ્યાનની અપેક્ષા રહી."
-            )
+        if lang == "gujarati":
+            med_mid = {
+                5: "Ahi nu {aspect_def} banne khub j vyavasthit hata.",
+                4: "Ekandare {aspect_def} sari rahi ane samay saras thayo.",
+                3: "Thoda sudhara thay to anubhav vadhu saro bani shake.",
+                2: "{aspect_def} babte thodi vadhare kalji levay tevi jarur lagi.",
+                1: "{aspect_def} babte tarat sudharo karvani khub jarur che.",
+            }[r].format(aspect_def=default_aspects_phrase)
+        elif lang == "hindi":
+            med_mid = {
+                5: "Yahan ki vyavastha aur {aspect_def} dono kaafi achhe the.",
+                4: "Kul milakar {aspect_def} achha raha aur koi dikkat nahi aayi.",
+                3: "Agar thode sudhar ho jayein to anubhav aur badhiya hoga.",
+                2: "{aspect_def} ke star par thoda aur dhyan dene ki zaroorat lagi.",
+                1: "{aspect_def} ke maamle me turant sudhar ki sakht zaroorat hai.",
+            }[r].format(aspect_def=default_aspects_phrase)
         else:
-            personal_topic = (
-                f"Especially appreciated the {topic_primary}."
-                if r >= 4
-                else (f"The {topic_primary} felt mixed." if r == 3 else f"The {topic_primary} need attention.")
-            )
-        idea_3_text = f"{open_3} {personal_topic}{sec_1}{note_fragment} {close_3}{emojis_opt1}".strip()
+            med_mid = {
+                5: "Everything from {aspect_def} to overall flow felt welcoming and well kept.",
+                4: "Overall {aspect_def} came together nicely and made the time worthwhile.",
+                3: "A few thoughtful improvements around {aspect_def} would make the experience smoother.",
+                2: "Closer attention to {aspect_def} would make a meaningful difference next visit.",
+                1: "Basic standards around {aspect_def} clearly fell short and need prompt attention.",
+            }[r].format(aspect_def=default_aspects_phrase)
+        idea_2_text = f"{open_2} {med_mid} {close_2}{emojis_opt2}".strip()
+
+    # ─── OPTION 3: DETAILED & PERSONAL (~35–50 words, 2–3 expressive sentences) ─
+    open_3 = openings[(base_idx + 2) % len(openings)].format(biz=b_name, visit=visit_noun)
+    if topic_primary:
+        sec_clause_3 = f" {extra_clauses[base_idx % len(extra_clauses)].format(topic=topic_secondary)}" if topic_secondary else ""
+        if lang == "gujarati":
+            pers_mid = {
+                5: "Khas kari ne ahi nu {topic} mane khub pasand aavyu, ane aakhi {visit} aramdayak rahi.{sec} Jo tamne ek bharosemand jagya pasand hoy to aa jagya tamne pan gamse.",
+                4: "Mari najar ma ahi nu {topic} khub saru hatu ane badhu samay par vyavasthit rahyu.{sec} Ekandare {visit} ma koi taklif na padi ane santosh thayo.",
+                3: "Mari {visit} daramyana {topic} thik-thak rahyu, pan ketlik babto haju vadhu sari thai shake.{sec} Samanya ritiye ek thik anubhav rahyo pan sudhara ni apeksha che.",
+                2: "Mara anubhav mujab {topic} par apeksha pramane dhyan na apayu ane kami mehsoos thai.{sec} Jo team aa babto sudhare to aagal jata anubhav saro thai shake.",
+                1: "Khas kari ne {topic} babte aaj no anubhav khub nirashajanak rahyo ane apeksha puri na thai.{sec} Grahako na vishwas mate tatkalik sudhara jaruri che.",
+            }[r].format(topic=topic_primary, visit=v_alt, sec=sec_clause_3)
+        elif lang == "hindi":
+            pers_mid = {
+                5: "Khaaskar yahan ka {topic} mujhe bahut pasand aaya aur poori {visit} aaramdayak rahi.{sec} Apne doston aur parivar ko bhi yahan aane ki salah zaroor dunga.",
+                4: "Mere hisaab se {topic} ka star kaafi achha tha aur poora anubhav bina pareshani ke raha.{sec} Ek sukhad {visit} rahi jahan sab kuch dhang se sambhala gaya.",
+                3: "Is {visit} ke dauran {topic} samanya raha, halanki kuch chhoti cheezein aur behtar ho sakti thin.{sec} Kul milakar thik anubhav raha par consistency ki kami lagi.",
+                2: "Mere anubhav me {topic} par jitna dhyan milna chahiye tha utna nahi mila.{sec} Agar team in baaton par kaam kare to agli baar anubhav behtar hoga.",
+                1: "Khaaskar {topic} ko lekar aaj ka anubhav bahut kharab raha aur ummeed bilkul poori nahi hui.{sec} Grahakon ke bharose ke liye turant aur gambhir sudhar zaroori hai.",
+            }[r].format(topic=topic_primary, visit=v_alt, sec=sec_clause_3)
+        else:
+            pers_mid = {
+                5: "Specifically, the {topic} stood out from start to finish and made my {visit} genuinely memorable.{sec} Everything felt thoughtfully handled, which made the time spent here worthwhile.",
+                4: "Looking back on my {visit}, the {topic} stood out cleanly and helped create a comfortable experience.{sec} Only minor details keep it from a perfect score, and I left satisfied.",
+                3: "During this {visit}, the {topic} felt satisfactory overall, though a couple of moments felt uneven.{sec} It met basic expectations, and with tighter consistency it could easily become a favorite.",
+                2: "From my perspective, the {topic} fell short of what I expected during this {visit}.{sec} With better focus and consistency from the team, future visits could go much better.",
+                1: "Specifically, my experience with the {topic} during this {visit} left a lot to be desired.{sec} Essential basics were missed today, and immediate improvements are clearly needed.",
+            }[r].format(topic=topic_primary, visit=v_alt, sec=sec_clause_3)
+        idea_3_text = f"{open_3} {pers_mid}{note_fragment}{emojis_opt1}".strip()
     else:
-        idea_3_text = f"{open_3}{note_fragment} {close_3}".strip()
+        if lang == "gujarati":
+            pers_empty = {
+                5: "Ahi nu aakhu vatavaran ane vyavastha mara mate khub sukhmay ane yaadgar rahi.{note} Aavi sari jagya par fari thi aavvanu jarur man thase ane mitro ne pan kahish.",
+                4: "Samagra {visit} daramyana badhu shanti thi ane saras rite par padyu ane santosh thayo.{note} Ek visvasniya jagya tarike aa anubhav khub saro lagyo.",
+                3: "Ekandare mari {visit} samanya rahi ane koi khas complain na hati, pan highlight pan na lagi.{note} Thoda sudhara thi aa jagya haju vadhu sari bani shake.",
+                2: "Mari {visit} daramyana anubhav thodo nirashajanak rahyo ane apeksha mujab suvidha na mali.{note} Management thodu vadhare dhyan aape tevi asha che.",
+                1: "Aaj ni aakhi {visit} bilkul apeksha mujab na rahi ane khub j nirasha thai.{note} Grahako na behtar anubhav mate tatkalik sudhara karva jaruri che.",
+            }[r].format(visit=v_alt, note=note_fragment)
+        elif lang == "hindi":
+            pers_empty = {
+                5: "Yahan ka poora mahol aur vyavastha mere liye sach me kaafi sukhad aur yaadgar rahi.{note} Itne achhe anubhav ke baad main dubara yahan zaroor aana chahunga.",
+                4: "Poori {visit} ke dauran sab kuch aaram se aur dhang se chala, jisse santosh mila.{note} Mere hisaab se yeh ek bharosemand aur aaramdayak jagah hai.",
+                3: "Kul milakar meri {visit} thik rahi, halanki anubhav kaafi samanya tha aur kuch khaas nahi laga.{note} Thode dhyan se yahan ki quality aur behtar ho sakti hai.",
+                2: "Meri {visit} ke dauran anubhav thoda nirashajanak raha aur ummeed ke hisaab se suvidha nahi mili.{note} Agli baar behtar dhyan aur sudhar ki ummeed hai.",
+                1: "Aaj ki poori {visit} ummeed se bilkul alag aur nirashajanak rahi.{note} Grahakon ka vishwas jeetne ke liye yahan turant aur bade sudhar zaroori hain.",
+            }[r].format(visit=v_alt, note=note_fragment)
+        else:
+            pers_empty = {
+                5: "From start to finish, the atmosphere felt welcoming and every part of my {visit} came together effortlessly.{note} It is rare to leave feeling this pleased, and I would gladly visit again soon.",
+                4: "Throughout my {visit}, things ran smoothly and left a genuinely positive impression overall.{note} It was a reliable, comfortable experience that makes it easy to visit again.",
+                3: "Overall my {visit} was decent, though nothing felt especially memorable and there was room for polish.{note} Adding a bit more consistency would turn this into a much stronger experience.",
+                2: "My recent {visit} felt underwhelming compared to expectations, with noticeable gaps that dampened the experience.{note} Addressing the basics consistently would make a big difference for guests.",
+                1: "Unfortunately today's {visit} fell well short across the board and left me quite dissatisfied.{note} Meaningful changes are needed quickly so future guests receive a much better experience.",
+            }[r].format(visit=v_alt, note=note_fragment)
+        idea_3_text = f"{open_3} {pers_empty}{emojis_opt1}".strip()
 
     return [
         {"id": "idea_1", "focus": focuses[0], "text": idea_1_text, "language_fallback": not supported_lang},
@@ -630,15 +725,12 @@ def validate_dictionary_composition(
             "Generated with structural checks only; arbitrary notes were not checked by AI sentiment or sarcasm models. Please review before posting."
         )
 
-    # Script check matching CustomerReview / service fidelity rules
-    if norm_lang == "gujarati":
-        guj_chars = sum(1 for c in text if 0x0A80 <= ord(c) <= 0x0AFF)
-        script_ok = guj_chars >= 3
-    elif norm_lang == "hindi":
-        hin_chars = sum(1 for c in text if 0x0900 <= ord(c) <= 0x097F)
-        script_ok = hin_chars >= 3
+    # Script check: enforce Romanized Latin script for EN/HI/GU (zero native Unicode Indic scripts)
+    has_native_indic = any((0x0900 <= ord(c) <= 0x097F) or (0x0A80 <= ord(c) <= 0x0AFF) for c in text)
+    if norm_lang in ("gujarati", "hindi"):
+        script_ok = (len(text) >= 5) and (not has_native_indic)
     else:
-        script_ok = len(text) >= 5
+        script_ok = (len(text) >= 5) and (not has_native_indic)
 
     if not script_ok:
         warnings.append("Generated text script verification did not meet expected language rules; please edit before posting.")

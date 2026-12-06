@@ -334,20 +334,26 @@ def test_07_owner_put_success_and_preservation_of_omitted_fields(api_setup):
 
 def test_08_brand_accent_three_state_transitions(api_setup):
     """
-    Verifies all three brand_accent Pydantic set-tracking states:
+    Verifies all three brand_accent Pydantic set-tracking states under Platform Admin governance:
+    0. Regular tenant owner attempting brand_accent mutation is rejected with 403.
     1. Omitted field -> preserves existing value.
     2. Explicit null -> clears brand_accent to NULL.
     3. Valid hex -> sets new brand_accent.
     """
-    client = api_setup["owner_alpha_client"]
+    owner_client = api_setup["owner_alpha_client"]
+    admin_client = api_setup["admin_client"]
+
+    # Non-admin owner attempting to modify brand_accent gets 403 Forbidden
+    r_forbidden = owner_client.put("/api/businesses/tenant_alpha/shared-profile", json={"brand_accent": "#2563EB"})
+    assert r_forbidden.status_code == 403
 
     # State 1: Omitted -> remains '#174D3A'
-    r1 = client.put("/api/businesses/tenant_alpha/shared-profile", json={"branch_name": "Updated Branch"})
+    r1 = owner_client.put("/api/businesses/tenant_alpha/shared-profile", json={"branch_name": "Updated Branch"})
     assert r1.status_code == 200
     assert r1.json()["brand_accent"] == "#174D3A"
 
-    # State 2: Explicit null -> clears to None
-    r2 = client.put("/api/businesses/tenant_alpha/shared-profile", json={"brand_accent": None})
+    # State 2: Explicit null -> clears to None (Platform Admin)
+    r2 = admin_client.put("/api/businesses/tenant_alpha/shared-profile", json={"brand_accent": None})
     assert r2.status_code == 200
     assert r2.json()["brand_accent"] is None
 
@@ -357,8 +363,8 @@ def test_08_brand_accent_three_state_transitions(api_setup):
         val = con.execute("SELECT brand_accent FROM business_profiles WHERE tenant_id = 'tenant_alpha';").fetchone()[0]
         assert val is None
 
-    # State 3: Valid hex -> updates to '#2563EB'
-    r3 = client.put("/api/businesses/tenant_alpha/shared-profile", json={"brand_accent": "#2563EB"})
+    # State 3: Valid hex -> updates to '#2563EB' (Platform Admin)
+    r3 = admin_client.put("/api/businesses/tenant_alpha/shared-profile", json={"brand_accent": "#2563EB"})
     assert r3.status_code == 200
     assert r3.json()["brand_accent"] == "#2563EB"
 

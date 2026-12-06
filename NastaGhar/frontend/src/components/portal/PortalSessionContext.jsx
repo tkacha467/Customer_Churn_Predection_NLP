@@ -57,12 +57,16 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
   /**
    * Stage 1: Verifies session cookie against GET /api/auth/session.
    * On HTTP 200, proceeds to Stage 2 with active_tenant.id.
+   * When options.silent is true, skips setting the full-screen isLoading gate so active
+   * editor views stay mounted and preserve inline save notifications.
    */
-  const checkSession = useCallback(async () => {
-    setIsLoading(true);
+  const checkSession = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setIsLoading(true);
+    }
     setAuthError('');
     try {
-      const res = await apiFetch('/api/auth/session');
+      const res = await apiFetch('/api/auth/session-status?scope=owner');
       if (res.ok) {
         const data = await res.json();
         if (data.authenticated && data.user) {
@@ -86,10 +90,14 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
       return false;
     } catch (err) {
       console.warn('[PortalSession] Session verification error:', err);
-      setIsAuthenticated(false);
+      if (!silent) {
+        setIsAuthenticated(false);
+      }
       return false;
     } finally {
-      setIsLoading(false);
+      if (!silent) {
+        setIsLoading(false);
+      }
     }
   }, [initialBusinessId, loadSharedProfile]);
 
@@ -148,7 +156,7 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
    */
   const logout = async () => {
     try {
-      await apiFetch('/api/auth/logout', { method: 'POST' });
+      await apiFetch('/api/auth/logout?scope=owner', { method: 'POST' });
     } catch (err) {
       console.warn('[PortalSession] Logout request failed:', err);
     } finally {
@@ -210,8 +218,8 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
   /**
    * Manually refreshes both session and shared profile.
    */
-  const refreshSession = useCallback(async () => {
-    return checkSession();
+  const refreshSession = useCallback(async (options = {}) => {
+    return checkSession(options);
   }, [checkSession]);
 
   /**

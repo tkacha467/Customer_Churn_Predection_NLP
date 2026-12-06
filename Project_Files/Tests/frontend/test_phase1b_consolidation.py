@@ -63,19 +63,19 @@ def test_phase1b_02_sidebar_destinations():
 
 
 def test_phase1b_03_header_has_card_studio_launcher():
-    """Verify PortalHeader contains Card Studio launcher for digital_card entitled tenants."""
+    """Verify PortalHeader exposes preview buttons cleanly without separate Card Studio launcher."""
     header_file = PORTAL_DIR / "PortalHeader.jsx"
     assert header_file.exists(), f"Missing file: {header_file}"
     content = header_file.read_text(encoding="utf-8")
 
-    assert "onLaunchCardStudio" in content
-    assert "Card Studio ↗" in content
+    assert "Card Studio ↗" not in content
+    assert "Preview Review Flow" in content
     assert "Preview Digital Card" in content
     assert "hasEntitlement('digital_card')" in content
 
 
 def test_phase1b_04_review_setup_centralizes_identity():
-    """Verify ProductAReviewSetup delegates canonical identity to Business Profile."""
+    """Verify ProductAReviewSetup delegates canonical identity and keeps appearance admin-controlled."""
     setup_file = PRODUCT_A_DIR / "ProductAReviewSetup.jsx"
     assert setup_file.exists(), f"Missing file: {setup_file}"
     content = setup_file.read_text(encoding="utf-8")
@@ -84,6 +84,7 @@ def test_phase1b_04_review_setup_centralizes_identity():
     assert "Official Google Review URL / Place ID" in content
     assert "useIndustryConfig" in content
     assert "industry_id" in content
-    assert "Primary Accent Color" in content
+    assert "Platform-Managed Theme" in content
+    assert 'type="color"' not in content
     assert "Review Highlights & Aspects" in content
     assert "Supported Review Languages" not in content

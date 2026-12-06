@@ -18,8 +18,6 @@ export default function RestaurantLuxuryDining({ templateData, journeyState = {}
     toggleTopic = () => {},
     personalNote = '',
     setPersonalNote = () => {},
-    touchpointLabel = 'Table',
-    touchpointValue = null,
     ideas = [],
     selectedIdeaId = null,
     onSelectIdea = () => {},
@@ -70,11 +68,6 @@ export default function RestaurantLuxuryDining({ templateData, journeyState = {}
             <h1 style={{ fontSize: '2.1rem', fontWeight: 400, color: goldLight, margin: '0 0 8px 0', letterSpacing: '1px' }}>
               {bizName}
             </h1>
-            {touchpointValue && (
-              <div style={{ fontSize: '0.8rem', letterSpacing: '2px', color: '#888892', textTransform: 'uppercase', marginTop: '8px' }}>
-                {touchpointLabel}: <span style={{ color: gold }}>{touchpointValue}</span>
-              </div>
-            )}
           </header>
 
           {/* Gold Continuum Rating Card */}

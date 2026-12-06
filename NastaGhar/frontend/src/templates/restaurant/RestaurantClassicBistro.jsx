@@ -17,8 +17,6 @@ export default function RestaurantClassicBistro({ templateData, journeyState = {
     toggleTopic = () => {},
     personalNote = '',
     setPersonalNote = () => {},
-    touchpointLabel = 'Table',
-    touchpointValue = null,
     ideas = [],
     selectedIdeaId = null,
     onSelectIdea = () => {},
@@ -69,11 +67,6 @@ export default function RestaurantClassicBistro({ templateData, journeyState = {
             <p style={{ margin: 0, fontSize: '0.9rem', color: '#718096', fontStyle: 'italic', fontFamily: 'sans-serif' }}>
               Classic Culinary Tradition & Dining
             </p>
-            {touchpointValue && (
-              <div style={{ marginTop: '10px', display: 'inline-block', padding: '4px 14px', borderRadius: '16px', backgroundColor: `${brassAccent}20`, fontSize: '0.82rem', color: primaryColor, fontWeight: 700, fontFamily: 'sans-serif' }}>
-                {touchpointLabel}: {touchpointValue}
-              </div>
-            )}
           </header>
 
           {/* Rating Card */}

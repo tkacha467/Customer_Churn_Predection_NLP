@@ -145,7 +145,10 @@ def test_existing_default_business_remains_backward_compatible(anon_client):
 
 # ─── 2. ANALYTICS & EVENT ISOLATION TESTS ─────────────────────────────────────
 
-def test_analytics_events_and_summary_are_scoped_to_correct_business(auth_client, anon_client):
+def test_analytics_events_and_summary_are_scoped_to_correct_business(auth_client, anon_client, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("VAJRA_SIMULATE_PRODUCTION_EVENT", "1")
+    monkeypatch.setenv("ALLOW_LOCALHOST_CUSTOMER_ANALYTICS", "true")
     # Emit events for Cafe Alpha
     anon_client.post("/api/reviews/events", json={
         "event_name": "review_generation_completed",

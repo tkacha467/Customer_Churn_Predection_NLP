@@ -5,6 +5,7 @@ import { BACKGROUND_PRESETS, ACCENT_PRESETS } from '../lib/appearancePresets';
 
 const DOCUMENT_CATEGORIES = [
   { id: 'food_menu', label: 'Food Menu', icon: '🍽️' },
+  { id: 'service_guide', label: 'Service Guide', icon: '📋' },
   { id: 'drinks_menu', label: 'Drinks & Bar Menu', icon: '🍷' },
   { id: 'dessert_menu', label: 'Dessert Menu', icon: '🍰' },
   { id: 'brochure', label: 'Brochure / Flyer', icon: '📄' },
@@ -116,14 +117,17 @@ export default function DigitalCardEditor({
   useEffect(() => {
     let active = true;
     setIsCheckingSession(true);
-    apiFetch('/api/auth/session')
+    apiFetch('/api/auth/session-status')
       .then(async (res) => {
         if (!active) return;
         if (res.ok) {
-          setIsAuthenticated(true);
-        } else {
-          setIsAuthenticated(false);
+          const data = await res.json();
+          if (data.authenticated && data.user) {
+            setIsAuthenticated(true);
+            return;
+          }
         }
+        setIsAuthenticated(false);
       })
       .catch(() => { if (active) setIsAuthenticated(false); })
       .finally(() => { if (active) setIsCheckingSession(false); });
@@ -213,7 +217,7 @@ export default function DigitalCardEditor({
     setIsLoadingQr(true);
     setQrServiceError(false);
 
-    // Fetch dynamic managed QR asset from Product C via VRAJA AI backend
+    // Fetch dynamic managed QR asset from Product C via VAJRA AI backend
     apiFetch(`/api/tenants/${encodeURIComponent(businessId)}/qr/card-asset?size=400`)
       .then(async (res) => {
         if (!active) return;
@@ -584,7 +588,7 @@ export default function DigitalCardEditor({
       <div className="owner-login-panel">
         <div className="owner-login-card">
           <div className="login-badge-icon">🪪</div>
-          <h1 className="login-card-title">VRAJA AI &bull; Card Studio</h1>
+          <h1 className="login-card-title">VAJRA AI &bull; Card Studio</h1>
           <p className="login-card-sub">
             Sign in to customize your digital business card, appearance presets, menus, and contact links for{' '}
             <strong>{businessId}</strong>.
@@ -697,7 +701,7 @@ export default function DigitalCardEditor({
       {/* Top Header & Publication Bar */}
       <header className="editor-top-bar">
         <div className="editor-title-block">
-          <span className="editor-badge">VRAJA AI &bull; Card Studio</span>
+          <span className="editor-badge">VAJRA AI &bull; Card Studio</span>
           <h1 className="editor-heading">{tenantName}</h1>
         </div>
 
@@ -1131,7 +1135,7 @@ export default function DigitalCardEditor({
                       markDirty();
                     }}
                   >
-                    ↺ Reset to VRAJA Default
+                    ↺ Reset to VAJRA Default
                   </button>
                 </div>
               </section>
@@ -1580,7 +1584,7 @@ export default function DigitalCardEditor({
                   <label className="qr-color-label">QR Code Foreground Styling</label>
                   <div className="qr-palette-row">
                     {[
-                      { id: 'vnavy', hex: '#061329', label: 'VRAJA Midnight' },
+                      { id: 'vnavy', hex: '#061329', label: 'VAJRA Midnight' },
                       { id: 'vblue', hex: '#078BFF', label: 'Electric Blue' },
                       { id: 'vcyan', hex: '#12C8F5', label: 'Electric Cyan' },
                       { id: 'vgold', hex: '#E7BD59', label: 'Champagne Gold' },

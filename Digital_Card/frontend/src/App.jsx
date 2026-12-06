@@ -1,95 +1,137 @@
 import { useState, useEffect } from 'react';
 import './index.css';
 import DigitalCard from './components/DigitalCard';
-import DigitalCardEditor from './components/DigitalCardEditor';
 
-function App() {
-  const getInitialView = () => {
-    const path = window.location.pathname.toLowerCase();
-    const params = new URLSearchParams(window.location.search);
-    const view = params.get('view');
+function getUnifiedPortalUrl(businessId) {
+  const envBase = import.meta.env.VITE_PRODUCT_A_BASE_URL;
+  const fallbackBase =
+    typeof window !== 'undefined' && ['127.0.0.1', 'localhost'].includes(window.location.hostname)
+      ? `${window.location.protocol}//${window.location.hostname}:5173`
+      : typeof window !== 'undefined'
+        ? window.location.origin
+        : '';
+  const base = (envBase || fallbackBase).replace(/\/+$/, '');
+  const cleanTenant = businessId && businessId !== 'default_business' ? `/${encodeURIComponent(businessId)}` : '';
+  return `${base}/owner${cleanTenant}?tab=card-editor`;
+}
 
-    // Editor view: /owner or /card-editor or view === 'card-editor' or view === 'editor'
-    if (path.includes('/owner') || path.includes('/editor') || view === 'card-editor' || view === 'editor') {
-      return 'card-editor';
-    }
+function isLegacyEditorRoute() {
+  const path = window.location.pathname.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  const view = (params.get('view') || '').toLowerCase();
+  return path.includes('/owner') || path.includes('/editor') || path.includes('/card-editor') || view === 'card-editor' || view === 'editor';
+}
 
-    // Default to official public card view
-    return 'card';
-  };
+function getInitialBusinessId() {
+  const params = new URLSearchParams(window.location.search);
+  const queryId = params.get('business_id') || params.get('business') || params.get('b') || params.get('tenant');
+  if (queryId && queryId.trim()) return queryId.trim();
 
-  const getInitialBusinessId = () => {
-    const params = new URLSearchParams(window.location.search);
-    const queryId = params.get('business_id') || params.get('business') || params.get('b') || params.get('tenant');
-    if (queryId && queryId.trim()) return queryId.trim();
+  const pathParts = window.location.pathname.split('/').filter(Boolean);
+  if (pathParts.length >= 2 && pathParts[0].toLowerCase() === 'b') {
+    return pathParts[1];
+  }
+  if (pathParts.length >= 2 && pathParts[0].toLowerCase() === 'owner') {
+    return pathParts[1];
+  }
+  if (pathParts.length >= 2 && pathParts[0].toLowerCase() === 'card') {
+    return pathParts[1].trim();
+  }
 
-    const pathParts = window.location.pathname.split('/').filter(Boolean);
-    // Matching /b/:tenant/card
-    if (pathParts.length >= 2 && pathParts[0].toLowerCase() === 'b') {
-      return pathParts[1];
-    }
-    // Matching /owner/:tenant/card
-    if (pathParts.length >= 2 && pathParts[0].toLowerCase() === 'owner') {
-      return pathParts[1];
-    }
-    // Matching /card/:tenant
-    if (pathParts.length >= 2 && pathParts[0].toLowerCase() === 'card') {
-      return pathParts[1].trim();
-    }
+  const hostname = window.location.hostname.toLowerCase();
+  const isIp = /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname === '[::1]';
+  if (!isIp && hostname !== 'localhost') {
+    const parts = hostname.split('.');
+    if (parts.length >= 2) {
+      const isLvh = hostname.endsWith('.lvh.me') && parts.length >= 3;
+      const isVraja = hostname.endsWith('.vrajaai.com') && parts.length >= 3;
+      const isSubdomain = isLvh || isVraja || parts.length > 2;
 
-    // Subdomain resolution (e.g. nastaghar.lvh.me/card, nastaghar.vrajaai.com/card)
-    const hostname = window.location.hostname.toLowerCase();
-    const isIp = /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname === '[::1]';
-    if (!isIp && hostname !== 'localhost') {
-      const parts = hostname.split('.');
-      if (parts.length >= 2) {
-        const isLvh = hostname.endsWith('.lvh.me') && parts.length >= 3;
-        const isVraja = hostname.endsWith('.vrajaai.com') && parts.length >= 3;
-        const isSubdomain = isLvh || isVraja || parts.length > 2;
-
-        if (isSubdomain) {
-          const candidate = parts[0].trim().toLowerCase();
-          const RESERVED_SUBDOMAINS = new Set([
-            'app', 'admin', 'api', 'auth', 'ops', 'ops-qr', 'qr', 'www',
-            'mail', 'status', 'cdn', 'static', 'staging', 'dev', 'test',
-            'localhost', 'internal', 'dashboard', 'portal'
-          ]);
-          if (!RESERVED_SUBDOMAINS.has(candidate)) {
-            // NEVER fall back to 'default_business' when on a custom subdomain!
-            return candidate;
-          }
+      if (isSubdomain) {
+        const candidate = parts[0].trim().toLowerCase();
+        const RESERVED_SUBDOMAINS = new Set([
+          'app', 'admin', 'api', 'auth', 'ops', 'ops-qr', 'qr', 'www',
+          'mail', 'status', 'cdn', 'static', 'staging', 'dev', 'test',
+          'localhost', 'internal', 'dashboard', 'portal'
+        ]);
+        if (!RESERVED_SUBDOMAINS.has(candidate)) {
+          return candidate;
         }
       }
     }
+  }
 
-    return 'default_business';
-  };
+  return 'default_business';
+}
 
-  const [view, setView] = useState(getInitialView);
+function App() {
   const [businessId, setBusinessId] = useState(getInitialBusinessId);
+  const [redirectPortalUrl, setRedirectPortalUrl] = useState(() =>
+    isLegacyEditorRoute() ? getUnifiedPortalUrl(getInitialBusinessId()) : ''
+  );
 
   useEffect(() => {
-    const handlePopState = () => {
-      setView(getInitialView());
-      setBusinessId(getInitialBusinessId());
+    const syncRoute = () => {
+      const bid = getInitialBusinessId();
+      setBusinessId(bid);
+      if (isLegacyEditorRoute()) {
+        const portalUrl = getUnifiedPortalUrl(bid);
+        setRedirectPortalUrl(portalUrl);
+        if (portalUrl && !portalUrl.startsWith(window.location.origin)) {
+          window.location.replace(portalUrl);
+        } else if (portalUrl && window.location.pathname !== '/owner') {
+          window.location.replace(portalUrl);
+        }
+      } else {
+        setRedirectPortalUrl('');
+      }
     };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+
+    syncRoute();
+    window.addEventListener('popstate', syncRoute);
+    return () => window.removeEventListener('popstate', syncRoute);
   }, []);
 
+  if (redirectPortalUrl) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#0c1524] text-slate-100 p-6">
+        <div style={{
+          maxWidth: '460px',
+          width: '100%',
+          background: '#111c30',
+          border: '1px solid #243656',
+          borderRadius: '14px',
+          padding: '28px',
+          textAlign: 'center',
+        }}>
+          <h1 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '10px', color: '#ffffff' }}>
+            VAJRA AI Unified Client Portal
+          </h1>
+          <p style={{ fontSize: '14px', color: '#cbd5e1', marginBottom: '20px', lineHeight: 1.5 }}>
+            Digital Business Card management has moved into the single VAJRA AI Unified Client Portal.
+          </p>
+          <a
+            href={redirectPortalUrl}
+            style={{
+              display: 'inline-block',
+              padding: '10px 18px',
+              borderRadius: '8px',
+              backgroundColor: '#174D3A',
+              color: '#ffffff',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            Continue to Unified Client Portal →
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={`min-h-screen font-sans antialiased ${view === 'card-editor' ? 'bg-slate-900 text-slate-100' : 'bg-[#0c1524] text-slate-900'}`}>
-      {view === 'card-editor' ? (
-        <DigitalCardEditor
-          businessId={businessId}
-          onSwitchTenant={(newId) => setBusinessId(newId)}
-        />
-      ) : (
-        <DigitalCard
-          businessId={businessId}
-          onOpenEditor={() => setView('card-editor')}
-        />
-      )}
+    <div className="min-h-screen font-sans antialiased bg-[#0c1524] text-slate-900">
+      <DigitalCard businessId={businessId} />
     </div>
   );
 }

@@ -1,0 +1,60 @@
+# ==============================================================================
+# PROPOSED Alternative Caddy Configuration (/etc/caddy/Caddyfile)
+# Automatic Let's Encrypt HTTPS termination without certbot cron setup.
+# ==============================================================================
+
+reviews-staging.example.com {
+    encode gzip zstd
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    request_body {
+        max_size 25MB
+    }
+
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    handle /healthz {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    handle {
+        root * /opt/vajra/app/NastaGhar/frontend/dist
+        try_files {path} {path}/ /index.html
+        file_server
+    }
+}
+
+cards-staging.example.com {
+    encode gzip zstd
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    request_body {
+        max_size 15MB
+    }
+
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    handle /healthz {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    handle {
+        root * /opt/vajra/app/Digital_Card/frontend/dist
+        try_files {path} {path}/ /index.html
+        file_server
+    }
+}

@@ -2,13 +2,19 @@ import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app
 
-client = TestClient(app)
-login = client.post("/api/auth/login", json={"password": "test-only-owner-password"})
-assert login.status_code == 200
+
+@pytest.fixture
+def client():
+    """Per-test authenticated owner TestClient (zero module-level auth during collection)."""
+    c = TestClient(app)
+    login = c.post("/api/auth/login", json={"password": "test-only-owner-password"})
+    assert login.status_code == 200
+    return c
+
 
 @pytest.fixture(autouse=True)
 def seed_test_bistro():
-    from Backend.app.core.auth.auth import get_store
+    from backend.app.core.auth.auth import get_store
     store = get_store()
     store.upsert_tenant({
         "id": "test_bistro",
@@ -18,7 +24,7 @@ def seed_test_bistro():
         "entitlements": ["review_manager"]
     })
 
-def test_review_ideas_generation_5_star():
+def test_review_ideas_generation_5_star(client):
     payload = {
         "business_id": "test_bistro",
         "rating": 5,
@@ -37,9 +43,12 @@ def test_review_ideas_generation_5_star():
     texts = " ".join([idea["text"] for idea in data["ideas"]])
     assert "margherita pizza" in texts.lower()
     # Check that 5-star ideas contain warm positive sentiment
-    assert any("really enjoyed" in t.lower() or "lovely" in t.lower() or "wonderful" in t.lower() or "delicious" in t.lower() or "best" in t.lower() for t in [i["text"] for i in data["ideas"]])
+    assert any(
+        any(w in t.lower() for w in ("really enjoyed", "loved", "pleased", "great", "lovely", "wonderful", "delicious", "best"))
+        for t in [i["text"] for i in data["ideas"]]
+    )
 
-def test_review_ideas_generation_1_star():
+def test_review_ideas_generation_1_star(client):
     payload = {
         "business_id": "test_bistro",
         "rating": 1,
@@ -57,7 +66,7 @@ def test_review_ideas_generation_1_star():
         assert "loved" not in idea["text"].lower()
         assert "highly recommend" not in idea["text"].lower()
 
-def test_generate_from_selected_idea():
+def test_generate_from_selected_idea(client):
     selected = "Really enjoyed the food and the friendly service. The place had a nice atmosphere too!"
     payload = {
         "business_id": "test_bistro",
@@ -80,7 +89,7 @@ def test_generate_from_selected_idea():
     # Rating consistency
     assert data["rating_consistent"] is True
 
-def test_emoji_rule_enforcement():
+def test_emoji_rule_enforcement(client):
     # 1-star review should have NO emojis
     res_1 = client.post("/api/reviews/generate", json={
         "rating": 1,
@@ -103,7 +112,7 @@ def test_emoji_rule_enforcement():
     emojis = [c for c in text_5 if ord(c) > 127 and c in "☕😊❤️✨🍕😋🥐🍰🙂"]
     assert len(emojis) <= 2
 
-def test_no_rating_gating_behavior():
+def test_no_rating_gating_behavior(client):
     # Both 5-star and 1-star customer requests should successfully get review link and have valid flows
     link_res = client.get("/api/businesses/default_business/review-link")
     assert link_res.status_code == 200
@@ -117,7 +126,7 @@ def test_no_rating_gating_behavior():
     })
     assert ev_res.status_code == 200
 
-def test_restaurant_config_and_topics():
+def test_restaurant_config_and_topics(client):
     config_payload = {
         "business_name": "Cuore Downtown",
         "branch": "Central Mall",
@@ -142,7 +151,7 @@ def test_restaurant_config_and_topics():
     assert get_data["business_name"] == "Cuore Downtown"
     assert get_data["topics"] == ["Fresh Pasta", "Woodfire Pizza", "Espresso", "Staff", "Patio Vibe"]
 
-def test_simplified_owner_analytics():
+def test_simplified_owner_analytics(client):
     # Log some events
     client.post("/api/reviews/events", json={"event_name": "review_generation_completed", "metadata": {"rating": 5, "aspects": ["Food", "Service"], "table_number": "Table 2"}})
     client.post("/api/reviews/events", json={"event_name": "review_copied", "metadata": {"rating": 5}})

@@ -111,6 +111,15 @@ def test_env(tmp_path, monkeypatch):
     )
     store.add_membership(owner_gamma["id"], "diner_gamma", role="owner")
 
+    # Seed Platform Admin
+    platform_admin = store.create_user(
+        email="admin@vajra.test",
+        password_hash=hash_password("AdminPass123!"),
+        display_name="Platform Admin",
+        is_active=1,
+        is_platform_admin=1,
+    )
+
     client = TestClient(app)
 
     def login(user_id: str, tenant_id: str) -> TestClient:
@@ -131,6 +140,7 @@ def test_env(tmp_path, monkeypatch):
         "login": login,
         "store": store,
         "docs_path": docs_path,
+        "platform_admin": platform_admin,
         "owner_alpha": owner_alpha,
         "owner_beta": owner_beta,
         "owner_gamma": owner_gamma,
@@ -418,10 +428,18 @@ def test_frontend_production_build_contains_card_components():
 
     combined_js = "".join(f.read_text(encoding="utf-8") for f in js_files)
 
-    # Assert critical Digital Card and Editor signatures are present in compiled bundle
+    # Assert critical Public Digital Card signatures in Digital_Card/frontend/dist
     assert "Digital Business Card" in combined_js or "card-outer-wrap" in combined_js or "card-identity-block" in combined_js
-    assert "uploadCategory" in combined_js or "food_menu" in combined_js
-    assert "canonicalCardUrl" in combined_js or "/card" in combined_js
+    assert "Powered by" in combined_js and "Vajra Tech" in combined_js
+    assert "DigitalCardEditor" not in combined_js
+
+    # Assert Unified Portal Digital Business Card manager is bundled in NastaGhar/frontend/dist
+    ng_dist = _repo_root / "NastaGhar" / "frontend" / "dist"
+    ng_js_files = list((ng_dist / "assets").glob("*.js"))
+    assert len(ng_js_files) > 0, "NastaGhar dist bundle must exist."
+    ng_combined = "".join(f.read_text(encoding="utf-8") for f in ng_js_files)
+    assert "Card Details" in ng_combined or "Open Live Card" in ng_combined
+    assert "card-editor" in ng_combined
 
 
 # ─── 7. Preservation of Review Assistant System ──────────────────────────────
@@ -467,3 +485,113 @@ def test_digital_card_no_silent_nasta_ghar_fallback_and_preview_css():
     assert "Khaman Dhokla" not in card_jsx
     assert ".preview-device-shell .vcard-actions-grid" in card_css
     assert "-webkit-text-fill-color: #ffffff" in card_css
+
+
+def test_public_card_supports_extended_links_presets_and_branding(test_env):
+    """
+    Task 1 Verification: Public card API and frontend code render whatsapp_group_url,
+    website_url, custom_links, background_preset/overlay_opacity/primary_accent,
+    review button gating, strict external URL sanitization, and Vajra Tech branding.
+    """
+    store = test_env["store"]
+    client = test_env["client"]
+    login = test_env["login"]
+    owner_alpha = test_env["owner_alpha"]
+    platform_admin = test_env["platform_admin"]
+
+    auth = login(owner_alpha["id"], "cafe_alpha")
+    admin_auth = login(platform_admin["id"], "cafe_alpha")
+
+    # Owner updates legitimate contact, social, links & publish flags (without appearance)
+    upd = auth.put(
+        "/api/businesses/cafe_alpha/profile",
+        json={
+            "website_url": "cafealpha.example.com",
+            "whatsapp_group_url": "chat.whatsapp.com/ABC123Invite",
+            "custom_links": [
+                {"title": "Book a Table", "url": "reserve.cafealpha.example.com", "icon": "calendar"},
+                {"title": "Order Online", "url": "order.cafealpha.example.com", "icon": "shopping"},
+            ],
+            "show_review_button": False,
+            "is_published": True,
+        },
+    )
+    assert upd.status_code == 200
+
+    # Platform Admin configures preset, overlay & accent centrally
+    app_upd = admin_auth.put(
+        "/api/platform/tenants/cafe_alpha/appearance",
+        json={
+            "background_preset": "champagne_luxury",
+            "overlay_opacity": 0.55,
+            "card_primary_accent": "#E7BD59",
+        },
+    )
+    assert app_upd.status_code == 200
+
+    res = client.get("/api/businesses/cafe_alpha/card")
+    assert res.status_code == 200
+    card = res.json()
+    assert card["website_url"] == "https://cafealpha.example.com"
+    assert card["whatsapp_group_url"] == "https://chat.whatsapp.com/ABC123Invite"
+    assert card["background_preset"] == "champagne_luxury"
+    assert card["overlay_opacity"] == 0.55
+    assert card["primary_accent"] == "#E7BD59"
+    assert len(card["custom_links"]) == 2
+    assert card["show_review_button"] is False
+    assert card["google_review_url"] == ""
+    assert "password_hash" not in card
+
+    _repo_root = next((p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").exists()), Path(__file__).resolve().parents[3])
+    card_jsx = (_repo_root / "Digital_Card" / "frontend" / "src" / "components" / "DigitalCard.jsx").read_text(encoding="utf-8")
+    card_css = (_repo_root / "Digital_Card" / "frontend" / "src" / "components" / "DigitalCard.css").read_text(encoding="utf-8")
+    presets_js = (_repo_root / "Digital_Card" / "frontend" / "src" / "lib" / "appearancePresets.js").read_text(encoding="utf-8")
+
+    # Extended fields & strict gating
+    assert "safeWhatsappGroupUrl" in card_jsx
+    assert "safeWebsiteUrl" in card_jsx
+    assert "safeCustomLinks" in card_jsx
+    assert "getHeaderBackgroundStyle" in card_jsx
+    assert "getViewportBackgroundStyle" in card_jsx
+    assert "show_review_button !== false" in card_jsx
+    assert "sanitizeExternalUrl" in card_jsx
+    assert "https://instagram.com" not in card_jsx
+    assert "https://facebook.com" not in card_jsx
+    assert "https://youtube.com" not in card_jsx
+    assert "Powered by <strong>Vajra Tech</strong>" in card_jsx
+    assert "Powered by <strong>VRAJA AI</strong>" not in card_jsx
+
+    # CSS rules for new components & accent variables
+    assert ".vcard-custom-links-list" in card_css
+    assert ".vcard-action-icon-circle.whatsapp-group" in card_css
+    assert ".vcard-action-icon-circle.website" in card_css
+    assert "--vcard-accent" in card_css
+
+    # Run Node ES module checks on appearancePresets.js URL & color sanitizers
+    import shutil
+    import subprocess
+    node_bin = shutil.which("node")
+    if node_bin:
+        preset_url = (_repo_root / "Digital_Card" / "frontend" / "src" / "lib" / "appearancePresets.js").as_uri()
+        script = f"""
+import * as p from '{preset_url}';
+import assert from 'node:assert/strict';
+assert.equal(p.sanitizeExternalUrl('javascript:alert(1)'), '');
+assert.equal(p.sanitizeExternalUrl('data:text/html,<h1>x</h1>'), '');
+assert.equal(p.sanitizeExternalUrl('vbscript:msgbox(1)'), '');
+assert.equal(p.sanitizeExternalUrl('//evil.com'), '');
+assert.equal(p.sanitizeExternalUrl('example.com/menu'), 'https://example.com/menu');
+assert.equal(p.sanitizeExternalUrl('https://chat.whatsapp.com/XYZ'), 'https://chat.whatsapp.com/XYZ');
+assert.equal(p.sanitizeAssetUrl('javascript:alert(1)'), '');
+assert.equal(p.sanitizeAssetUrl('/api/businesses/default/logo.png'), '/api/businesses/default/logo.png');
+assert.equal(p.sanitizeHexColor('#abc'), '#AABBCC');
+assert.equal(p.sanitizeHexColor('red; background:url(x)'), '#078BFF');
+const hdr = p.getHeaderBackgroundStyle('', 'champagne_luxury', 0.4);
+assert.ok(hdr.backgroundImage.includes('0.4'));
+const vp = p.getViewportBackgroundStyle('electric_cyber');
+assert.ok(vp.backgroundImage.includes('linear-gradient'));
+console.log('PRESETS_OK');
+"""
+        proc = subprocess.run([node_bin, "--input-type=module", "-e", script], capture_output=True, text=True, check=True)
+        assert "PRESETS_OK" in proc.stdout
+    assert "sanitizeExternalUrl" in presets_js

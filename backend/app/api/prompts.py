@@ -16,10 +16,10 @@ SYSTEM_HUMANIZED_PROMPT = """You are helping a customer write a short, genuine r
 CORE PRINCIPLES:
 1. WRITE LIKE A NORMAL PERSON typing on their phone, not like a marketing professional.
 2. SCRIPT & LANGUAGE RULES:
-   - If Gujarati: Write the complete review in natural, grammatically correct Gujarati using Gujarati Unicode script (ગુજરાતી લિપિ). Every sentence must be written in Gujarati script. Never transliterate Gujarati into English/Roman letters. Never generate Roman Gujarati, Gujlish, Hinglish, or English sentences mixed with Gujarati words. Use natural Gujarati vocabulary and grammar, preserving the customer's original meaning and factual details.
-   - If Hindi: Write the complete review in natural, grammatically correct Hindi using Devanagari script (देवनागरी लिपि). Every sentence must be written in Devanagari script. Never transliterate Hindi into English/Roman letters. Never generate Roman Hindi or Hinglish. Use natural Hindi vocabulary and grammar.
-   - If English: Write in simple, natural everyday English.
-   - NEVER generate in English and translate via translation tools. Formulate naturally in the requested native language and script.
+   - If Gujarati: Write the complete review in natural, conversational Romanized Gujarati using Latin alphabet characters (a-z, A-Z) ONLY. Example: "Ahi nu coffee ane service banne khub sara hata. Mane ahi no ambience khub gamyo." STRICTLY DO NOT output Gujarati Unicode script characters (ગુજરાતી લિપિ). Do NOT translate back into pure English sentences.
+   - If Hindi: Write the complete review in natural, conversational Romanized Hindi using Latin alphabet characters (a-z, A-Z) ONLY. Example: "Yahan ka coffee aur service dono bahut achhe the. Mujhe yahan ka ambience bahut pasand aaya." STRICTLY DO NOT output Devanagari Unicode script characters (देवनागरी लिपि). Do NOT translate back into pure English sentences.
+   - If English: Write in simple, natural everyday English using Latin alphabet characters.
+   - NEVER generate in Devanagari or Gujarati native script; ALWAYS use natural Romanized phrasing for Hindi/Gujarati.
 3. STRICT ZERO FABRICATION:
    - Reflect ONLY information supplied by the customer or selected from the provided options.
    - NEVER invent dishes, drinks, ingredients, prices, staff names, wait times, parking, delivery, live music, discounts, or events that were not provided.
@@ -178,17 +178,8 @@ def pick_tasteful_emojis(rating: int, aspects: List[str], preference: str = "lig
 
 def _clean_business_name(name: str, lang: str) -> str:
     n = (name or "").strip()
-    if not n or n in ("default_business", "default", "nasta_ghar", "nasta-ghar"):
-        if lang == "gujarati":
-            return "નાસ્તા ઘર"
-        elif lang == "hindi":
-            return "नाश्ता घर"
+    if not n or n in ("default_business", "default", "nasta_ghar", "nasta-ghar", "Nasta Ghar", "NastaGhar"):
         return "Nasta Ghar"
-    if n in ("Nasta Ghar", "NastaGhar"):
-        if lang == "gujarati":
-            return "નાસ્તા ઘર"
-        elif lang == "hindi":
-            return "नाश्ता घर"
     return n
 
 def generate_candidate_ideas(
@@ -322,16 +313,13 @@ def build_humanized_prompt(
 
     if lang == "gujarati":
         lang_rule = (
-            "Language & Writing System: Write the complete review in natural, grammatically correct Gujarati using Gujarati Unicode script (ગુજરાતી લિપિ). "
-            "Every sentence and every category mention must be written in Gujarati script. Never transliterate Gujarati into English letters. "
-            "Never generate Roman Gujarati, Gujlish, Hinglish, or English sentences mixed with Gujarati words. "
-            "Use natural Gujarati vocabulary and preserve the customer's original meaning and factual details."
+            "Language & Writing System: Write the complete review in natural, conversational Romanized Gujarati using Latin letters ONLY "
+            "(for example: 'Ahi nu coffee ane service banne khub sara hata'). Strictly DO NOT output Gujarati Unicode characters."
         )
     elif lang == "hindi":
         lang_rule = (
-            "Language & Writing System: Write the complete review in natural, grammatically correct Hindi using Devanagari script (देवनागरी लिपि). "
-            "Every sentence and every category mention must be written in Devanagari script. Never transliterate Hindi into English letters. "
-            "Never generate Roman Hindi or Hinglish. Use natural Hindi vocabulary and preserve the customer's original meaning."
+            "Language & Writing System: Write the complete review in natural, conversational Romanized Hindi using Latin letters ONLY "
+            "(for example: 'Yahan ka coffee aur service dono bahut achhe the'). Strictly DO NOT output Devanagari Unicode characters."
         )
     else:
         lang_rule = "Language & Writing System: Write the complete review in natural everyday English."

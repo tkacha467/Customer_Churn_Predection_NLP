@@ -115,11 +115,11 @@ export default function OwnerPortal({
     reviews_copied: 0,
     qr_scans: 0,
     conversion_rate_percent: 0,
-    rating_overview: { average_rating: 5.0, total_ratings: 0, distribution: {} },
+    rating_overview: { average_rating: null, total_ratings: 0, distribution: {} },
     rating_distribution: {},
     sentiment_distribution: {},
-    peak_usage_time: '13:00 – 14:00',
-    busiest_day: 'Sunday',
+    peak_usage_time: 'No data yet',
+    busiest_day: 'No data yet',
     timezone: 'Asia/Kolkata',
     hourly_distribution: {},
     weekly_distribution: {},
@@ -150,16 +150,18 @@ export default function OwnerPortal({
   // Check auth session
   useEffect(() => {
     let active = true;
-    apiFetch('/api/auth/session')
+    apiFetch('/api/auth/session-status')
       .then(async (res) => {
         if (!active) return;
         if (res.ok) {
           const data = await res.json();
-          setAuthSession(data);
-          setIsAuthenticated(true);
-        } else {
-          setIsAuthenticated(false);
+          if (data.authenticated && data.user) {
+            setAuthSession(data);
+            setIsAuthenticated(true);
+            return;
+          }
         }
+        setIsAuthenticated(false);
       })
       .catch(() => { if (active) setIsAuthenticated(false); })
       .finally(() => { if (active) setIsCheckingSession(false); });
@@ -385,8 +387,7 @@ export default function OwnerPortal({
           category,
           description,
           google_review_url: googleReviewUrl,
-          topics,
-          primary_accent: primaryAccent
+          topics
         })
       });
       if (res.status === 401) setIsAuthenticated(false);
@@ -833,7 +834,7 @@ export default function OwnerPortal({
 
                 <AdminKpi
                   label="Customer Rating"
-                  value={`${analytics.rating_overview?.average_rating || 5.0}★`}
+                  value={analytics.rating_overview?.average_rating != null ? `${analytics.rating_overview.average_rating}★` : '—'}
                   trend={`${analytics.rating_overview?.total_ratings || 0} ratings`}
                   trendDirection="neutral"
                   subtext="Average guest satisfaction score"
@@ -855,7 +856,7 @@ export default function OwnerPortal({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
               <AdminCard title="Peak Review Engagement Window" subtitle="Busiest interaction hour in local restaurant timezone">
                 <div style={{ fontSize: '26px', fontWeight: 700, color: '#174D3A', margin: '8px 0' }}>
-                  {analytics.peak_usage_time || '13:00 – 14:00'}
+                  {analytics.peak_usage_time || 'No data yet'}
                 </div>
                 <p style={{ fontSize: '13px', color: '#718078', margin: 0 }}>
                   Peak digital review assistant engagement window calculated from authentic scan logs.
@@ -864,7 +865,7 @@ export default function OwnerPortal({
 
               <AdminCard title="Busiest Day of Week" subtitle="Day with the highest recorded guest review activity">
                 <div style={{ fontSize: '26px', fontWeight: 700, color: '#C6A66B', margin: '8px 0' }}>
-                  {analytics.busiest_day || 'Sunday'}
+                  {analytics.busiest_day || 'No data yet'}
                 </div>
                 <p style={{ fontSize: '13px', color: '#718078', margin: 0 }}>
                   Day of the week with the greatest volume of customer review generations.
@@ -1017,26 +1018,18 @@ export default function OwnerPortal({
                 </div>
 
                 <div className="vraja-form-group">
-                  <label className="vraja-form-label">Primary Accent Color</label>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <input
-                      type="color"
-                      value={primaryAccent}
-                      onChange={(e) => setPrimaryAccent(e.target.value)}
-                      style={{
-                        width: '42px',
-                        height: '38px',
-                        padding: 0,
-                        border: '1px solid #E3E8E3',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                      }}
-                    />
-                    <AdminInput
-                      value={primaryAccent}
-                      onChange={(e) => setPrimaryAccent(e.target.value)}
-                      style={{ flex: 1 }}
-                    />
+                  <label className="vraja-form-label">Appearance &amp; Theme Control</label>
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid #E3E8E3',
+                      backgroundColor: '#FAF9F6',
+                      fontSize: '12.5px',
+                      color: '#5F6F66',
+                    }}
+                  >
+                    Theme colors and appearance ({primaryAccent}) are centrally managed by VAJRA AI Admin.
                   </div>
                 </div>
               </div>

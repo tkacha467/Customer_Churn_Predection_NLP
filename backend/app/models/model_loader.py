@@ -16,15 +16,27 @@ warnings.filterwarnings("ignore", message=".*RobertaForSequenceClassification.*"
 
 import time
 import threading
-from backend.app.config.settings import settings
+from backend.app.config.settings import settings, is_nlp_models_enabled
 
 _torch = None
 _hf_pipeline = None
 _ml_import_lock = threading.Lock()
 
 
+class NLPModelsDisabledError(RuntimeError):
+    """Raised centrally when PyTorch/Transformers/RoBERTa loading is attempted while ENABLE_NLP_MODELS=false."""
+
+
+def _require_nlp_models_enabled() -> None:
+    if not is_nlp_models_enabled():
+        raise NLPModelsDisabledError(
+            "Optional PyTorch/RoBERTa NLP models are disabled (ENABLE_NLP_MODELS=false)."
+        )
+
+
 def _ensure_ml_imports():
-    """Lazily imports PyTorch & Transformers only when real ML inference is actually requested."""
+    """Lazily imports PyTorch & Transformers only when NLP models are enabled and requested."""
+    _require_nlp_models_enabled()
     global _torch, _hf_pipeline
     if _torch is not None and _hf_pipeline is not None:
         return _torch, _hf_pipeline
@@ -52,7 +64,9 @@ class ModelLoader:
         self._lock = threading.Lock()
         
     def _load_sentiment(self):
+        _require_nlp_models_enabled()
         with self._lock:
+            _require_nlp_models_enabled()
             if self._sentiment_model is None:
                 t0 = time.time()
                 from pathlib import Path
@@ -88,7 +102,9 @@ class ModelLoader:
             return self._sentiment_model
 
     def _load_sarcasm(self):
+        _require_nlp_models_enabled()
         with self._lock:
+            _require_nlp_models_enabled()
             if self._sarcasm_model is None:
                 t0 = time.time()
                 try:
@@ -99,6 +115,8 @@ class ModelLoader:
                         framework="pt",
                         device=settings.models.device
                     )
+                except NLPModelsDisabledError:
+                    raise
                 except Exception as e:
                     print(f"Warning loading sarcasm model: {e}")
                     self._sarcasm_model = None
@@ -106,9 +124,11 @@ class ModelLoader:
             return self._sarcasm_model
 
     def get_sentiment(self):
+        _require_nlp_models_enabled()
         return self._load_sentiment()
         
     def get_sarcasm(self):
+        _require_nlp_models_enabled()
         return self._load_sarcasm()
 
 # Global singleton

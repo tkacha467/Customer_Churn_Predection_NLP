@@ -80,17 +80,15 @@ def test_phase2a_02_sidebar_destinations_and_svg_integration():
 
 
 def test_phase2a_03_header_actions_and_studio_launcher():
-    """Verify PortalHeader.jsx renders SVG icons, role pill, preview buttons, and Card Studio."""
+    """Verify PortalHeader.jsx renders SVG icons, role pill, and product preview buttons without separate Card Studio launcher."""
     header_file = PORTAL_DIR / "PortalHeader.jsx"
     assert header_file.exists(), "PortalHeader.jsx must exist"
     content = header_file.read_text(encoding="utf-8")
 
     assert "EyeIcon" in content
-    assert "CardStudioIcon" in content
     assert "vraja-portal-breadcrumbs" in content
     assert "vraja-header-role-pill" in content
-    assert "btn-card-studio" in content
-    assert "Card Studio ↗" in content
+    assert "Card Studio ↗" not in content
     assert "Preview Review Flow" in content
     assert "Preview Digital Card" in content
 

@@ -14,19 +14,19 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from Backend.app.main import app
-from Backend.app.core.database.storage import ReviewStore
-from Backend.app.core.auth.auth import _stores
-from Backend.app.api.service import review_service
-from Backend.app.core.tenants.google_reviews import google_review_manager
-from Backend.app.api.prompts import (
+from backend.app.main import app
+from backend.app.core.database.storage import ReviewStore
+from backend.app.core.auth.auth import _stores
+from backend.app.api.service import review_service
+from backend.app.core.tenants.google_reviews import google_review_manager
+from backend.app.api.prompts import (
     generate_candidate_ideas,
     humanize_review_draft,
     resolve_industry_id,
     extract_aspect_summary,
     pick_tasteful_emojis
 )
-from Backend.app.core.industry_registry import IndustryRegistry, CANONICAL_INDUSTRIES
+from backend.app.core.industry_registry import IndustryRegistry, CANONICAL_INDUSTRIES
 
 @pytest.fixture
 def a5_env(tmp_path, monkeypatch):
@@ -200,7 +200,10 @@ def test_analytics_direct_click_registered_and_stored(a5_env):
         assert row["tenant_id"] == "default_business"
 
 
-def test_analytics_google_clicks_aggregation_no_double_counting(a5_env):
+def test_analytics_google_clicks_aggregation_no_double_counting(a5_env, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("VAJRA_SIMULATE_PRODUCTION_EVENT", "1")
+    monkeypatch.setenv("ALLOW_LOCALHOST_CUSTOMER_ANALYTICS", "true")
     client, store = a5_env
     # Record 1 direct click and 1 redirect handoff event
     review_service.record_event("google_maps_direct_click", "sess-1", {"business_id": "default_business"})
@@ -277,11 +280,13 @@ def test_ai_quality_matrix_languages_and_ratings(ind_id, bname, aspects, rating)
             category=ind_id
         )
 
-        # Check script fidelity
+        # Check Romanized Latin fidelity for Hindi & Gujarati (zero Indic Unicode glyphs)
         if lang == "gujarati":
-            assert re.search(r'[\u0A80-\u0AFF]', draft), f"Gujarati script missing in: {draft}"
+            assert not re.search(r'[\u0A80-\u0AFF\u0900-\u097F]', draft), f"Unexpected Unicode script in Romanized Gujarati: {draft}"
+            assert any(w in draft.lower() for w in ["saras", "rahyo", "rahyu", "ane", "che", "khub", "apeksha", "sudhar", "hatu", "hati"]), f"Missing Romanized Gujarati cues in: {draft}"
         elif lang == "hindi":
-            assert re.search(r'[\u0900-\u097F]', draft), f"Devanagari script missing in: {draft}"
+            assert not re.search(r'[\u0A80-\u0AFF\u0900-\u097F]', draft), f"Unexpected Unicode script in Romanized Hindi: {draft}"
+            assert any(w in draft.lower() for w in ["bahut", "raha", "rahi", "aur", "yahan", "achha", "hain", "hai", "sudhar", "samanya"]), f"Missing Romanized Hindi cues in: {draft}"
         else:
             assert len(draft.split()) >= 6
 
@@ -350,14 +355,15 @@ def test_nastaghar_complete_regression(a5_env):
     assert data["industry_id"] == "restaurant"
     assert data["touchpoint_label"] == "Table Number"
 
-    # Check ideas in Gujarati
+    # Check ideas in Romanized Gujarati
     ideas_res = client.post("/api/reviews/ideas", json={
         "business_id": "default_business",
         "rating": 5,
-        "aspects": ["નાસ્તો", "ચા"],
+        "aspects": ["Breakfast", "Chai"],
         "language": "gujarati"
     })
     assert ideas_res.status_code == 200
     ideas = ideas_res.json()["ideas"]
-    assert "નાસ્તા ઘર" in ideas[0]["text"]
-    assert re.search(r'[\u0A80-\u0AFF]', ideas[0]["text"])
+    assert "Nasta Ghar" in ideas[0]["text"]
+    assert not re.search(r'[\u0A80-\u0AFF\u0900-\u097F]', ideas[0]["text"])
+    assert any(w in ideas[0]["text"].lower() for w in ["saras", "gamyo", "khub", "nashto", "cha"])

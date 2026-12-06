@@ -156,7 +156,8 @@ def test_02_manual_language_toggles_removed_from_setup():
     assert "supportedLanguages" not in setup_code
     assert "toggleLanguage" not in setup_code
     assert "Official Google Review URL / Place ID" in setup_code
-    assert "Primary Accent Color" in setup_code
+    assert "Platform-Managed Theme" in setup_code
+    assert 'type="color"' not in setup_code
     assert "Review Highlights & Aspects" in setup_code
 
 

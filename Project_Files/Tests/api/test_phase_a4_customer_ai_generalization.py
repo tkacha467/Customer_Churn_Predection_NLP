@@ -18,19 +18,19 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from Backend.app.main import app
-from Backend.app.core.database.storage import ReviewStore
-from Backend.app.core.auth.auth import _stores
-from Backend.app.api.service import review_service
-from Backend.app.core.tenants.google_reviews import google_review_manager
-from Backend.app.api.prompts import (
+from backend.app.main import app
+from backend.app.core.database.storage import ReviewStore
+from backend.app.core.auth.auth import _stores
+from backend.app.api.service import review_service
+from backend.app.core.tenants.google_reviews import google_review_manager
+from backend.app.api.prompts import (
     generate_candidate_ideas,
     humanize_review_draft,
     resolve_industry_id,
     extract_aspect_summary,
     pick_tasteful_emojis
 )
-from Backend.app.core.industry_registry import IndustryRegistry, CANONICAL_INDUSTRIES
+from backend.app.core.industry_registry import IndustryRegistry, CANONICAL_INDUSTRIES
 
 @pytest.fixture
 def test_env(tmp_path, monkeypatch):
@@ -212,57 +212,62 @@ def test_unclassified_fallback():
     assert "room" not in texts.lower()
 
 
-# ─── 6. NATIVE SCRIPT FIDELITY (GUJARATI & HINDI) ─────────────────────────────
+# ─── 6. ROMANIZED MULTILINGUAL FIDELITY (GUJARATI & HINDI IN LATIN SCRIPT) ───
+
+def _has_indic_unicode(text: str) -> bool:
+    return bool(re.search(r"[\u0900-\u097F\u0A80-\u0AFF]", text))
+
 
 def test_native_script_fidelity_gujarati():
     ideas = generate_candidate_ideas(
         rating=5,
-        aspects=["નાસ્તો", "ચા"],
+        aspects=["Breakfast", "Chai"],
         business_name="Nasta Ghar",
         language="gujarati",
         category="restaurant"
     )
     for idea in ideas:
         text = idea["text"]
-        # Must contain Gujarati Unicode characters (\u0A80-\u0AFF)
-        assert re.search(r'[\u0A80-\u0AFF]', text), f"Expected Gujarati script, got: {text}"
-        # Verify focus is in Gujarati
-        assert any(k in idea["focus"] for k in ["સ્વાભાવિક", "અભિવ્યક્તિપૂર્ણ", "વ્યક્તિગત"])
+        assert not _has_indic_unicode(text), f"Expected Romanized Gujarati (Latin script only), got: {text}"
+        assert any(w in text.lower() for w in ["saras", "gamy", "pasand", "ane", "ma", "nu", "rahyo"])
+        assert idea["focus"] in ("Short & Natural", "Medium & Expressive", "Detailed & Personal")
 
     draft = humanize_review_draft(
         rating=5,
-        aspects=["નાસ્તો", "ચા"],
-        user_note="ખૂબ સ્વાદિષ્ટ",
+        aspects=["Breakfast", "Chai"],
+        user_note="khub swadisht",
         business_name="Nasta Ghar",
         language="gujarati",
         category="restaurant"
     )
-    assert re.search(r'[\u0A80-\u0AFF]', draft)
+    assert not _has_indic_unicode(draft)
+    assert "khub swadisht" in draft.lower()
+    assert any(w in draft.lower() for w in ["saras", "rahyo", "ane", "lagyu"])
 
 
 def test_native_script_fidelity_hindi():
     ideas = generate_candidate_ideas(
         rating=5,
-        aspects=["कमरे की सफ़ाई", "स्टाफ"],
+        aspects=["Room Cleanliness", "Staff"],
         business_name="Grand Stay",
         language="hindi",
         category="hotel"
     )
     for idea in ideas:
         text = idea["text"]
-        # Must contain Devanagari Unicode characters (\u0900-\u097F)
-        assert re.search(r'[\u0900-\u097F]', text), f"Expected Devanagari script, got: {text}"
-        # Verify focus is in Hindi
-        assert any(k in idea["focus"] for k in ["स्वाभाविक", "स्पष्ट", "व्यक्तिगत"])
+        assert not _has_indic_unicode(text), f"Expected Romanized Hindi (Latin script only), got: {text}"
+        assert any(w in text.lower() for w in ["bahut", "achha", "pasand", "aur", "me", "ka", "raha", "shandar"])
+        assert idea["focus"] in ("Short & Natural", "Medium & Expressive", "Detailed & Personal")
 
     draft = humanize_review_draft(
         rating=5,
-        aspects=["कमरे की सफ़ाई"],
+        aspects=["Room Cleanliness"],
         business_name="Grand Stay",
         language="hindi",
         category="hotel"
     )
-    assert re.search(r'[\u0900-\u097F]', draft)
+    assert not _has_indic_unicode(draft)
+    assert any(w in draft.lower() for w in ["bahut", "achha", "raha", "aur", "shandar"])
 
 
 # ─── 7. RATING CALIBRATION & EMOJI RULES ──────────────────────────────────────
@@ -288,12 +293,14 @@ def test_nasta_ghar_preservation():
     ideas_gu = generate_candidate_ideas(
         rating=5, aspects=["Breakfast"], business_name="default_business", language="gujarati"
     )
-    assert "નાસ્તા ઘર" in ideas_gu[0]["text"]
+    assert "Nasta Ghar" in ideas_gu[0]["text"]
+    assert not _has_indic_unicode(ideas_gu[0]["text"])
 
     ideas_hi = generate_candidate_ideas(
         rating=5, aspects=["Breakfast"], business_name="default_business", language="hindi"
     )
-    assert "नाश्ता घर" in ideas_hi[0]["text"]
+    assert "Nasta Ghar" in ideas_hi[0]["text"]
+    assert not _has_indic_unicode(ideas_hi[0]["text"])
 
     ideas_en = generate_candidate_ideas(
         rating=5, aspects=["Breakfast"], business_name="default_business", language="english"
@@ -324,25 +331,29 @@ def test_public_review_link_terminology(test_env):
 
 
 def test_iso_language_codes_hi_and_gu_produce_native_script_without_culinary_emojis():
-    """Verify 'hi', 'hi-IN', 'gu', and 'gu-IN' produce Devanagari/Gujarati output without culinary emojis for gyms."""
+    """Verify 'hi', 'hi-IN', 'gu', and 'gu-IN' produce natural Romanized HI/GU without culinary emojis for gyms."""
     ideas_hi = generate_candidate_ideas(
         rating=5, aspects=["Equipment Quality"], business_name="Pulse Fitness", language="hi", category="fitness"
     )
-    assert re.search(r"[\u0900-\u097F]", ideas_hi[0]["text"])
+    assert not _has_indic_unicode(ideas_hi[0]["text"])
+    assert any(w in ideas_hi[0]["text"].lower() for w in ["bahut", "achha", "pasand", "shandar"])
     assert "🍳" not in ideas_hi[0]["text"] and "☕" not in ideas_hi[0]["text"]
 
     ideas_gu = generate_candidate_ideas(
         rating=5, aspects=["Equipment Quality"], business_name="Pulse Fitness", language="gu", category="fitness"
     )
-    assert re.search(r"[\u0A80-\u0AFF]", ideas_gu[0]["text"])
+    assert not _has_indic_unicode(ideas_gu[0]["text"])
+    assert any(w in ideas_gu[0]["text"].lower() for w in ["khub", "saras", "gamyo", "ane"])
     assert "🍳" not in ideas_gu[0]["text"] and "☕" not in ideas_gu[0]["text"]
 
     draft_hi = humanize_review_draft(
         rating=5, aspects=["Equipment Quality"], business_name="Pulse Fitness", language="hi-IN", category="fitness"
     )
-    assert re.search(r"[\u0900-\u097F]", draft_hi)
+    assert not _has_indic_unicode(draft_hi)
+    assert any(w in draft_hi.lower() for w in ["bahut", "achha", "raha", "shandar"])
 
     draft_gu = humanize_review_draft(
         rating=5, aspects=["Equipment Quality"], business_name="Pulse Fitness", language="gu-IN", category="fitness"
     )
-    assert re.search(r"[\u0A80-\u0AFF]", draft_gu)
+    assert not _has_indic_unicode(draft_gu)
+    assert any(w in draft_gu.lower() for w in ["khub", "saras", "rahyo", "ane"])

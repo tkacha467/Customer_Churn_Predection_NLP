@@ -18,8 +18,6 @@ export default function RestaurantModernUrban({ templateData, journeyState = {} 
     toggleTopic = () => {},
     personalNote = '',
     setPersonalNote = () => {},
-    touchpointLabel = 'Table',
-    touchpointValue = null,
     ideas = [],
     selectedIdeaId = null,
     onSelectIdea = () => {},
@@ -68,11 +66,6 @@ export default function RestaurantModernUrban({ templateData, journeyState = {} 
             <h1 style={{ fontSize: '1.9rem', fontWeight: 800, color: '#FFFFFF', margin: '0 0 6px 0', letterSpacing: '-0.5px' }}>
               {bizName}
             </h1>
-            {touchpointValue && (
-              <div style={{ fontSize: '0.82rem', color: '#94A3B8' }}>
-                {touchpointLabel}: <span style={{ color: neonLime, fontWeight: 700 }}>{touchpointValue}</span>
-              </div>
-            )}
           </header>
 
           {/* Segmented Pill Rating Selector */}

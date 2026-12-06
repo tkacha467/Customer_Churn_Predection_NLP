@@ -181,8 +181,12 @@ def test_05_preview_session_and_events_segregated_to_preview_table(client):
     assert not any(e.get("session_id") == session_id for e in prod_events)
 
 
-def test_06_owner_analytics_summary_never_polluted_by_preview_events(client):
+def test_06_owner_analytics_summary_never_polluted_by_preview_events(client, monkeypatch):
     """Owner analytics endpoint (/api/analytics) must reflect ONLY customer traffic."""
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("VAJRA_SIMULATE_PRODUCTION_EVENT", "1")
+    monkeypatch.setenv("ALLOW_LOCALHOST_CUSTOMER_ANALYTICS", "true")
+    monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "test-secret-32-chars-minimum-length-000")
     # 1. Record 1 customer 5-star rating
     s1 = client.post("/api/reviews/session", json={"business_id": "tenant_cafe"}).json()["session_id"]
     client.post("/api/reviews/events", json={
@@ -299,3 +303,41 @@ def test_10_preview_events_query_endpoint(client):
     assert res.status_code == 200
     events = res.json().get("events", [])
     assert any(e.get("event_name") == "language_selected" for e in events)
+
+
+def test_11_authenticated_session_bootstrap_without_owner_secret_in_local_env(client, monkeypatch):
+    """
+    Regression for HTTP 500 on POST /api/reviews/session when an authenticated admin/owner
+    opens a review page in local unconfigured mode without OWNER_SESSION_SECRET:
+      - Unconfigured/local mode omits optional preview_token and succeeds (200) while preserving
+        server-side traffic_source='internal_admin' / 'preview'.
+      - Production mode still fails closed (503, never 500).
+    """
+    admin_user = client.store.create_user("admin_preview_test@platform.test", "SuperSecurePassword123!", "Admin")
+    with client.store._connect() as db:
+        db.execute("UPDATE users SET is_platform_admin = 1 WHERE id = ?", (admin_user["id"],))
+        db.commit()
+    raw_token = make_session(user_id=admin_user["id"], tenant_id="tenant_cafe")
+    client.cookies.set(OWNER_COOKIE, raw_token)
+
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.delenv("OWNER_SESSION_SECRET", raising=False)
+
+    res_local = client.post(
+        "/api/reviews/session",
+        json={"business_id": "tenant_cafe", "table_number": "Walk-in", "dining_type": "dine_in"},
+    )
+    assert res_local.status_code == 200, res_local.text
+    data_local = res_local.json()
+    assert data_local["traffic_source"] == "internal_admin"
+    assert data_local["is_preview"] is True
+    assert data_local["preview_token"] is None
+    assert data_local["customer_session_token"]
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    res_prod = client.post(
+        "/api/reviews/session",
+        json={"business_id": "tenant_cafe", "table_number": "Walk-in", "dining_type": "dine_in"},
+        headers={"Origin": "http://localhost:5173"},
+    )
+    assert res_prod.status_code == 503

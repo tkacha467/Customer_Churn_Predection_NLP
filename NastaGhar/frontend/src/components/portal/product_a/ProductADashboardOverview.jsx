@@ -396,7 +396,9 @@ export function ProductADashboardOverview({
         </div>
       )}
 
-      {/* 2. Four Main KPI Cards */}
+      {/* 2. Four Main KPI Cards & Details (hidden when API fails to prevent showing false zeros) */}
+      {!errorMsg && (
+        <>
       <div className="vraja-kpi-grid" data-testid="dashboard-kpi-grid" style={{ marginTop: 24 }}>
         {/* KPI 1: QR Sessions */}
         <div className="vraja-kpi-card" data-testid="kpi-qr-sessions">
@@ -475,6 +477,30 @@ export function ProductADashboardOverview({
           <strong>Data Integrity Notice:</strong> Review-system usage reflects digital review assistant interactions and must never be represented as actual dining footfall. Google Review link clicks represent customer journeys directed to Google Maps; they do not represent confirmed published reviews.
         </div>
       </div>
+
+      {/* Historical Provenance Disclosure for Unverified Legacy Records */}
+      {analytics?.provenance_summary?.has_unverified_historical_data && (
+        <div
+          role="note"
+          data-testid="historical-provenance-warning"
+          style={{
+            marginTop: 12,
+            padding: '12px 16px',
+            backgroundColor: '#FEF7E6',
+            border: '1px solid #F9DF9C',
+            borderRadius: '10px',
+            color: '#945B09',
+            fontSize: '13px',
+            lineHeight: 1.5,
+          }}
+        >
+          <strong>Historical Provenance Notice:</strong>{' '}
+          {analytics.provenance_summary.historical_warning ||
+            'Historical records created before server-side event provenance tracking have unknown origin and are not confirmed customer activity.'}{' '}
+          ({analytics.provenance_summary.historical_unknown_events} unverified legacy event
+          {analytics.provenance_summary.historical_unknown_events === 1 ? '' : 's'} in range.)
+        </div>
+      )}
 
       {/* 3. Review Activity Trend & Recent Customer Activity Feed */}
       <div className="vraja-dashboard-split" style={{ marginTop: 24 }}>
@@ -684,6 +710,8 @@ export function ProductADashboardOverview({
           </button>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

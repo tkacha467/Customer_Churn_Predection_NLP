@@ -32,6 +32,17 @@ def normalize_tenant_id(tenant_id: Optional[str]) -> Optional[str]:
     return tid
 
 
+def assert_not_production_db(db_path: Path | str) -> None:
+    """Safety guard for audit/test scripts: fails immediately if pointed at the real customer SQLite file."""
+    resolved = Path(db_path).expanduser().resolve()
+    prod_db = (Path(__file__).resolve().parents[4] / "Project_Files" / "Data" / "nasta-ghar" / "reviews.sqlite3").resolve()
+    if resolved == prod_db:
+        raise RuntimeError(
+            f"Refusing to run test/audit write operation against production-development database: {resolved}. "
+            "Use an isolated temporary database via REVIEW_DB_PATH."
+        )
+
+
 def set_secure_file_permissions(file_path: Path | str) -> None:
     """
     Applies restrictive permissions (0600: read/write by owner only) on POSIX systems (SEC-03).
@@ -95,6 +106,10 @@ class ReviewStore:
 
         from backend.app.core.database.template_storage import TemplateRepository
         self.template_repo = TemplateRepository(self._connect)
+        from backend.app.core.database.review_studio_storage import ReviewStudioRepository
+        self.studio_repo = ReviewStudioRepository(self._connect)
+        from backend.app.core.database.review_content_storage import ReviewContentRepository
+        self.content_repo = ReviewContentRepository(self._connect)
 
     def _init_dev_test_db(self, db) -> None:
         """
@@ -318,6 +333,13 @@ class ReviewStore:
         init_template_schema(db)
         seed_default_templates(db)
 
+        from backend.app.core.database.review_studio_storage import init_studio_schema, seed_studio_catalog
+        init_studio_schema(db)
+        seed_studio_catalog(db)
+
+        from backend.app.core.database.review_content_storage import init_review_content_schema
+        init_review_content_schema(db)
+
     def _validate_authoritative_schema(self, db, env: str) -> None:
         """
         In staging, production, and unconfigured environments, performs strict read-only
@@ -481,6 +503,10 @@ class ReviewStore:
 
         from backend.app.core.database.template_storage import TemplateRepository
         self.template_repo = TemplateRepository(self._connect)
+        from backend.app.core.database.review_studio_storage import ReviewStudioRepository
+        self.studio_repo = ReviewStudioRepository(self._connect)
+        from backend.app.core.database.review_content_storage import ReviewContentRepository
+        self.content_repo = ReviewContentRepository(self._connect)
 
     def _validate_template_subsystem_schema(self, db, env: str) -> None:
         """
@@ -1821,8 +1847,14 @@ class ReviewStore:
         if not existing:
             return None
 
+        from backend.app.api.document_storage import normalize_document_type
+
         display_name = updates.get("display_name") if updates.get("display_name") is not None else existing["display_name"]
-        document_type = updates.get("document_type") if updates.get("document_type") is not None else existing["document_type"]
+        document_type = (
+            normalize_document_type(updates["document_type"])
+            if updates.get("document_type") is not None
+            else existing["document_type"]
+        )
         is_published = int(updates["is_published"]) if updates.get("is_published") is not None else (1 if existing["is_published"] else 0)
         now = time.time()
 

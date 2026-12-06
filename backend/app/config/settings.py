@@ -26,3 +26,19 @@ class AppSettings(BaseModel):
 
 # Global settings instance
 settings = AppSettings()
+
+
+def is_nlp_models_enabled() -> bool:
+    """
+    Controls whether optional PyTorch/Transformers/RoBERTa NLP model inference
+    and lazy model loading are enabled across all endpoints and startup hooks.
+    Defaults to True to preserve normal deployments; set ENABLE_NLP_MODELS=false
+    for low-memory (<= 1 GB RAM) deployments so no endpoint can load PyTorch or RoBERTa.
+    """
+    raw = os.getenv("ENABLE_NLP_MODELS")
+    if raw is None or not raw.strip():
+        return True
+    norm = raw.strip().lower()
+    if norm in ("false", "0", "no", "off"):
+        return False
+    return True

@@ -1,15 +1,16 @@
 import { usePortalSession } from './PortalSessionContext';
-import { EyeIcon, CardStudioIcon } from './PortalIcons';
+import { EyeIcon } from './PortalIcons';
 
 const TAB_TITLES = {
   overview: 'Dashboard Overview',
   profile: 'Shared Business Profile & Logo',
   'reviews-setup': 'Review Setup & Keyword Aspects',
+  'reviews-content': 'Offerings & Review Aspects',
   'reviews-analytics': 'Review Activity & Authentic Analytics',
   'reviews-inbox': 'Private Feedback Management Inbox',
-  'card-editor': 'Digital Business Card Studio',
-  'card-links': 'Documents & Custom Action Links',
-  'card-publish': 'Card Visibility & QR Publication',
+  'card-editor': 'Digital Business Card Details & Contact',
+  'card-links': 'WhatsApp, Social & Featured Links',
+  'card-publish': 'PDF Documents & Card Publishing',
   settings: 'Account Settings & Credentials',
 };
 
@@ -18,7 +19,6 @@ export function PortalHeader({
   onOpenMobileNav,
   onPreviewReview,
   onPreviewCard,
-  onLaunchCardStudio,
 }) {
   const {
     activeTenant,
@@ -49,7 +49,7 @@ export function PortalHeader({
 
         {/* Dynamic Breadcrumbs */}
         <nav className="vraja-portal-breadcrumbs" aria-label="Breadcrumb">
-          <span className="breadcrumb-root">VRAJA AI</span>
+          <span className="breadcrumb-root">VAJRA AI</span>
           <span className="breadcrumb-sep">/</span>
           <span className="breadcrumb-tenant">
             {businessName}
@@ -73,7 +73,7 @@ export function PortalHeader({
             <button
               type="button"
               className="vraja-header-preview-btn btn-review"
-              onClick={onPreviewReview}
+              onClick={() => onPreviewReview?.(activeTenant?.id)}
               title="Launch Public Review Experience"
             >
               <span className="btn-icon">
@@ -84,32 +84,17 @@ export function PortalHeader({
           )}
 
           {hasEntitlement('digital_card') && (
-            <>
-              {onLaunchCardStudio && (
-                <button
-                  type="button"
-                  className="vraja-header-preview-btn btn-card-studio"
-                  onClick={onLaunchCardStudio}
-                  title="Launch Digital Business Card Studio"
-                >
-                  <span className="btn-icon">
-                    <CardStudioIcon size={14} />
-                  </span>
-                  <span className="btn-label">Card Studio ↗</span>
-                </button>
-              )}
-              <button
-                type="button"
-                className="vraja-header-preview-btn btn-card"
-                onClick={onPreviewCard}
-                title="Launch Public Digital Business Card"
-              >
-                <span className="btn-icon">
-                  <EyeIcon size={14} />
-                </span>
-                <span className="btn-label">Preview Digital Card</span>
-              </button>
-            </>
+            <button
+              type="button"
+              className="vraja-header-preview-btn btn-card"
+              onClick={() => onPreviewCard?.(activeTenant?.id)}
+              title="Launch Public Digital Business Card"
+            >
+              <span className="btn-icon">
+                <EyeIcon size={14} />
+              </span>
+              <span className="btn-label">Preview Digital Card</span>
+            </button>
           )}
         </div>
       </div>

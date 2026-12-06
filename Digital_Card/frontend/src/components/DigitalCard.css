@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VRAJA AI — Digital Business Card (Product B)
+   VAJRA AI — Digital Business Card (Product B)
    Fully Responsive Multi-Device Stylesheet
    Supports: Small Phones (<=360px), Modern Phones (375-430px),
              Foldables & Tablets (600-959px), Laptops & Desktops (>=960px),
@@ -117,8 +117,8 @@
   height: 82px;
   border-radius: 50%;
   padding: 3px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.15));
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(135deg, var(--vcard-accent, rgba(255, 255, 255, 0.6)), rgba(255, 255, 255, 0.25));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--vcard-accent-border, rgba(255, 255, 255, 0.2));
   margin-top: 6px;
   margin-bottom: 12px;
   display: flex;
@@ -178,9 +178,9 @@ header.vcard-redesign-header h1.vcard-biz-title {
 /* Category Badge */
 .vcard-category-badge {
   display: inline-block;
-  background: rgba(21, 86, 154, 0.6);
-  border: 1px solid rgba(142, 197, 252, 0.35);
-  color: #dbeafe;
+  background: var(--vcard-accent-soft, rgba(21, 86, 154, 0.6));
+  border: 1px solid var(--vcard-accent-border, rgba(142, 197, 252, 0.35));
+  color: #f8fafc;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
@@ -256,6 +256,14 @@ header.vcard-redesign-header h1.vcard-biz-title {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   width: 100%;
+}
+
+.vcard-social-grid--cols-1 {
+  grid-template-columns: 1fr;
+}
+
+.vcard-social-grid--cols-2 {
+  grid-template-columns: repeat(2, 1fr);
 }
 
 .vcard-social-tile {
@@ -418,6 +426,16 @@ header.vcard-redesign-header h1.vcard-biz-title {
   box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.5), 0 6px 16px -3px rgba(22, 163, 74, 0.42);
 }
 
+.vcard-action-icon-circle.whatsapp-group {
+  background: linear-gradient(145deg, #2dd4bf 0%, #0d9488 100%);
+  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.5), 0 6px 16px -3px rgba(13, 148, 136, 0.42);
+}
+
+.vcard-action-icon-circle.website {
+  background: linear-gradient(145deg, var(--vcard-accent, #6366f1) 0%, #1d4ed8 100%);
+  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.5), 0 6px 16px -3px var(--vcard-accent-shadow, rgba(79, 70, 229, 0.42));
+}
+
 .vcard-action-icon-circle svg {
   width: 22px;
   height: 22px;
@@ -486,6 +504,102 @@ header.vcard-redesign-header h1.vcard-biz-title {
   background: #f0fdf4;
   color: #16a34a;
   border: 1px solid #dcfce7;
+}
+
+.vcard-action-badge.teal {
+  background: #f0fdfa;
+  color: #0f766e;
+  border: 1px solid #ccfbf1;
+}
+
+.vcard-action-badge.indigo {
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #e0e7ff;
+}
+
+/* ==========================================================================
+   3B. CUSTOM EXTERNAL LINKS SECTION
+   ========================================================================== */
+.vcard-section-links {
+  width: 100%;
+}
+
+.vcard-custom-links-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  width: 100%;
+}
+
+.vcard-custom-link-row {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: #0f172a;
+  box-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.05);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.vcard-custom-link-row:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.12);
+  border-color: var(--vcard-accent-border, #93c5fd);
+}
+
+.vcard-custom-link-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--vcard-accent-soft, rgba(7, 139, 255, 0.12));
+  color: var(--vcard-accent, #078BFF);
+  border: 1px solid var(--vcard-accent-border, rgba(7, 139, 255, 0.25));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vcard-custom-link-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vcard-custom-link-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vcard-custom-link-domain {
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vcard-custom-link-arrow {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--vcard-accent, #078BFF);
+  flex-shrink: 0;
 }
 
 /* Product A Review Action Banner */
@@ -589,8 +703,8 @@ header.vcard-redesign-header h1.vcard-biz-title {
 }
 
 .vcard-directions-btn {
-  background: #15569A;
-  color: #ffffff;
+  background: var(--vcard-accent, #15569A);
+  color: var(--vcard-accent-contrast, #ffffff);
   border-radius: 14px;
   padding: 12px 16px;
   font-size: clamp(12.5px, 3vw, 13.5px);
@@ -602,7 +716,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
   text-decoration: none;
   border: none;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(21, 86, 154, 0.25);
+  box-shadow: 0 4px 12px var(--vcard-accent-shadow, rgba(21, 86, 154, 0.25));
   transition: all 0.15s ease;
   -webkit-tap-highlight-color: transparent;
   min-height: 44px;
@@ -611,8 +725,8 @@ header.vcard-redesign-header h1.vcard-biz-title {
 }
 
 .vcard-directions-btn:hover {
-  background: #102D52;
-  box-shadow: 0 6px 16px rgba(16, 45, 82, 0.3);
+  filter: brightness(0.92);
+  box-shadow: 0 6px 16px var(--vcard-accent-shadow, rgba(16, 45, 82, 0.3));
 }
 
 .vcard-directions-btn:active {
@@ -1126,6 +1240,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
     grid-template-columns: 1fr 1fr;
     grid-template-areas:
       "actions actions"
+      "links links"
       "social location";
     gap: 28px;
   }
@@ -1134,9 +1249,18 @@ header.vcard-redesign-header h1.vcard-biz-title {
     grid-area: actions;
   }
 
-  /* 4 Actions in a single horizontal row on laptop screens */
+  .vcard-section-links {
+    grid-area: links;
+  }
+
+  .vcard-custom-links-list {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+
+  /* Responsive Action Tiles on Desktop */
   .vcard-actions-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
     gap: 16px;
   }
 
@@ -1305,6 +1429,11 @@ header.vcard-redesign-header h1.vcard-biz-title {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
+}
+
+.preview-device-shell .vcard-custom-links-list,
+.editor-preview-modal-body .vcard-custom-links-list {
+  grid-template-columns: 1fr;
 }
 
 .preview-device-shell .vcard-action-tile,

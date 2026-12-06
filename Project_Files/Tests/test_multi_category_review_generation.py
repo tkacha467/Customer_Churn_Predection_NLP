@@ -87,6 +87,20 @@ def _has_gujarati(text: str) -> bool:
     return any(0x0A80 <= ord(c) <= 0x0AFF for c in text)
 
 
+def _is_romanized_hindi(text: str) -> bool:
+    if _has_devanagari(text) or _has_gujarati(text):
+        return False
+    low = f" {text.lower()} "
+    return any(tok in low for tok in (" aur ", " raha", " rahi", " hain", " hai", " bahut", " achha", " sudhar", " thik", " yahan ", " me "))
+
+
+def _is_romanized_gujarati(text: str) -> bool:
+    if _has_devanagari(text) or _has_gujarati(text):
+        return False
+    low = f" {text.lower()} "
+    return any(tok in low for tok in (" ane ", " rahyo", " rahyu", " che", " khub ", " saras", " sudhar", " thik", " ahi ", " ma ", " gamyo"))
+
+
 @pytest.mark.parametrize("rating", [1, 2, 3, 4, 5])
 @pytest.mark.parametrize("language", ["english", "hindi", "gujarati"])
 @pytest.mark.parametrize(
@@ -119,9 +133,12 @@ def test_dictionary_multi_category_all_ratings_all_languages_all_ideas(rating, l
         cov = evaluate_category_coverage(txt, aspects, language)
         assert cov["all_covered"], f"Missing {cov['missing']} in {idea['id']} ({language}, r={rating}): {txt}"
         if language == "hindi":
-            assert _has_devanagari(txt)
+            assert _is_romanized_hindi(txt), f"Expected Romanized Hindi (Latin script), got: {txt}"
         elif language == "gujarati":
-            assert _has_gujarati(txt)
+            assert _is_romanized_gujarati(txt), f"Expected Romanized Gujarati (Latin script), got: {txt}"
+
+    wc = [len(i["text"].split()) for i in ideas]
+    assert wc[0] < wc[1] < wc[2], f"Expected strictly increasing Short < Medium < Detailed word counts, got {wc}"
 
     rev = compose_dictionary_review(
         rating=rating,
@@ -165,23 +182,23 @@ def test_coffee_never_becomes_coffee_and_tea_and_no_unselected_topics():
 
 
 def test_multilingual_category_translation_purity_no_mixed_english_labels():
-    """Known topics in Hindi and Gujarati must not leak untranslated English labels or Roman transliteration."""
+    """Known topics in Romanized Hindi and Gujarati translate cleanly without Devanagari/Gujarati Unicode or raw English labels."""
     aspects = ["Food Quality", "Service Speed", "Cleanliness", "Ambiance & Seating", "Value for Money"]
 
     hi_ideas = compose_dictionary_ideas(rating=5, aspects=aspects, business_name="Nasta Ghar", language="hindi", industry_id="restaurant")
     for it in hi_ideas:
         txt = it["text"]
+        assert not _has_devanagari(txt) and not _has_gujarati(txt)
         for eng_label in aspects:
-            assert eng_label.lower() not in txt.lower(), f"Untranslated English '{eng_label}' in Hindi: {txt}"
+            assert eng_label.lower() not in txt.lower(), f"Untranslated English '{eng_label}' in Romanized Hindi: {txt}"
         assert evaluate_category_coverage(txt, aspects, "hindi")["all_covered"]
 
     gu_ideas = compose_dictionary_ideas(rating=5, aspects=aspects, business_name="Nasta Ghar", language="gujarati", industry_id="restaurant")
     for it in gu_ideas:
         txt = it["text"]
+        assert not _has_devanagari(txt) and not _has_gujarati(txt)
         for eng_label in aspects:
-            assert eng_label.lower() not in txt.lower(), f"Untranslated English '{eng_label}' in Gujarati: {txt}"
-        # Reject Roman Gujarati signature words
-        assert "khub j" not in txt.lower() and "mulakat" not in txt.lower()
+            assert eng_label.lower() not in txt.lower(), f"Untranslated English '{eng_label}' in Romanized Gujarati: {txt}"
         assert evaluate_category_coverage(txt, aspects, "gujarati")["all_covered"]
 
 
@@ -384,12 +401,12 @@ def test_service_cloud_incomplete_coverage_triggers_bounded_retry_then_determini
 
 
 def test_local_llm_provider_multi_category_direct():
-    """LocalLLMProvider handles 0..20 categories directly across EN/HI/GU."""
+    """LocalLLMProvider handles 0..20 categories directly across EN/HI/GU in Latin script."""
     loc = LocalLLMProvider()
     aspects = ["Breakfast", "Coffee", "Friendly Staff", "Cleanliness"]
     res_hi = loc.generate_review(rating=5, aspects=aspects, business_name="Nasta Ghar", language="hindi", industry_id="restaurant")
     assert res_hi["provider"] == "local-hospitality-engine"
-    assert _has_devanagari(res_hi["review"])
+    assert _is_romanized_hindi(res_hi["review"])
     assert evaluate_category_coverage(res_hi["review"], aspects, "hindi")["all_covered"]
 
 

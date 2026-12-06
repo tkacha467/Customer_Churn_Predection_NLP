@@ -256,7 +256,6 @@ def test_03_canonical_update_reflected_in_both_products(sync_setup):
         "category": "Artisanal Roastery",
         "branch_name": "Jubilee Flagship",
         "description": "Freshly roasted single origins and European breakfasts.",
-        "brand_accent": "#059669",
     }
     put_resp = owner_client.put("/api/businesses/tenant_alpha/shared-profile", json=update_payload)
     assert put_resp.status_code == 200, put_resp.text
@@ -332,6 +331,7 @@ def test_05_product_b_settings_untouched_after_shared_profile_update(sync_setup)
 def test_06_legacy_product_a_config_syncs_to_canonical_profile(sync_setup):
     """Legacy Product A POST /businesses/{id}/config synchronizes shared fields to business_profiles."""
     owner_client = sync_setup["owner_alpha_client"]
+    admin_client = sync_setup["admin_client"]
     unauth_client = sync_setup["unauth_client"]
     store = sync_setup["store"]
 
@@ -341,11 +341,14 @@ def test_06_legacy_product_a_config_syncs_to_canonical_profile(sync_setup):
         "branch": "Metro Square",
         "category": "Bistro & Bakery",
         "description": "Fresh artisan bakes and sourdough daily.",
-        "primary_accent": "#ea580c",
         "topics": ["Artisan Bakes", "Flat White", "Ambience"],
     }
     resp = owner_client.post("/api/businesses/tenant_alpha/config", json=cfg_payload)
     assert resp.status_code == 200, resp.text
+    assert admin_client.put(
+        "/api/platform/tenants/tenant_alpha/appearance",
+        json={"review_primary_accent": "#ea580c"},
+    ).status_code == 200
     data = resp.json()
     assert data["business_name"] == "Alpha Specialty Bistro"
     assert data["branch"] == "Metro Square"
@@ -367,6 +370,7 @@ def test_06_legacy_product_a_config_syncs_to_canonical_profile(sync_setup):
 def test_07_legacy_product_b_profile_syncs_to_canonical_and_product_a(sync_setup):
     """Legacy Product B PUT /businesses/{id}/profile updates canonical profile and reflects in Product A."""
     owner_client = sync_setup["owner_alpha_client"]
+    admin_client = sync_setup["admin_client"]
     unauth_client = sync_setup["unauth_client"]
 
     profile_payload = {
@@ -374,14 +378,17 @@ def test_07_legacy_product_b_profile_syncs_to_canonical_and_product_a(sync_setup
         "category": "Cafe & Eatery",
         "branch_name": "Riverfront Walk",
         "description": "Riverfront views and micro-batch roasts.",
-        "background_preset": "modern_slate",
-        "overlay_opacity": 0.90,
     }
     resp = owner_client.put("/api/businesses/tenant_alpha/profile", json=profile_payload)
     assert resp.status_code == 200, resp.text
+    app_resp = admin_client.put(
+        "/api/platform/tenants/tenant_alpha/appearance",
+        json={"background_preset": "modern_slate", "overlay_opacity": 0.90},
+    )
+    assert app_resp.status_code == 200
     data = resp.json()
     assert data["display_name"] == "Alpha Artisan Collective"
-    assert data["background_preset"] == "modern_slate"
+    assert app_resp.json()["background_preset"] == "modern_slate"
 
     # Product A review link must immediately reflect the updated shared name and category
     a_link = unauth_client.get("/api/businesses/tenant_alpha/review-link").json()

@@ -2,7 +2,7 @@ import re
 from urllib.parse import urlsplit
 import zoneinfo
 from pydantic import BaseModel, Field, field_validator, ConfigDict
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 
 class ReviewIdeaItem(BaseModel):
     id: str
@@ -242,6 +242,7 @@ class OwnerLoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=256)
     tenant_id: Optional[str] = Field(default=None, max_length=100)
     turnstile_token: Optional[str] = Field(default=None, max_length=4096, description="Cloudflare Turnstile verification token")
+    session_scope: Optional[Literal["owner", "admin"]] = Field(default=None, description="Optional UI session scope ('owner' or 'admin') for cookie isolation")
 
 class UserResponse(BaseModel):
     id: str
@@ -519,7 +520,6 @@ class PublicDigitalCardResponse(BaseModel):
     display_name: str = ""
     category: str = ""
     description: str = ""
-    primary_accent: str = "#f97316"
     tagline: str = ""
     opening_hours: str = ""
     welcome_message: str = ""
@@ -663,5 +663,81 @@ class SharedBusinessLogoUploadResponse(BaseModel):
     sha256: str
 
 
+# ---------------------------------------------------------------------------
+# Platform Admin Exclusive Business Appearance Schemas (Products A & B)
+# ---------------------------------------------------------------------------
 
+def _validate_optional_hex_color(v: Optional[str], field_label: str) -> Optional[str]:
+    if v is None:
+        return None
+    clean = v.strip()
+    if clean == "":
+        return ""
+    if not re.match(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$", clean):
+        raise ValueError(f"{field_label} must be a valid hex color string (e.g. #174D3A or #F00).")
+    return clean
+
+
+class TenantAppearanceResponse(BaseModel):
+    tenant_id: str
+    business_name: str
+    entitlements: List[str] = Field(default_factory=list)
+    review_primary_accent: str = "#f97316"
+    card_primary_accent: str = "#078BFF"
+    brand_accent: Optional[str] = None
+    background_preset: str = "default_navy"
+    overlay_opacity: float = 0.75
+    cover_image_path: str = ""
+    logo_path: str = ""
+    is_published: bool = False
+    updated_at: float = 0.0
+
+
+class TenantAppearanceUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    review_primary_accent: Optional[str] = Field(default=None, max_length=50)
+    card_primary_accent: Optional[str] = Field(default=None, max_length=50)
+    brand_accent: Optional[str] = Field(default=None, max_length=50)
+    background_preset: Optional[str] = Field(default=None, max_length=100)
+    overlay_opacity: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    cover_image_path: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("review_primary_accent")
+    @classmethod
+    def validate_review_accent(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_hex_color(v, "review_primary_accent")
+
+    @field_validator("card_primary_accent")
+    @classmethod
+    def validate_card_accent(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_hex_color(v, "card_primary_accent")
+
+    @field_validator("brand_accent")
+    @classmethod
+    def validate_brand_accent_field(cls, v: Optional[str]) -> Optional[str]:
+        res = _validate_optional_hex_color(v, "brand_accent")
+        return None if res == "" else res
+
+    @field_validator("background_preset")
+    @classmethod
+    def validate_background_preset_field(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        clean = v.strip()
+        if clean and not re.match(r"^[a-zA-Z0-9_-]{1,100}$", clean):
+            raise ValueError("Invalid background_preset identifier.")
+        return clean
+
+    @field_validator("cover_image_path")
+    @classmethod
+    def validate_cover_image_path_field(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        clean = v.strip()
+        if not clean:
+            return ""
+        if clean.startswith("/") and not clean.startswith("//"):
+            return clean
+        return normalize_url(clean)
 

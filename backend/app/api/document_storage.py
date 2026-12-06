@@ -20,8 +20,15 @@ VALID_DOCUMENT_TYPES = {
     "drinks_menu",
     "brochure",
     "catalogue",
+    "service_guide",
     "other",
 }
+
+
+def normalize_document_type(raw_type: Optional[str]) -> str:
+    """Normalizes document category to a supported value, defaulting unknown values to 'other'."""
+    norm = str(raw_type or "").strip().lower()
+    return norm if norm in VALID_DOCUMENT_TYPES else "other"
 
 # Strict 10 MiB upload limit per document
 MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024
@@ -110,9 +117,7 @@ class DocumentStorageService:
         if not content.startswith(b"%PDF-"):
             raise ValueError("Invalid document signature: File must be a valid PDF document starting with '%PDF-'.")
 
-        norm_type = document_type.strip().lower()
-        if norm_type not in VALID_DOCUMENT_TYPES:
-            norm_type = "other"
+        norm_type = normalize_document_type(document_type)
 
         # 2. Directory & filename preparation
         tenant_dir = self._resolve_tenant_dir(tenant_id)

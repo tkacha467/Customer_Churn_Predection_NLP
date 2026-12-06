@@ -1,0 +1,33 @@
+# PROPOSED systemd unit: /etc/systemd/system/vajra-backend.service
+[Unit]
+Description=VAJRA AI FastAPI Backend (Single Worker, Low-Memory Mode)
+After=network-online.target vajra-valkey.service
+Requires=vajra-valkey.service
+
+[Service]
+Type=simple
+User=vajra
+Group=vajra
+WorkingDirectory=/opt/vajra/app
+EnvironmentFile=/etc/vajra/staging.env
+ExecStart=/opt/vajra/app/.venv/bin/uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=5s
+StartLimitIntervalSec=120
+StartLimitBurst=5
+TimeoutStopSec=15s
+
+# Guard against unexpected memory runaway on 1 GB RAM VM
+MemoryHigh=450M
+MemoryMax=550M
+
+StandardOutput=append:/var/log/vajra/backend.log
+StandardError=append:/var/log/vajra/backend-error.log
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/vajra/staging /var/log/vajra
+
+[Install]
+WantedBy=multi-user.target

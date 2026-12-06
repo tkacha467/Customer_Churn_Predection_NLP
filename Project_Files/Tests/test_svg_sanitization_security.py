@@ -468,17 +468,24 @@ def test_png_and_jpeg_uploads_unaffected(svg_test_env):
     assert serve_png.status_code == 200
     assert serve_png.content == SAMPLE_PNG_BYTES
 
-    # 2. JPEG Upload
+    # 2. JPEG Upload (owner logo) & Cover rejection for owner
     res_jpg = owner_client.post(
         "/api/businesses/tenant_alpha/images",
-        data={"image_type": "cover"},
-        files={"file": ("cover.jpg", SAMPLE_JPEG_BYTES, "image/jpeg")},
+        data={"image_type": "logo"},
+        files={"file": ("logo.jpg", SAMPLE_JPEG_BYTES, "image/jpeg")},
     )
     assert res_jpg.status_code == 200
     assert res_jpg.json()["mime_type"] == "image/jpeg"
     serve_jpg = client.get(res_jpg.json()["image_url"])
     assert serve_jpg.status_code == 200
     assert serve_jpg.content == SAMPLE_JPEG_BYTES
+
+    res_cov_forbidden = owner_client.post(
+        "/api/businesses/tenant_alpha/images",
+        data={"image_type": "cover"},
+        files={"file": ("cover.jpg", SAMPLE_JPEG_BYTES, "image/jpeg")},
+    )
+    assert res_cov_forbidden.status_code == 403
 
 
 def test_pdf_document_upload_unaffected(svg_test_env):

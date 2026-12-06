@@ -1254,6 +1254,9 @@ def test_unknown_uuid_accepted_for_raw_telemetry_but_excluded_from_conversion(tm
     review_service._dedup_cache.clear()
     review_service._rate_limits.clear()
     _setup_test_tenant(store, "telemetry_biz")
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("VAJRA_SIMULATE_PRODUCTION_EVENT", "1")
+    monkeypatch.setenv("ALLOW_LOCALHOST_CUSTOMER_ANALYTICS", "true")
 
     unknown_sid = str(uuid.uuid4())
 

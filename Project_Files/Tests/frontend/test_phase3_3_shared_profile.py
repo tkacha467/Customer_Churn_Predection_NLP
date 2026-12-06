@@ -192,6 +192,7 @@ def test_01_get_shared_profile_returns_all_canonical_fields(test_env):
 def test_02_owner_can_update_canonical_profile(test_env):
     """Owner can update canonical shared profile fields via PUT."""
     client = make_client(test_env["owner_id"], "tenant-alpha", test_env["store"])
+    # 2. Authorized owner PUT updates canonical profile fields (without protected brand_accent)
     update_payload = {
         "display_name": "Alpha Gourmet Kitchen",
         "category": "Contemporary Indian",
@@ -204,7 +205,6 @@ def test_02_owner_can_update_canonical_profile(test_env):
         "website_url": "https://alphagourmet.com",
         "opening_hours": "12:00 PM - 11:30 PM",
         "map_url": "https://maps.google.com/?cid=456",
-        "brand_accent": "#C6A66B",
         "timezone": "Asia/Kolkata",
     }
     resp = client.put("/api/businesses/tenant-alpha/shared-profile", json=update_payload)
@@ -212,13 +212,16 @@ def test_02_owner_can_update_canonical_profile(test_env):
     updated = resp.json()
 
     assert updated["display_name"] == "Alpha Gourmet Kitchen"
-    assert updated["brand_accent"] == "#C6A66B"
+    assert updated["brand_accent"] == "#174D3A"
     assert updated["category"] == "Contemporary Indian"
 
     # Verify persistence via fresh GET
     fresh = client.get("/api/businesses/tenant-alpha/shared-profile").json()
     assert fresh["display_name"] == "Alpha Gourmet Kitchen"
-    assert fresh["brand_accent"] == "#C6A66B"
+    assert fresh["brand_accent"] == "#174D3A"
+
+    # Attempting to modify brand_accent as non-admin owner returns 403
+    assert client.put("/api/businesses/tenant-alpha/shared-profile", json={"brand_accent": "#C6A66B"}).status_code == 403
 
 
 def test_03_manager_and_staff_put_strictly_rejected(test_env):
@@ -340,7 +343,7 @@ def test_09_frontend_component_structure_and_safe_imports():
     assert "websiteUrl" in content
     assert "openingHours" in content
     assert "mapUrl" in content
-    assert "brandAccent" in content
+    assert "brandAccent" not in content
     assert "timezone" in content
 
     # Logo integration
