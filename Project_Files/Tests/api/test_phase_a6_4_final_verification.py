@@ -425,8 +425,8 @@ def test_task4_real_security_center_browser_playwright_e2e(a6_4_env):
             page.click("button[type=submit]")
             page.wait_for_selector(".admin-nav-tab")
 
-            # 5. Open Security Shield tab
-            page.click("button:has-text('Security Shield')")
+            # 5. Open Security & Alerts tab
+            page.click("button:has-text('Security & Alerts')")
             page.wait_for_selector("text=Active Incidents")
             assert page.locator("text=Active Incidents").is_visible()
 

@@ -1,0 +1,1436 @@
+/**
+ * VAJRA AI — Admin Panel Design System
+ * Aligned with the VAJRA AI Unified Customer Portal visual identity.
+ */
+
+:root {
+  --vajra-admin-primary: #174F3D;
+  --vajra-admin-primary-hover: #103A2D;
+  --vajra-admin-secondary: #286A53;
+  --vajra-admin-light-surface: #E7F3ED;
+  --vajra-admin-bg: #F5F3EB;
+  --vajra-admin-card: #FFFFFF;
+  --vajra-admin-text: #26352F;
+  --vajra-admin-text-muted: #718078;
+  --vajra-admin-gold: #D6B36A;
+  --vajra-admin-gold-surface: rgba(214, 179, 106, 0.16);
+  --vajra-admin-border: #DDE4DE;
+  --vajra-admin-success: #16845B;
+  --vajra-admin-success-bg: #E7F3ED;
+  --vajra-admin-warning: #B7791F;
+  --vajra-admin-warning-bg: #FEF7E6;
+  --vajra-admin-danger: #C74747;
+  --vajra-admin-danger-bg: #FDF2F2;
+  --vajra-admin-radius-btn: 10px;
+  --vajra-admin-radius-card: 12px;
+  --vajra-admin-shadow-sm: 0 1px 3px rgba(23, 79, 61, 0.06);
+  --vajra-admin-shadow-md: 0 6px 20px rgba(23, 79, 61, 0.08);
+  --vajra-admin-shadow-lg: 0 16px 40px rgba(23, 79, 61, 0.14);
+  --vajra-admin-focus-ring: 0 0 0 3px rgba(23, 79, 61, 0.22);
+}
+
+/* ─── Root & Layout ──────────────────────────────────────────────────────── */
+.admin-root {
+  min-height: 100vh;
+  background-color: var(--vajra-admin-bg);
+  color: var(--vajra-admin-text);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+.admin-main {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 24px 28px 48px;
+  flex: 1;
+  box-sizing: border-box;
+}
+
+/* ─── Global Standardized Button System (Phase 3) ────────────────────────── */
+.vajra-btn,
+.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  text-decoration: none;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.vajra-btn:focus-visible,
+.admin-btn:focus-visible,
+.admin-nav-tab:focus-visible,
+.admin-input:focus-visible,
+.admin-select:focus-visible,
+.admin-select-filter:focus-visible,
+.admin-search-input:focus-visible {
+  outline: none;
+  box-shadow: var(--vajra-admin-focus-ring);
+}
+
+.vajra-btn-sm {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  gap: 6px;
+  border-radius: 9px;
+}
+
+.vajra-btn-portal {
+  background-color: var(--vajra-admin-light-surface);
+  border-color: rgba(23, 79, 61, 0.28);
+  color: var(--vajra-admin-primary);
+}
+
+.vajra-btn-portal:hover:not(:disabled) {
+  background-color: #D7EBE0;
+  border-color: var(--vajra-admin-primary);
+  transform: translateY(-1px);
+}
+
+/* Primary */
+.vajra-btn-primary,
+.admin-btn-primary {
+  background-color: var(--vajra-admin-primary);
+  border-color: var(--vajra-admin-primary);
+  color: #FFFFFF;
+}
+
+.vajra-btn-primary:hover:not(:disabled),
+.admin-btn-primary:hover:not(:disabled) {
+  background-color: var(--vajra-admin-primary-hover);
+  border-color: var(--vajra-admin-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--vajra-admin-shadow-sm);
+}
+
+/* Secondary */
+.vajra-btn-secondary,
+.admin-btn-secondary,
+.admin-btn-outline,
+.admin-btn-refresh {
+  background-color: var(--vajra-admin-card);
+  border-color: var(--vajra-admin-border);
+  color: var(--vajra-admin-primary);
+}
+
+.vajra-btn-secondary:hover:not(:disabled),
+.admin-btn-secondary:hover:not(:disabled),
+.admin-btn-outline:hover:not(:disabled),
+.admin-btn-refresh:hover:not(:disabled) {
+  background-color: var(--vajra-admin-light-surface);
+  border-color: var(--vajra-admin-secondary);
+  transform: translateY(-1px);
+}
+
+/* Accent (Gold) */
+.vajra-btn-accent {
+  background-color: var(--vajra-admin-gold-surface);
+  border-color: var(--vajra-admin-gold);
+  color: var(--vajra-admin-text);
+}
+
+.vajra-btn-accent:hover:not(:disabled) {
+  background-color: rgba(214, 179, 106, 0.28);
+  transform: translateY(-1px);
+}
+
+/* Danger */
+.vajra-btn-danger,
+.admin-btn-danger {
+  background-color: var(--vajra-admin-danger-bg);
+  border-color: rgba(199, 71, 71, 0.35);
+  color: var(--vajra-admin-danger);
+}
+
+.vajra-btn-danger:hover:not(:disabled),
+.admin-btn-danger:hover:not(:disabled) {
+  background-color: var(--vajra-admin-danger);
+  border-color: var(--vajra-admin-danger);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+/* Ghost */
+.vajra-btn-ghost {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--vajra-admin-primary);
+}
+
+.vajra-btn-ghost:hover:not(:disabled) {
+  background-color: var(--vajra-admin-light-surface);
+}
+
+/* Disabled */
+.vajra-btn:disabled,
+.admin-btn:disabled {
+  background-color: #ECEFEB;
+  border-color: var(--vajra-admin-border);
+  color: #9AA6A0;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+  opacity: 0.85;
+}
+
+.vajra-btn.vajra-btn-selected,
+.vajra-btn.vajra-btn-selected:disabled,
+.vajra-btn.vajra-btn-selected:hover:not(:disabled) {
+  background-color: var(--vajra-admin-primary);
+  border-color: var(--vajra-admin-primary);
+  color: #FFFFFF;
+  opacity: 1;
+  cursor: default;
+  transform: none;
+  box-shadow: inset 0 -2px 0 var(--vajra-admin-gold);
+}
+
+.admin-btn-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ─── Header & Brand Identity ────────────────────────────────────────────── */
+.admin-topbar {
+  background-color: var(--vajra-admin-card);
+  border-bottom: 1px solid var(--vajra-admin-border);
+  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  box-shadow: var(--vajra-admin-shadow-sm);
+}
+
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.admin-brand-emblem {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background-color: var(--vajra-admin-primary);
+  color: var(--vajra-admin-gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 18px;
+  flex-shrink: 0;
+  box-shadow: inset 0 -2px 0 var(--vajra-admin-gold);
+}
+
+.admin-brand-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--vajra-admin-text);
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  -webkit-text-fill-color: var(--vajra-admin-text);
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-brand-slash {
+  color: var(--vajra-admin-gold);
+  -webkit-text-fill-color: var(--vajra-admin-gold);
+  font-weight: 600;
+}
+
+.admin-brand-env {
+  display: block;
+  font-size: 12px;
+  color: var(--vajra-admin-text-muted);
+  margin-top: 2px;
+}
+
+.admin-user-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-user-email {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--vajra-admin-text);
+  background-color: var(--vajra-admin-bg);
+  border: 1px solid var(--vajra-admin-border);
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+
+.admin-badge-admin {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background-color: var(--vajra-admin-gold-surface);
+  color: var(--vajra-admin-text);
+  border: 1px solid rgba(214, 179, 106, 0.55);
+}
+
+/* ─── Navigation Tabs ────────────────────────────────────────────────────── */
+.admin-nav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+  padding-bottom: 4px;
+}
+
+.admin-nav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  background-color: var(--vajra-admin-card);
+  color: var(--vajra-admin-primary);
+  border: 1px solid var(--vajra-admin-border);
+  transition: all 0.16s ease;
+  box-sizing: border-box;
+}
+
+.admin-nav-tab:hover:not(.active) {
+  background-color: var(--vajra-admin-light-surface);
+  border-color: var(--vajra-admin-secondary);
+}
+
+.admin-nav-tab.active {
+  background-color: var(--vajra-admin-primary);
+  border-color: var(--vajra-admin-primary);
+  color: #FFFFFF;
+  box-shadow: inset 0 -3px 0 var(--vajra-admin-gold), var(--vajra-admin-shadow-sm);
+}
+
+.admin-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background-color: var(--vajra-admin-light-surface);
+  color: var(--vajra-admin-primary);
+}
+
+.admin-nav-tab.active .admin-tab-count {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+}
+
+/* ─── Alerts & Notifications ─────────────────────────────────────────────── */
+.admin-notification {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  margin-bottom: 18px;
+}
+
+.admin-notification-success {
+  background-color: var(--vajra-admin-success-bg);
+  border: 1px solid rgba(22, 132, 91, 0.3);
+  color: var(--vajra-admin-success);
+}
+
+.admin-notification-error {
+  background-color: var(--vajra-admin-danger-bg);
+  border: 1px solid rgba(199, 71, 71, 0.3);
+  color: var(--vajra-admin-danger);
+}
+
+.admin-notification-close {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.admin-alert {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
+.admin-alert-danger {
+  background-color: var(--vajra-admin-danger-bg);
+  border: 1px solid rgba(199, 71, 71, 0.3);
+  color: var(--vajra-admin-danger);
+}
+
+.admin-alert-warning {
+  background-color: var(--vajra-admin-warning-bg);
+  border: 1px solid rgba(183, 121, 31, 0.3);
+  color: var(--vajra-admin-warning);
+}
+
+.admin-info-banner {
+  background-color: var(--vajra-admin-light-surface);
+  border: 1px solid rgba(23, 79, 61, 0.2);
+  color: var(--vajra-admin-primary);
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  margin-bottom: 18px;
+}
+
+/* ─── KPI Summary Cards ──────────────────────────────────────────────────── */
+.admin-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.admin-metric-card {
+  background-color: var(--vajra-admin-card);
+  border: 1px solid var(--vajra-admin-border);
+  border-top: 3px solid var(--vajra-admin-primary);
+  border-radius: var(--vajra-admin-radius-card);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--vajra-admin-shadow-sm);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.admin-metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--vajra-admin-shadow-md);
+}
+
+.admin-metric-card.metric-card-active {
+  border-top-color: var(--vajra-admin-success);
+}
+
+.admin-metric-card.metric-card-suspended {
+  border-top-color: var(--vajra-admin-danger);
+}
+
+.admin-metric-card.metric-card-both {
+  border-top-color: var(--vajra-admin-gold);
+}
+
+.admin-metric-card.metric-card-review {
+  border-top-color: var(--vajra-admin-secondary);
+}
+
+.admin-metric-card.metric-card-card {
+  border-top-color: var(--vajra-admin-primary);
+}
+
+.admin-metric-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-metric-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: var(--vajra-admin-light-surface);
+  color: var(--vajra-admin-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.metric-card-suspended .admin-metric-icon {
+  background-color: var(--vajra-admin-danger-bg);
+  color: var(--vajra-admin-danger);
+}
+
+.metric-card-both .admin-metric-icon {
+  background-color: var(--vajra-admin-gold-surface);
+  color: var(--vajra-admin-warning);
+}
+
+.metric-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vajra-admin-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.metric-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--vajra-admin-text);
+  line-height: 1.15;
+}
+
+.metric-sub {
+  font-size: 12px;
+  color: var(--vajra-admin-text-muted);
+}
+
+/* ─── Search & Filter Toolbar ────────────────────────────────────────────── */
+.admin-table-header-row {
+  background-color: var(--vajra-admin-card);
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: var(--vajra-admin-radius-card);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  box-shadow: var(--vajra-admin-shadow-sm);
+}
+
+.admin-search-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 280px;
+}
+
+.admin-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 240px;
+  max-width: 420px;
+}
+
+.search-icon {
+  position: absolute;
+  left: 12px;
+  font-size: 14px;
+  color: var(--vajra-admin-text-muted);
+  pointer-events: none;
+}
+
+.admin-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 34px 0 36px;
+  border-radius: 10px;
+  border: 1px solid var(--vajra-admin-border);
+  background-color: var(--vajra-admin-bg);
+  color: var(--vajra-admin-text);
+  font-size: 13.5px;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-search-input:focus {
+  background-color: var(--vajra-admin-card);
+  border-color: var(--vajra-admin-primary);
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: var(--vajra-admin-text-muted);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.admin-select-filter,
+.admin-select {
+  height: 40px;
+  width: auto;
+  min-width: 165px;
+  flex: 0 0 auto;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--vajra-admin-border);
+  background-color: var(--vajra-admin-card);
+  color: var(--vajra-admin-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.admin-select-filter:focus,
+.admin-select:focus {
+  border-color: var(--vajra-admin-primary);
+}
+
+.admin-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ─── Tenant Table ───────────────────────────────────────────────────────── */
+.admin-table-container {
+  background-color: var(--vajra-admin-card);
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: var(--vajra-admin-radius-card);
+  box-shadow: var(--vajra-admin-shadow-sm);
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  min-width: 1320px;
+  text-align: left;
+}
+
+.admin-table thead th {
+  background-color: #F8F9F7;
+  color: var(--vajra-admin-text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--vajra-admin-border);
+  white-space: nowrap;
+}
+
+.admin-table tbody td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--vajra-admin-border);
+  vertical-align: middle;
+  font-size: 13.5px;
+  color: var(--vajra-admin-text);
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-table tbody tr:hover {
+  background-color: #FAF9F4;
+}
+
+.tenant-row-suspended {
+  background-color: #FFFBFB;
+}
+
+.tenant-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tenant-business-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--vajra-admin-text);
+}
+
+.tenant-category-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: var(--vajra-admin-light-surface);
+  color: var(--vajra-admin-primary);
+}
+
+.tenant-id-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--vajra-admin-text-muted);
+}
+
+.tenant-id-sub code {
+  background-color: var(--vajra-admin-bg);
+  border: 1px solid var(--vajra-admin-border);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  color: var(--vajra-admin-primary);
+}
+
+.owner-email {
+  font-weight: 500;
+  color: var(--vajra-admin-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.owner-name-sub {
+  font-size: 12px;
+  color: var(--vajra-admin-text-muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Status Pills & Badges */
+.tenant-status-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+
+.status-badge-row {
+  margin-bottom: 0;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 30px;
+  box-sizing: border-box;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.status-pill.status-active {
+  background-color: var(--vajra-admin-success-bg);
+  color: var(--vajra-admin-success);
+}
+
+.status-pill.status-suspended {
+  background-color: var(--vajra-admin-danger-bg);
+  color: var(--vajra-admin-danger);
+}
+
+.pkg-badge {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid var(--vajra-admin-border);
+  background-color: var(--vajra-admin-bg);
+  color: var(--vajra-admin-text);
+}
+
+.pkg-badge small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--vajra-admin-text-muted);
+}
+
+.pkg-badge-both {
+  background-color: var(--vajra-admin-gold-surface);
+  border-color: rgba(214, 179, 106, 0.6);
+}
+
+.pkg-badge-review {
+  background-color: var(--vajra-admin-light-surface);
+  border-color: rgba(23, 79, 61, 0.25);
+  color: var(--vajra-admin-primary);
+}
+
+.pkg-badge-card {
+  background-color: #F3F6F4;
+  border-color: var(--vajra-admin-border);
+}
+
+.pkg-badge-none {
+  background-color: var(--vajra-admin-warning-bg);
+  border-color: rgba(183, 121, 31, 0.35);
+  color: var(--vajra-admin-warning);
+}
+
+.pkg-quick-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.pkg-quick-buttons .vajra-btn {
+  width: 100%;
+  min-width: 0;
+}
+
+.tenant-tools-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.tenant-tools-row .vajra-btn {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-table-empty,
+.admin-empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--vajra-admin-text-muted);
+  font-size: 14px;
+}
+
+/* ─── Form Controls & Modals ─────────────────────────────────────────────── */
+.admin-login-layout {
+  min-height: 100vh;
+  background-color: var(--vajra-admin-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.admin-login-card {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--vajra-admin-card);
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: var(--vajra-admin-shadow-lg);
+}
+
+.admin-login-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.admin-shield-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background-color: var(--vajra-admin-primary);
+  color: var(--vajra-admin-gold);
+  font-size: 22px;
+  margin-bottom: 12px;
+}
+
+.admin-login-header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--vajra-admin-text);
+}
+
+.admin-login-subtitle {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--vajra-admin-text-muted);
+}
+
+.admin-login-form,
+.onboard-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-login-footer {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--vajra-admin-border);
+  text-align: center;
+  font-size: 12px;
+  color: var(--vajra-admin-text-muted);
+}
+
+.admin-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-label-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vajra-admin-text);
+}
+
+.admin-input {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--vajra-admin-border);
+  background-color: var(--vajra-admin-card);
+  color: var(--vajra-admin-text);
+  font-size: 13.5px;
+  width: 100%;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-input:focus {
+  border-color: var(--vajra-admin-primary);
+  outline: none;
+  box-shadow: var(--vajra-admin-focus-ring);
+}
+
+.admin-hint {
+  font-size: 11.5px;
+  color: var(--vajra-admin-text-muted);
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.package-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pkg-select-option {
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  background-color: var(--vajra-admin-card);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  transition: all 0.15s ease;
+}
+
+.pkg-select-option:hover {
+  border-color: var(--vajra-admin-secondary);
+}
+
+.pkg-select-active {
+  border-color: var(--vajra-admin-primary);
+  background-color: var(--vajra-admin-light-surface);
+  box-shadow: 0 0 0 1px var(--vajra-admin-primary);
+}
+
+.pkg-radio {
+  accent-color: var(--vajra-admin-primary);
+  margin-top: 3px;
+}
+
+.pkg-option-content {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+}
+
+.pkg-opt-desc {
+  font-size: 11px;
+  color: var(--vajra-admin-text-muted);
+}
+
+/* Modals */
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(23, 45, 36, 0.48);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1000;
+}
+
+.admin-modal {
+  width: 100%;
+  max-width: 720px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background-color: var(--vajra-admin-card);
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: var(--vajra-admin-shadow-lg);
+  box-sizing: border-box;
+}
+
+.admin-modal-confirm {
+  max-width: 480px;
+}
+
+.admin-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--vajra-admin-border);
+}
+
+.admin-modal-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--vajra-admin-text);
+}
+
+.admin-modal-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--vajra-admin-text-muted);
+}
+
+.admin-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--vajra-admin-border);
+  background-color: var(--vajra-admin-card);
+  color: var(--vajra-admin-text);
+  font-size: 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-modal-close:hover {
+  background-color: var(--vajra-admin-bg);
+}
+
+.admin-modal-footer,
+.detail-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--vajra-admin-border);
+}
+
+.detail-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.detail-section {
+  background-color: var(--vajra-admin-bg);
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.detail-section h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vajra-admin-primary);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  font-size: 13px;
+}
+
+.onboard-success-box {
+  text-align: center;
+  padding: 12px 0;
+}
+
+.onboard-details-summary {
+  background-color: var(--vajra-admin-bg);
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: 10px;
+  padding: 14px;
+  margin: 16px 0;
+  text-align: left;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-loading-container {
+  min-height: 100vh;
+  background-color: var(--vajra-admin-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--vajra-admin-text-muted);
+}
+
+.admin-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--vajra-admin-border);
+  border-top-color: var(--vajra-admin-primary);
+  border-radius: 50%;
+  animation: vajraAdminSpin 0.8s linear infinite;
+}
+
+@keyframes vajraAdminSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* ─── TemplateManager (.tm-*) Standardized VAJRA Theme ───────────────────── */
+.tm-container {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tm-header {
+  background-color: var(--vajra-admin-card);
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: var(--vajra-admin-radius-card);
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.tm-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--vajra-admin-text);
+}
+
+.tm-subtitle {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--vajra-admin-text-muted);
+}
+
+.tm-industry-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tm-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--vajra-admin-border);
+  background-color: var(--vajra-admin-card);
+  color: var(--vajra-admin-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tm-tab:hover {
+  background-color: var(--vajra-admin-light-surface);
+  border-color: var(--vajra-admin-secondary);
+}
+
+.tm-tab.active {
+  background-color: var(--vajra-admin-primary);
+  border-color: var(--vajra-admin-primary);
+  color: #FFFFFF;
+}
+
+.tm-tab-badge {
+  background-color: var(--vajra-admin-bg);
+  color: var(--vajra-admin-primary);
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tm-tab.active .tm-tab-badge {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+}
+
+.tm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+}
+
+.tm-card {
+  background-color: var(--vajra-admin-card);
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: var(--vajra-admin-radius-card);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--vajra-admin-shadow-sm);
+}
+
+.tm-card:hover {
+  box-shadow: var(--vajra-admin-shadow-md);
+}
+
+.tm-preview-modal {
+  max-width: 1060px;
+}
+
+.tm-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--vajra-admin-border);
+  margin-bottom: 16px;
+}
+
+.tm-viewport-switcher {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.tm-vp-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--vajra-admin-border);
+  background-color: var(--vajra-admin-card);
+  color: var(--vajra-admin-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tm-vp-btn.active {
+  background-color: var(--vajra-admin-primary);
+  border-color: var(--vajra-admin-primary);
+  color: #FFFFFF;
+}
+
+.tm-preview-body {
+  display: flex;
+  justify-content: center;
+  background-color: var(--vajra-admin-bg);
+  border-radius: 10px;
+  padding: 20px;
+  overflow-x: auto;
+}
+
+.tm-preview-frame {
+  background-color: var(--vajra-admin-card);
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 100%;
+}
+
+/* ─── Responsive Design (Tablet & Mobile) ────────────────────────────────── */
+@media (max-width: 1200px) {
+  .admin-metrics-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  .tenant-tools-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-topbar {
+    padding: 12px 16px;
+  }
+
+  .admin-main {
+    padding: 16px 14px 32px;
+  }
+
+  .admin-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .form-grid-2,
+  .package-selector-grid,
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-nav-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-nav-tab {
+    flex-shrink: 0;
+  }
+
+  .admin-select-filter,
+  .admin-search-box,
+  .admin-top-actions {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .admin-top-actions .vajra-btn {
+    flex: 1 1 0;
+  }
+
+  /* Deliberate Mobile Card-Row Strategy for Tenant Directory */
+  .admin-table-container {
+    overflow-x: visible;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table tbody tr {
+    background-color: var(--vajra-admin-card);
+    border: 1px solid var(--vajra-admin-border);
+    border-radius: var(--vajra-admin-radius-card);
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: var(--vajra-admin-shadow-sm);
+  }
+
+  .admin-table tbody td {
+    padding: 8px 0;
+    border-bottom: 1px solid #F0F2EE;
+  }
+
+  .admin-table tbody td:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .admin-table tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--vajra-admin-text-muted);
+    margin-bottom: 6px;
+  }
+
+  .owner-email {
+    max-width: 100%;
+  }
+
+  .tenant-status-stack {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .tenant-status-stack .status-badge-row,
+  .tenant-status-stack .vajra-btn {
+    flex: 1 1 0;
+  }
+
+  .pkg-quick-buttons {
+    min-width: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tenant-tools-row {
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

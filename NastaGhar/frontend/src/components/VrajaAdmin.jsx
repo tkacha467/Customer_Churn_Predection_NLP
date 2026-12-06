@@ -4,6 +4,23 @@ import TemplateManager from './admin/TemplateManager';
 import AdminTemplateStudio from './admin/AdminTemplateStudio';
 import AdminBusinessAppearance from './admin/AdminBusinessAppearance';
 import SecurityShieldDashboard from './admin/SecurityShieldDashboard';
+import {
+  BuildingIcon,
+  SparklesIcon,
+  PaletteIcon,
+  LayersIcon,
+  ShieldIcon,
+  RefreshIcon,
+  PlusIcon,
+  SearchIcon,
+  StarIcon,
+  CardIcon,
+  BriefcaseIcon,
+  CheckCircleIcon,
+  PauseCircleIcon,
+  UserIcon,
+} from './admin/AdminIcons';
+import './admin/VajraAdmin.css';
 
 const PACKAGE_OPTIONS = [
   { id: 'both', label: 'Full Suite (Reviews + Digital Card)', entitlements: ['review_manager', 'digital_card'], icon: '🌟' },
@@ -34,8 +51,9 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [actionMessage, setActionMessage] = useState({ type: '', text: '' });
 
-  // Detail Modal / Drawer
+  // Detail Modal / Drawer & Status Confirmation
   const [selectedTenant, setSelectedTenant] = useState(null);
+  const [confirmStatusTenant, setConfirmStatusTenant] = useState(null);
   const [adminTab, setAdminTab] = useState('tenants'); // 'tenants' | 'studio' | 'appearance' | 'templates' | 'security'
   const [studioTenantId, setStudioTenantId] = useState('');
 
@@ -366,8 +384,8 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
         <div className="admin-login-card">
           <div className="admin-login-header">
             <span className="admin-shield-icon">🛡️</span>
-            <h1>Vraja Platform Admin</h1>
-            <p className="admin-login-subtitle">Internal platform management and tenant provisioning</p>
+            <h1>VAJRA Admin Panel</h1>
+            <p className="admin-login-subtitle">VAJRA Administration • Internal tenant provisioning &amp; governance</p>
           </div>
 
           {loginError && (
@@ -406,9 +424,9 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             <button
               type="submit"
               disabled={isLoggingIn}
-              className="admin-btn admin-btn-primary"
+              className="vajra-btn vajra-btn-primary"
             >
-              {isLoggingIn ? 'Authenticating…' : 'Sign In as Platform Admin'}
+              {isLoggingIn ? 'Authenticating…' : 'Sign In to VAJRA Admin Panel'}
             </button>
           </form>
 
@@ -433,12 +451,12 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             </p>
           </div>
           <div className="admin-alert admin-alert-warning">
-            This console is reserved strictly for authorized Vraja platform operators. Tenant owners and staff cannot access internal administration tools.
+            This console is reserved strictly for authorized VAJRA AI platform operators. Tenant owners and staff cannot access internal administration tools.
           </div>
           <div className="admin-btn-row">
             <button
               type="button"
-              className="admin-btn admin-btn-secondary"
+              className="vajra-btn vajra-btn-secondary"
               onClick={() => {
                 if (onNavigateToOwner) onNavigateToOwner(authSession.active_tenant_id || 'default_business');
               }}
@@ -447,7 +465,7 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             </button>
             <button
               type="button"
-              className="admin-btn admin-btn-outline"
+              className="vajra-btn vajra-btn-ghost"
               onClick={handleLogout}
             >
               Sign Out
@@ -464,21 +482,28 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       {/* Top Navigation Bar */}
       <header className="admin-topbar">
         <div className="admin-brand">
-          <span className="admin-brand-icon">🛡️</span>
+          <div className="admin-brand-emblem" aria-hidden="true">V</div>
           <div>
-            <h1 className="admin-brand-title">Vraja Platform Admin</h1>
-            <span className="admin-brand-env">Management Console • Local Staging</span>
+            <h1 className="admin-brand-title">
+              <span>VAJRA AI</span>
+              <span className="admin-brand-slash">/</span>
+              <span>Admin Panel</span>
+            </h1>
+            <span className="admin-brand-env">VAJRA Administration</span>
           </div>
         </div>
 
         <div className="admin-user-pill">
-          <span className="admin-user-email">👤 {authSession.user.email}</span>
-          <span className="admin-badge admin-badge-admin">Superadmin</span>
+          <span className="admin-user-email" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <UserIcon size={15} />
+            <span>{authSession.user.email}</span>
+          </span>
+          <span className="admin-badge-admin">Super Admin</span>
           <button
             type="button"
-            className="admin-btn-logout"
+            className="vajra-btn vajra-btn-secondary"
             onClick={handleLogout}
-            title="Sign out of platform admin"
+            title="Sign out of VAJRA Admin Panel"
           >
             Sign Out
           </button>
@@ -502,7 +527,7 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
         )}
 
         {/* Navigation Tabs */}
-        <div className="admin-nav-tabs" role="tablist">
+        <div className="admin-nav-tabs" role="tablist" aria-label="VAJRA Admin Sections">
           <button
             type="button"
             className={`admin-nav-tab ${adminTab === 'tenants' ? 'active' : ''}`}
@@ -510,7 +535,9 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             role="tab"
             aria-selected={adminTab === 'tenants'}
           >
-            🏢 Tenant Directory ({tenants.length})
+            <BuildingIcon size={16} />
+            <span>Tenant Directory</span>
+            <span className="admin-tab-count">{tenants.length}</span>
           </button>
           <button
             type="button"
@@ -520,7 +547,8 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             role="tab"
             aria-selected={adminTab === 'studio'}
           >
-            ✨ Template Studio
+            <SparklesIcon size={16} />
+            <span>Template Studio</span>
           </button>
           <button
             type="button"
@@ -530,7 +558,8 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             role="tab"
             aria-selected={adminTab === 'appearance'}
           >
-            🎨 Business Appearance
+            <PaletteIcon size={16} />
+            <span>Business Appearance</span>
           </button>
           <button
             type="button"
@@ -539,7 +568,8 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             role="tab"
             aria-selected={adminTab === 'templates'}
           >
-            🎨 Industry Templates & Themes
+            <LayersIcon size={16} />
+            <span>Industry Templates &amp; Themes</span>
           </button>
           <button
             type="button"
@@ -548,7 +578,8 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             role="tab"
             aria-selected={adminTab === 'security'}
           >
-            🛡️ Security Shield & Alerts
+            <ShieldIcon size={16} />
+            <span>Security &amp; Alerts</span>
           </button>
         </div>
 
@@ -596,32 +627,50 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
         {/* Overview KPI Metrics */}
         <section className="admin-metrics-grid" aria-label="Platform Overview">
           <div className="admin-metric-card">
-            <span className="metric-label">Total Tenants</span>
+            <div className="admin-metric-top">
+              <span className="metric-label">Total Tenants</span>
+              <span className="admin-metric-icon" aria-hidden="true"><BuildingIcon size={16} /></span>
+            </div>
             <span className="metric-value">{metrics.total}</span>
             <span className="metric-sub">Across all packages</span>
           </div>
           <div className="admin-metric-card metric-card-active">
-            <span className="metric-label">Active Tenants</span>
+            <div className="admin-metric-top">
+              <span className="metric-label">Active Tenants</span>
+              <span className="admin-metric-icon" aria-hidden="true"><CheckCircleIcon size={16} /></span>
+            </div>
             <span className="metric-value">{metrics.active}</span>
-            <span className="metric-sub">Operational & accessible</span>
+            <span className="metric-sub">Operational &amp; accessible</span>
           </div>
           <div className="admin-metric-card metric-card-suspended">
-            <span className="metric-label">Suspended</span>
+            <div className="admin-metric-top">
+              <span className="metric-label">Suspended</span>
+              <span className="admin-metric-icon" aria-hidden="true"><PauseCircleIcon size={16} /></span>
+            </div>
             <span className="metric-value">{metrics.suspended}</span>
-            <span className="metric-sub">Blocked from dashboard & public</span>
+            <span className="metric-sub">Blocked from dashboard &amp; public</span>
           </div>
           <div className="admin-metric-card metric-card-both">
-            <span className="metric-label">🌟 Full Suite</span>
+            <div className="admin-metric-top">
+              <span className="metric-label">Full Suite</span>
+              <span className="admin-metric-icon" aria-hidden="true"><LayersIcon size={16} /></span>
+            </div>
             <span className="metric-value">{metrics.both}</span>
             <span className="metric-sub">Reviews + Digital Card</span>
           </div>
           <div className="admin-metric-card metric-card-review">
-            <span className="metric-label">⭐ Review Only</span>
+            <div className="admin-metric-top">
+              <span className="metric-label">Review Only</span>
+              <span className="admin-metric-icon" aria-hidden="true"><StarIcon size={16} /></span>
+            </div>
             <span className="metric-value">{metrics.reviewOnly}</span>
-            <span className="metric-sub">Reviews & private feedback</span>
+            <span className="metric-sub">Reviews &amp; private feedback</span>
           </div>
           <div className="admin-metric-card metric-card-card">
-            <span className="metric-label">🪪 Card Only</span>
+            <div className="admin-metric-top">
+              <span className="metric-label">Card Only</span>
+              <span className="admin-metric-icon" aria-hidden="true"><CardIcon size={16} /></span>
+            </div>
             <span className="metric-value">{metrics.cardOnly}</span>
             <span className="metric-sub">Digital Business Card</span>
           </div>
@@ -631,7 +680,7 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
         <div className="admin-table-header-row">
           <div className="admin-search-filter-group">
             <div className="admin-search-box">
-              <span className="search-icon">🔍</span>
+              <span className="search-icon"><SearchIcon size={15} /></span>
               <input
                 type="text"
                 placeholder="Search by tenant ID, business name, or owner email…"
@@ -679,23 +728,25 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
           <div className="admin-top-actions">
             <button
               type="button"
-              className="admin-btn admin-btn-refresh"
+              className="vajra-btn vajra-btn-secondary"
               onClick={fetchTenants}
               disabled={isLoadingTenants}
               title="Refresh tenant list"
             >
-              🔄 {isLoadingTenants ? 'Refreshing…' : 'Refresh'}
+              <RefreshIcon size={16} />
+              <span>{isLoadingTenants ? 'Refreshing…' : 'Refresh'}</span>
             </button>
             <button
               type="button"
-              className="admin-btn admin-btn-primary"
+              className="vajra-btn vajra-btn-primary"
               onClick={() => {
                 setShowOnboardModal(true);
                 setOnboardError('');
                 setOnboardSuccess(null);
               }}
             >
-              ➕ Onboard New Tenant
+              <PlusIcon size={16} />
+              <span>Onboard New Tenant</span>
             </button>
           </div>
         </div>
@@ -709,6 +760,14 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
 
         <div className="admin-table-container">
           <table className="admin-table">
+            <colgroup>
+              <col style={{ width: '19%' }} />
+              <col style={{ width: '14%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '13%' }} />
+              <col style={{ width: '21%' }} />
+              <col style={{ width: '22%' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>Tenant ID & Name</th>
@@ -742,7 +801,7 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                   return (
                     <tr key={t.id} className={isSuspended ? 'tenant-row-suspended' : ''}>
                       {/* Tenant Identity */}
-                      <td className="tenant-id-col">
+                      <td className="tenant-id-col" data-label="Tenant ID & Name">
                         <div className="tenant-name-row">
                           <strong className="tenant-business-name">{t.business_name}</strong>
                           {t.category && <span className="tenant-category-tag">{t.category}</span>}
@@ -754,104 +813,111 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                       </td>
 
                       {/* Owner Account */}
-                      <td className="tenant-owner-col">
-                        <div className="owner-email">{t.owner_email || '—'}</div>
-                        {t.owner_name && <div className="owner-name-sub">{t.owner_name}</div>}
+                      <td className="tenant-owner-col" data-label="Owner Account">
+                        <div className="owner-email" title={t.owner_email || ''}>{t.owner_email || '—'}</div>
+                        {t.owner_name && <div className="owner-name-sub" title={t.owner_name}>{t.owner_name}</div>}
                       </td>
 
                       {/* Status & Toggle */}
-                      <td className="tenant-status-col">
-                        <div className="status-badge-row">
-                          <span className={`status-pill status-${t.status}`}>
-                            {t.status === 'active' ? '● Active' : '■ Suspended'}
-                          </span>
+                      <td className="tenant-status-col" data-label="Status">
+                        <div className="tenant-status-stack">
+                          <div className="status-badge-row">
+                            <span className={`status-pill status-${t.status}`}>
+                              {t.status === 'active' ? <CheckCircleIcon size={14} /> : <PauseCircleIcon size={14} />}
+                              <span>{t.status === 'active' ? 'Active' : 'Suspended'}</span>
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className={`vajra-btn vajra-btn-sm ${isSuspended ? 'vajra-btn-secondary' : 'vajra-btn-danger'}`}
+                            disabled={isActionLoading}
+                            onClick={() => setConfirmStatusTenant(t)}
+                            title={isSuspended ? 'Reactivate tenant' : 'Suspend tenant'}
+                          >
+                            {isActionLoading ? 'Updating…' : isSuspended ? 'Reactivate' : 'Suspend'}
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          className={`btn-status-toggle ${isSuspended ? 'btn-status-reactivate' : 'btn-status-suspend'}`}
-                          disabled={isActionLoading}
-                          onClick={() => handleToggleStatus(t)}
-                          title={isSuspended ? 'Reactivate tenant' : 'Suspend tenant'}
-                        >
-                          {isActionLoading ? 'Updating…' : isSuspended ? 'Reactivate' : 'Suspend'}
-                        </button>
                       </td>
 
                       {/* Assigned Package Badge */}
-                      <td className="tenant-pkg-col">
+                      <td className="tenant-pkg-col" data-label="Assigned Package">
                         {pkgKey === 'both' && (
                           <span className="pkg-badge pkg-badge-both">
-                            🌟 Full Suite
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><LayersIcon size={14} /> Full Suite</span>
                             <small>Reviews + Card</small>
                           </span>
                         )}
                         {pkgKey === 'review' && (
                           <span className="pkg-badge pkg-badge-review">
-                            ⭐ Review System
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><StarIcon size={14} /> Review System</span>
                             <small>Reviews Only</small>
                           </span>
                         )}
                         {pkgKey === 'card' && (
                           <span className="pkg-badge pkg-badge-card">
-                            🪪 Digital Card
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><CardIcon size={14} /> Digital Card</span>
                             <small>Card Only</small>
                           </span>
                         )}
                         {pkgKey === 'none' && (
                           <span className="pkg-badge pkg-badge-none">
-                            ⚠️ No Entitlements
+                            <span>No Entitlements</span>
                           </span>
                         )}
                       </td>
 
                       {/* Package Actions / Switcher */}
-                      <td className="tenant-pkg-actions-col">
+                      <td className="tenant-pkg-actions-col" data-label="Package Actions">
                         <div className="pkg-quick-buttons">
                           <button
                             type="button"
-                            className={`pkg-btn ${pkgKey === 'both' ? 'pkg-btn-active' : ''}`}
+                            className={`vajra-btn vajra-btn-sm ${pkgKey === 'both' ? 'vajra-btn-selected' : 'vajra-btn-secondary'}`}
                             disabled={isActionLoading || pkgKey === 'both'}
                             onClick={() => handleUpdateEntitlements(t, ['review_manager', 'digital_card'])}
                             title="Assign Full Suite (Reviews + Digital Card)"
                           >
-                            🌟 Both
+                            <LayersIcon size={14} />
+                            <span>Both</span>
                           </button>
                           <button
                             type="button"
-                            className={`pkg-btn ${pkgKey === 'review' ? 'pkg-btn-active' : ''}`}
+                            className={`vajra-btn vajra-btn-sm ${pkgKey === 'review' ? 'vajra-btn-selected' : 'vajra-btn-secondary'}`}
                             disabled={isActionLoading || pkgKey === 'review'}
                             onClick={() => handleUpdateEntitlements(t, ['review_manager'])}
                             title="Assign Review System Only"
                           >
-                            ⭐ Reviews
+                            <StarIcon size={14} />
+                            <span>Reviews</span>
                           </button>
                           <button
                             type="button"
-                            className={`pkg-btn ${pkgKey === 'card' ? 'pkg-btn-active' : ''}`}
+                            className={`vajra-btn vajra-btn-sm ${pkgKey === 'card' ? 'vajra-btn-selected' : 'vajra-btn-secondary'}`}
                             disabled={isActionLoading || pkgKey === 'card'}
                             onClick={() => handleUpdateEntitlements(t, ['digital_card'])}
                             title="Assign Digital Card Only"
                           >
-                            🪪 Card
+                            <CardIcon size={14} />
+                            <span>Card</span>
                           </button>
                         </div>
                       </td>
 
                       {/* Quick Links & Details */}
-                      <td className="tenant-tools-col">
+                      <td className="tenant-tools-col" data-label="Quick Links & Tools">
                         <div className="tenant-tools-row">
                           <button
                             type="button"
-                            className="tool-btn"
+                            className="vajra-btn vajra-btn-sm vajra-btn-secondary"
                             onClick={() => handleViewTenantDetails(t.id)}
                             title="Inspect details and profile configuration"
                           >
-                            🔍 Details
+                            <SearchIcon size={14} />
+                            <span>Details</span>
                           </button>
                           {t.entitlements?.includes('review_manager') && (
                             <button
                               type="button"
-                              className="tool-btn"
+                              className="vajra-btn vajra-btn-sm vajra-btn-secondary"
                               data-testid={`open-studio-${t.id}`}
                               onClick={() => {
                                 setStudioTenantId(t.id);
@@ -859,36 +925,40 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                               }}
                               title="Open Internal Template Studio for this client"
                             >
-                              ✨ Studio
+                              <SparklesIcon size={14} />
+                              <span>Studio</span>
                             </button>
                           )}
                           {t.entitlements?.includes('review_manager') && (
                             <button
                               type="button"
-                              className="tool-btn tool-btn-launch"
+                              className="vajra-btn vajra-btn-sm vajra-btn-secondary"
                               onClick={() => onNavigateToReview && onNavigateToReview(t.id)}
                               title="Open public review page"
                             >
-                              ⭐ Reviews
+                              <StarIcon size={14} />
+                              <span>Reviews</span>
                             </button>
                           )}
                           {t.entitlements?.includes('digital_card') && (
                             <button
                               type="button"
-                              className="tool-btn tool-btn-launch"
+                              className="vajra-btn vajra-btn-sm vajra-btn-secondary"
                               onClick={() => onNavigateToCard && onNavigateToCard(t.id)}
                               title="Open public digital business card"
                             >
-                              🪪 Card
+                              <CardIcon size={14} />
+                              <span>Card</span>
                             </button>
                           )}
                           <button
                             type="button"
-                            className="tool-btn tool-btn-owner"
+                            className="vajra-btn vajra-btn-sm vajra-btn-portal"
                             onClick={() => onNavigateToOwner && onNavigateToOwner(t.id)}
                             title="Open Business Owner Portal"
                           >
-                            💼 Portal
+                            <BriefcaseIcon size={14} />
+                            <span>Portal</span>
                           </button>
                         </div>
                       </td>
@@ -1234,6 +1304,54 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                   💼 Owner Portal
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ─── SUSPEND / REACTIVATE CONFIRMATION MODAL ──────────────────────── */}
+      {confirmStatusTenant && (
+        <div className="admin-modal-backdrop" onClick={() => setConfirmStatusTenant(null)}>
+          <div className="admin-modal admin-modal-confirm" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-header">
+              <div>
+                <h2>{confirmStatusTenant.status === 'active' ? 'Suspend Tenant' : 'Reactivate Tenant'}</h2>
+                <p className="admin-modal-sub">
+                  {confirmStatusTenant.business_name} (<code>{confirmStatusTenant.id}</code>)
+                </p>
+              </div>
+              <button
+                type="button"
+                className="admin-modal-close"
+                onClick={() => setConfirmStatusTenant(null)}
+                aria-label="Close confirmation dialog"
+              >
+                ×
+              </button>
+            </div>
+            <p style={{ fontSize: '13.5px', lineHeight: 1.6, margin: 0 }}>
+              {confirmStatusTenant.status === 'active'
+                ? 'Suspending this tenant will immediately block access to its Owner Portal, public Review page, and Digital Business Card until reactivated.'
+                : 'Reactivating this tenant will restore immediate access to its Owner Portal and enabled public endpoints.'}
+            </p>
+            <div className="admin-modal-footer">
+              <button
+                type="button"
+                className="vajra-btn vajra-btn-secondary"
+                onClick={() => setConfirmStatusTenant(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={`vajra-btn ${confirmStatusTenant.status === 'active' ? 'vajra-btn-danger' : 'vajra-btn-primary'}`}
+                onClick={() => {
+                  const target = confirmStatusTenant;
+                  setConfirmStatusTenant(null);
+                  handleToggleStatus(target);
+                }}
+              >
+                {confirmStatusTenant.status === 'active' ? 'Confirm Suspend' : 'Confirm Reactivate'}
+              </button>
             </div>
           </div>
         </div>

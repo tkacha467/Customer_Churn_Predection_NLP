@@ -340,14 +340,15 @@ export default function SecurityShieldDashboard() {
             type="button"
             onClick={() => setActiveSection('incidents')}
             style={{
-              padding: '8px 16px',
-              borderRadius: '6px',
-              border: 'none',
+              height: '40px',
+              padding: '0 16px',
+              borderRadius: '9px',
+              border: activeSection === 'incidents' ? '1px solid #174F3D' : '1px solid #DDE4DE',
               fontWeight: 600,
               fontSize: '14px',
               cursor: 'pointer',
-              backgroundColor: activeSection === 'incidents' ? '#174D3A' : '#F3F4F6',
-              color: activeSection === 'incidents' ? '#FFFFFF' : '#374151',
+              backgroundColor: activeSection === 'incidents' ? '#174F3D' : '#FFFFFF',
+              color: activeSection === 'incidents' ? '#FFFFFF' : '#174F3D',
             }}
           >
             🚨 Security Incidents ({incidentCount})
@@ -356,14 +357,15 @@ export default function SecurityShieldDashboard() {
             type="button"
             onClick={() => setActiveSection('events')}
             style={{
-              padding: '8px 16px',
-              borderRadius: '6px',
-              border: 'none',
+              height: '40px',
+              padding: '0 16px',
+              borderRadius: '9px',
+              border: activeSection === 'events' ? '1px solid #174F3D' : '1px solid #DDE4DE',
               fontWeight: 600,
               fontSize: '14px',
               cursor: 'pointer',
-              backgroundColor: activeSection === 'events' ? '#174D3A' : '#F3F4F6',
-              color: activeSection === 'events' ? '#FFFFFF' : '#374151',
+              backgroundColor: activeSection === 'events' ? '#174F3D' : '#FFFFFF',
+              color: activeSection === 'events' ? '#FFFFFF' : '#174F3D',
             }}
           >
             📜 Audit Events Stream ({eventsCount})
@@ -372,31 +374,33 @@ export default function SecurityShieldDashboard() {
             type="button"
             onClick={() => setActiveSection('outbox')}
             style={{
-              padding: '8px 16px',
-              borderRadius: '6px',
-              border: 'none',
+              height: '40px',
+              padding: '0 16px',
+              borderRadius: '9px',
+              border: activeSection === 'outbox' ? '1px solid #174F3D' : '1px solid #DDE4DE',
               fontWeight: 600,
               fontSize: '14px',
               cursor: 'pointer',
-              backgroundColor: activeSection === 'outbox' ? '#174D3A' : '#F3F4F6',
-              color: activeSection === 'outbox' ? '#FFFFFF' : '#374151',
+              backgroundColor: activeSection === 'outbox' ? '#174F3D' : '#FFFFFF',
+              color: activeSection === 'outbox' ? '#FFFFFF' : '#174F3D',
             }}
           >
             📬 Alert Outbox ({outboxCount})
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={handleExportEvents}
             style={{
-              padding: '8px 14px',
-              borderRadius: '6px',
-              border: '1px solid #D1D5DB',
+              height: '40px',
+              padding: '0 16px',
+              borderRadius: '9px',
+              border: '1px solid #DDE4DE',
               backgroundColor: '#FFFFFF',
-              color: '#374151',
-              fontSize: '13px',
+              color: '#174F3D',
+              fontSize: '14px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -412,12 +416,13 @@ export default function SecurityShieldDashboard() {
               if (activeSection === 'outbox') fetchOutbox();
             }}
             style={{
-              padding: '8px 14px',
-              borderRadius: '6px',
-              border: '1px solid #174D3A',
+              height: '40px',
+              padding: '0 16px',
+              borderRadius: '9px',
+              border: '1px solid #174F3D',
               backgroundColor: '#FFFFFF',
-              color: '#174D3A',
-              fontSize: '13px',
+              color: '#174F3D',
+              fontSize: '14px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
