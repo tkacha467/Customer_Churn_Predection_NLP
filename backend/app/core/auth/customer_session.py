@@ -32,12 +32,12 @@ CUSTOMER_SESSION_DEFAULT_TTL = int(os.getenv("PRODUCT_A_CUSTOMER_SESSION_TTL_SEC
 CUSTOMER_SESSION_TTL_SECONDS = CUSTOMER_SESSION_DEFAULT_TTL
 CUSTOMER_SESSION_PURPOSE = "customer_review"
 CUSTOMER_SESSION_SCOPE = "review_interaction"
-CUSTOMER_SESSION_ISSUER = "vraja-platform-product-a"
-CUSTOMER_SESSION_AUDIENCE = "vraja-customer-api"
+CUSTOMER_SESSION_ISSUER = "vajra-platform-product-a"
+CUSTOMER_SESSION_AUDIENCE = "vajra-customer-api"
 CUSTOMER_SESSION_VERSION = "1.0"
 CUSTOMER_SESSION_MAX_BYTES = 1024
 CUSTOMER_SESSION_MAX_CLOCK_SKEW_SECONDS = 5.0
-DEV_CUSTOMER_SESSION_SECRET = "vraja_product_a_customer_session_dev_secret_only_not_for_prod_64char"
+DEV_CUSTOMER_SESSION_SECRET = "vajra_product_a_customer_session_dev_secret_only_not_for_prod_64char"
 
 
 def is_customer_session_enforced() -> bool:

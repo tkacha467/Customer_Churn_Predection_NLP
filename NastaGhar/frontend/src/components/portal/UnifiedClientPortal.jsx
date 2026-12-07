@@ -43,7 +43,7 @@ export function UnifiedClientPortal({
   const [guardNotice, setGuardNotice] = useState('');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
     try {
-      return localStorage.getItem('vraja_sidebar_collapsed') === 'true';
+      return localStorage.getItem('vajra_sidebar_collapsed') === 'true';
     } catch {
       return false;
     }
@@ -53,7 +53,7 @@ export function UnifiedClientPortal({
     setIsSidebarCollapsed((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('vraja_sidebar_collapsed', String(next));
+        localStorage.setItem('vajra_sidebar_collapsed', String(next));
       } catch {
         // Safe localStorage failure fallback
       }
@@ -130,7 +130,7 @@ export function UnifiedClientPortal({
     // 0. Zero Entitlements State
     if (entitlements.length === 0) {
       return (
-        <div className="vraja-portal-empty-card">
+        <div className="vajra-portal-empty-card">
           <div className="empty-state-emblem">🔒</div>
           <h2 className="empty-state-title">No Active Product Modules</h2>
           <p className="empty-state-desc">
@@ -147,7 +147,7 @@ export function UnifiedClientPortal({
             </div>
           </div>
           <p className="empty-state-footer">
-            Please contact your VRAJA AI representative or platform administrator to activate your product modules.
+            Please contact your VAJRA AI representative or platform administrator to activate your product modules.
           </p>
         </div>
       );
@@ -185,10 +185,10 @@ export function UnifiedClientPortal({
       if (!hasEntitlement('review_manager')) return null;
       const liveReviewUrl = `/review?business_id=${encodeURIComponent(activeTenant?.id || 'default_business')}`;
       return (
-        <div className="vraja-portal-view-container" data-testid="review-setup-readonly-notice">
-          <div className="vraja-view-header">
-            <h1 className="vraja-view-title">Customer Review Experience Configuration</h1>
-            <p className="vraja-view-subtitle">
+        <div className="vajra-portal-view-container" data-testid="review-setup-readonly-notice">
+          <div className="vajra-view-header">
+            <h1 className="vajra-view-title">Customer Review Experience Configuration</h1>
+            <p className="vajra-view-subtitle">
               Centralized platform administration manages template and theme assignments.
             </p>
           </div>
@@ -197,21 +197,21 @@ export function UnifiedClientPortal({
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
                 <span style={{ fontSize: 28 }} aria-hidden="true">🛡️</span>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 18, color: 'var(--vraja-deep-emerald)', fontWeight: 700 }}>
+                  <h3 style={{ margin: 0, fontSize: 18, color: 'var(--vajra-deep-emerald)', fontWeight: 700 }}>
                     Centrally Managed Template Architecture
                   </h3>
-                  <span style={{ fontSize: 13, color: 'var(--vraja-forest-charcoal)', opacity: 0.8 }}>
+                  <span style={{ fontSize: 13, color: 'var(--vajra-forest-charcoal)', opacity: 0.8 }}>
                     Dynamic Industry Template Library (Master Portal Controlled)
                   </span>
                 </div>
               </div>
-              <p style={{ color: 'var(--vraja-forest-charcoal)', lineHeight: 1.6, fontSize: 14 }}>
-                Review templates, styling themes, aspect keywords, and accent colors are assigned and managed centrally by VRAJA AI Platform Administrators in the Master Portal. Business owners cannot modify or override the assigned template.
+              <p style={{ color: 'var(--vajra-forest-charcoal)', lineHeight: 1.6, fontSize: 14 }}>
+                Review templates, styling themes, aspect keywords, and accent colors are assigned and managed centrally by VAJRA AI Platform Administrators in the Master Portal. Business owners cannot modify or override the assigned template.
               </p>
               <div style={{ marginTop: 20, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className="vraja-btn-primary"
+                  className="vajra-btn-primary"
                   onClick={() => onPreviewReview ? onPreviewReview(activeTenant?.id) : window.open(liveReviewUrl, '_blank')}
                   data-testid="preview-review-experience-btn"
                 >
@@ -219,7 +219,7 @@ export function UnifiedClientPortal({
                 </button>
                 <button
                   type="button"
-                  className="vraja-btn-secondary"
+                  className="vajra-btn-secondary"
                   onClick={() => handleSelectTab('overview')}
                   data-testid="return-to-overview-btn"
                 >
@@ -298,10 +298,10 @@ export function UnifiedClientPortal({
       };
 
       return (
-        <div className="vraja-portal-view-container">
-          <div className="vraja-view-header">
-            <h1 className="vraja-view-title">Account Settings & Security</h1>
-            <p className="vraja-view-subtitle">
+        <div className="vajra-portal-view-container">
+          <div className="vajra-view-header">
+            <h1 className="vajra-view-title">Account Settings & Security</h1>
+            <p className="vajra-view-subtitle">
               Manage credentials, authorized memberships, and canonical shared business profile.
             </p>
           </div>
@@ -375,7 +375,7 @@ export function UnifiedClientPortal({
               }
             >
               <p style={{ margin: 0, fontSize: '13.5px', color: '#718078', lineHeight: '1.6' }}>
-                Your business profile defines the authoritative brand identity across all enabled VRAJA AI products.
+                Your business profile defines the authoritative brand identity across all enabled VAJRA AI products.
                 Any updates made to your name, contact details, opening hours, or logo automatically propagate across Product A and Product B.
               </p>
             </AdminCard>
@@ -442,7 +442,7 @@ export function UnifiedClientPortal({
   };
 
   return (
-    <div className={`vraja-portal-shell ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+    <div className={`vajra-portal-shell ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <PortalSidebar
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
@@ -452,7 +452,7 @@ export function UnifiedClientPortal({
         onToggleCollapse={handleToggleSidebar}
       />
 
-      <div className="vraja-portal-main-wrapper">
+      <div className="vajra-portal-main-wrapper">
         <PortalHeader
           activeTab={activeTab}
           onOpenMobileNav={() => setMobileNavOpen(true)}
@@ -461,7 +461,7 @@ export function UnifiedClientPortal({
         />
 
         {guardNotice && (
-          <div className="vraja-portal-guard-banner" role="alert" data-testid="portal-guard-banner">
+          <div className="vajra-portal-guard-banner" role="alert" data-testid="portal-guard-banner">
             <span className="banner-icon">ℹ️</span>
             <span className="banner-text" style={{ flex: 1 }}>{guardNotice}</span>
             <button
@@ -485,11 +485,11 @@ export function UnifiedClientPortal({
           </div>
         )}
 
-        <main className="vraja-portal-content" id="portal-main-content">
+        <main className="vajra-portal-content" id="portal-main-content">
           {renderContent()}
         </main>
 
-        <footer className="vraja-portal-footer">
+        <footer className="vajra-portal-footer">
           <div className="footer-left">
             <span><strong>VAJRA AI</strong> • Powered by Vajra Tech</span>
           </div>

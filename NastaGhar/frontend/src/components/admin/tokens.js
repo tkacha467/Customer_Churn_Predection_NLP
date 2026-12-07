@@ -1,5 +1,5 @@
 /**
- * VRAJA AI Enterprise Super Admin Panel — Official Design Tokens
+ * VAJRA AI Enterprise Super Admin Panel — Official Design Tokens
  * 
  * Strict palette and typography rules:
  * - Primary: Warm Ivory, Deep Emerald, Muted Gold, Forest Charcoal

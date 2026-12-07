@@ -44,8 +44,8 @@ function getInitialBusinessId() {
     const parts = hostname.split('.');
     if (parts.length >= 2) {
       const isLvh = hostname.endsWith('.lvh.me') && parts.length >= 3;
-      const isVraja = hostname.endsWith('.vrajaai.com') && parts.length >= 3;
-      const isSubdomain = isLvh || isVraja || parts.length > 2;
+      const isVajra = hostname.endsWith('.vajraai.com') && parts.length >= 3;
+      const isSubdomain = isLvh || isVajra || parts.length > 2;
 
       if (isSubdomain) {
         const candidate = parts[0].trim().toLowerCase();

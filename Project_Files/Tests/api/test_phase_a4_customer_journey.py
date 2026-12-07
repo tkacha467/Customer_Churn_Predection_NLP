@@ -1,5 +1,5 @@
 """
-VRAJA AI — Product A Phase A4 Integration & Verification Test Suite
+VAJRA AI — Product A Phase A4 Integration & Verification Test Suite
 Tests multi-industry customer review journey, LLM prompt generalization,
 healthcare restriction enforcement, tamper resistance, and NastaGhar preservation.
 """
@@ -90,7 +90,7 @@ def test_all_industries_generate_ideas_without_culinary_fabrication():
         google_review_manager.update_business_config(
             business_id=test_biz,
             google_review_url="https://maps.google.com/test",
-            business_name=f"Vraja {ind.display_name} Studio",
+            business_name=f"Vajra {ind.display_name} Studio",
             category=ind.subcategories[0] if ind.subcategories else ind.display_name,
             industry_id=ind_id,
             topics=ind.default_topics[:3],

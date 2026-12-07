@@ -1,4 +1,4 @@
-# VRAJA AI — PRODUCT A: GOOGLE REVIEW MANAGER & DINER FEEDBACK SYSTEM
+# VAJRA AI — PRODUCT A: GOOGLE REVIEW MANAGER & DINER FEEDBACK SYSTEM
 ## Comprehensive System Architecture, Developer Manual & Onboarding Guide
 
 > **Document Version:** 1.0  
@@ -10,7 +10,7 @@
 ## 1. Executive Overview
 
 ### 1.1 What is Product A?
-**Product A** (branded internally and in demo as **NastaGhar** / **Vraja Review Studio**) is an enterprise-grade, multi-tenant B2B SaaS application designed for restaurants, cafes, and hospitality businesses. Its core mission is to **bridge the gap between offline dining experiences and authentic online Google Reviews**.
+**Product A** (branded internally and in demo as **NastaGhar** / **Vajra Review Studio**) is an enterprise-grade, multi-tenant B2B SaaS application designed for restaurants, cafes, and hospitality businesses. Its core mission is to **bridge the gap between offline dining experiences and authentic online Google Reviews**.
 
 ### 1.2 Core Problem Solved
 - **Diner Friction:** Diners frequently want to leave positive Google reviews, but typing out thoughts on a mobile phone creates friction, leading to drop-offs.
@@ -50,8 +50,8 @@ flowchart TD
         K --> N["3. Review Activity & Analytics (Hourly, Weekly, Seasonal, Festivals)"]
         K --> O["4. Private Feedback Inbox (Tickets, Status Updates)"]
         K --> P["5. Settings (Account, Password Management, Preview)"]
-        Q["VrajaAdmin.jsx (/admin)"] --> R["Super Admin: Multi-Tenant Onboarding & Entitlements"]
-        X["Internal VRAJA AI Operations"] --> Y["Standalone Internal QR Management Tool"]
+        Q["VajraAdmin.jsx (/admin)"] --> R["Super Admin: Multi-Tenant Onboarding & Entitlements"]
+        X["Internal VAJRA AI Operations"] --> Y["Standalone Internal QR Management Tool"]
     end
 
     subgraph Backend Core (FastAPI & SQLite)
@@ -140,7 +140,7 @@ Customer_Churn_Predection_NLP/
 │   │   ├── components/
 │   │   │   ├── CustomerReview.jsx        # Public diner-facing review journey
 │   │   │   ├── OwnerPortal.jsx           # Owner admin console & QR studio
-│   │   │   ├── VrajaAdmin.jsx            # Platform super-admin console
+│   │   │   ├── VajraAdmin.jsx            # Platform super-admin console
 │   │   │   ├── RestaurantWorld.jsx       # Interactive 3D/Isometric restaurant scene
 │   │   │   └── NastaGharRestaurantScene.jsx
 │   │   ├── lib/
@@ -169,7 +169,7 @@ Customer_Churn_Predection_NLP/
 1. The diner sits at a table and scans the custom tent card or sticker QR code.
 2. The QR URL points to:
    ```text
-   https://app.vraja.ai/b/<tenant_id>/review?table=Table+4
+   https://app.vajra.ai/b/<tenant_id>/review?table=Table+4
    ```
 3. `CustomerReview.jsx` automatically parses:
    - `tenant_id` from the path (`/b/:tenant_id/review`) or query (`?business_id=...`).
@@ -214,7 +214,7 @@ The Owner Portal is accessed at `/owner` or `/owner/:tenant_id`. Every restauran
 
 > [!IMPORTANT]
 > **Internal QR Application Separation Policy:**
-> Restaurant clients MUST NOT have access to the QR Code Generator. QR generation, design, table numbering, and asset distribution are internal VRAJA AI operational responsibilities. The client-facing Owner Portal has NO QR tab or generator. Customers scan QR codes distributed by VRAJA AI pointing to `/review?table=Table+4&business_id=...`.
+> Restaurant clients MUST NOT have access to the QR Code Generator. QR generation, design, table numbering, and asset distribution are internal VAJRA AI operational responsibilities. The client-facing Owner Portal has NO QR tab or generator. Customers scan QR codes distributed by VAJRA AI pointing to `/review?table=Table+4&business_id=...`.
 
 ### 6.1 Section 1: Home (`home`)
 - **Restaurant & Branch Header**: Displays restaurant name, branch location, category, and description.
@@ -496,4 +496,4 @@ npm --prefix NastaGhar/frontend run build
 
 ---
 
-*This document serves as the single source of truth for VRAJA AI Product A. For cross-product integrations or questions regarding Product B (Digital Business Card), consult `Project_Files/Docs/Product_B/`.*
+*This document serves as the single source of truth for VAJRA AI Product A. For cross-product integrations or questions regarding Product B (Digital Business Card), consult `Project_Files/Docs/Product_B/`.*

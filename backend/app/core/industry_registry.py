@@ -1,5 +1,5 @@
 """
-VRAJA AI — Product A Canonical Industry Registry & Configuration Resolver
+VAJRA AI — Product A Canonical Industry Registry & Configuration Resolver
 Single authoritative source of truth for industry classifications, subcategories,
 terminology, default aspect topics, and capability flags across Product A.
 """

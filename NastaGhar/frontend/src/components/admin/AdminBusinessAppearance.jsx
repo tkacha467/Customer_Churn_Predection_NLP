@@ -182,12 +182,12 @@ export default function AdminBusinessAppearance({
       >
         <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <div style={{ minWidth: 0, flex: '1 1 260px' }}>
-            <label htmlFor="admin-appearance-tenant-select" className="vraja-form-label">
+            <label htmlFor="admin-appearance-tenant-select" className="vajra-form-label">
               Select Target Business Tenant
             </label>
             <select
               id="admin-appearance-tenant-select"
-              className="vraja-select"
+              className="vajra-select"
               style={{ width: '100%', maxWidth: '100%' }}
               value={activeTenantId}
               onChange={(e) => onChangeBusinessId?.(e.target.value)}
@@ -246,7 +246,7 @@ export default function AdminBusinessAppearance({
       ) : (
         <form
           onSubmit={handleSaveAppearance}
-          className="vraja-card-manager-grid"
+          className="vajra-card-manager-grid"
           style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 330px', gap: '20px', alignItems: 'start' }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 }}>
@@ -302,8 +302,8 @@ export default function AdminBusinessAppearance({
 
               {/* Accent Colors */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '18px' }}>
-                <div className="vraja-form-group">
-                  <label htmlFor="admin-card-accent" className="vraja-form-label">
+                <div className="vajra-form-group">
+                  <label htmlFor="admin-card-accent" className="vajra-form-label">
                     Digital Card Accent Color
                   </label>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -317,7 +317,7 @@ export default function AdminBusinessAppearance({
                     <input
                       id="admin-card-accent"
                       type="text"
-                      className="vraja-input"
+                      className="vajra-input"
                       value={cardPrimaryAccent}
                       onChange={(e) => setCardPrimaryAccent(e.target.value)}
                       maxLength={7}
@@ -344,8 +344,8 @@ export default function AdminBusinessAppearance({
                   </div>
                 </div>
 
-                <div className="vraja-form-group">
-                  <label htmlFor="admin-review-accent" className="vraja-form-label">
+                <div className="vajra-form-group">
+                  <label htmlFor="admin-review-accent" className="vajra-form-label">
                     Product A Review Assistant Accent
                   </label>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -359,7 +359,7 @@ export default function AdminBusinessAppearance({
                     <input
                       id="admin-review-accent"
                       type="text"
-                      className="vraja-input"
+                      className="vajra-input"
                       value={reviewPrimaryAccent}
                       onChange={(e) => setReviewPrimaryAccent(e.target.value)}
                       maxLength={7}
@@ -368,8 +368,8 @@ export default function AdminBusinessAppearance({
                   </div>
                 </div>
 
-                <div className="vraja-form-group">
-                  <label htmlFor="admin-brand-accent" className="vraja-form-label">
+                <div className="vajra-form-group">
+                  <label htmlFor="admin-brand-accent" className="vajra-form-label">
                     Shared Brand Accent Token
                   </label>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -383,7 +383,7 @@ export default function AdminBusinessAppearance({
                     <input
                       id="admin-brand-accent"
                       type="text"
-                      className="vraja-input"
+                      className="vajra-input"
                       value={brandAccent}
                       onChange={(e) => setBrandAccent(e.target.value)}
                       maxLength={7}
@@ -395,8 +395,8 @@ export default function AdminBusinessAppearance({
 
               {/* Overlay Intensity & Custom Cover */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '16px' }}>
-                <div className="vraja-form-group">
-                  <label htmlFor="admin-overlay-slider" className="vraja-form-label">
+                <div className="vajra-form-group">
+                  <label htmlFor="admin-overlay-slider" className="vajra-form-label">
                     Dark Overlay Intensity ({Math.round(Number(overlayOpacity) * 100)}%)
                   </label>
                   <input
@@ -410,8 +410,8 @@ export default function AdminBusinessAppearance({
                   />
                 </div>
 
-                <div className="vraja-form-group">
-                  <label htmlFor="admin-cover-upload" className="vraja-form-label">
+                <div className="vajra-form-group">
+                  <label htmlFor="admin-cover-upload" className="vajra-form-label">
                     Custom Card Cover Photography
                   </label>
                   <input

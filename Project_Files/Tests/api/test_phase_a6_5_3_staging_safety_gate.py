@@ -1,5 +1,5 @@
 """
-VRAJA AI — PHASE A6.5.3: STAGING SAFETY GATE & NEGATIVE SAFETY MATRIX
+VAJRA AI — PHASE A6.5.3: STAGING SAFETY GATE & NEGATIVE SAFETY MATRIX
 Automated regression tests verifying:
 1. Isolated staging database mock email test execution & outbox isolation.
 2. The 8 mandatory negative safety edge cases.
@@ -60,7 +60,7 @@ def staging_gate_env(tmp_path, monkeypatch):
         """, (now, now))
         conn.execute("""
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
-            VALUES ('u_stag_adm', 'admin@platform.vraja', ?, 'Staging Admin', 1, 1, ?, ?)
+            VALUES ('u_stag_adm', 'admin@platform.vajra', ?, 'Staging Admin', 1, 1, ?, ?)
         """, (hash_password("SecAdmGatePass987!"), now, now))
         conn.execute("""
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
@@ -91,7 +91,7 @@ def test_task4_mock_security_email_and_outbox_isolation(staging_gate_env):
     # 1. Pre-queue a regular incident alert in outbox
     sec_store.queue_alert(
         incident_id="inc_preexisting",
-        recipient="incident-team@vraja.ai",
+        recipient="incident-team@vajra.ai",
         subject="[ALERT] Pre-existing Breach",
         body_text="Alert details",
         body_html="<p>Alert details</p>",
@@ -103,7 +103,7 @@ def test_task4_mock_security_email_and_outbox_isolation(staging_gate_env):
     # 2. Authenticate platform admin
     login_res = client.post(
         "/api/auth/login",
-        json={"email": "admin@platform.vraja", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
+        json={"email": "admin@platform.vajra", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
         headers={"Origin": "http://localhost:5173"}
     )
     assert login_res.status_code == 200
@@ -159,7 +159,7 @@ def test_negative_1_missing_pause_incident_dispatch_blocks_live_testing(staging_
     client = TestClient(app)
     login_res = client.post(
         "/api/auth/login",
-        json={"email": "admin@platform.vraja", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
+        json={"email": "admin@platform.vajra", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
         headers={"Origin": "http://localhost:5173"}
     )
     token = login_res.cookies[OWNER_COOKIE]
@@ -191,7 +191,7 @@ def test_negative_2_missing_allow_live_smtp_test_blocks_sending(staging_gate_env
     client = TestClient(app)
     login_res = client.post(
         "/api/auth/login",
-        json={"email": "admin@platform.vraja", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
+        json={"email": "admin@platform.vajra", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
         headers={"Origin": "http://localhost:5173"}
     )
     token = login_res.cookies[OWNER_COOKIE]
@@ -222,7 +222,7 @@ def test_negative_3_missing_smtp_credentials_prevents_sending(staging_gate_env, 
     client = TestClient(app)
     login_res = client.post(
         "/api/auth/login",
-        json={"email": "admin@platform.vraja", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
+        json={"email": "admin@platform.vajra", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
         headers={"Origin": "http://localhost:5173"}
     )
     token = login_res.cookies[OWNER_COOKIE]
@@ -248,12 +248,12 @@ def test_negative_3_missing_smtp_credentials_prevents_sending(staging_gate_env, 
 def test_negative_4_pending_regular_incident_emails_untouched(staging_gate_env):
     """Pending regular incident emails remain untouched when synthetic tests run."""
     sec_store = staging_gate_env["sec_store"]
-    sec_store.queue_alert("inc_01", "dev@vraja.ai", "Subject 1", "Body", "<p>Body</p>", "HIGH")
-    sec_store.queue_alert("inc_02", "dev@vraja.ai", "Subject 2", "Body", "<p>Body</p>", "LOW")
+    sec_store.queue_alert("inc_01", "dev@vajra.ai", "Subject 1", "Body", "<p>Body</p>", "HIGH")
+    sec_store.queue_alert("inc_02", "dev@vajra.ai", "Subject 2", "Body", "<p>Body</p>", "LOW")
     before, count_before = sec_store.list_outbox()
 
     mailer = AlertMailer()
-    res = mailer.send_synthetic_test_alert(initiated_by="admin@platform.vraja", store=sec_store)
+    res = mailer.send_synthetic_test_alert(initiated_by="admin@platform.vajra", store=sec_store)
     assert res["is_synthetic"] is True
 
     after, count_after = sec_store.list_outbox()
@@ -274,7 +274,7 @@ def test_negative_5_historical_synthetic_tests_cannot_unexpectedly_dispatch(stag
         body_text="Body",
         body_html="<p>Body</p>",
         status="queued",
-        initiated_by="admin@platform.vraja"
+        initiated_by="admin@platform.vajra"
     )
 
     mailer = AlertMailer()
@@ -294,7 +294,7 @@ def test_negative_6_expired_synthetic_tests_remain_expired(staging_gate_env):
         body_text="Body",
         body_html="<p>Body</p>",
         status="queued",
-        initiated_by="admin@platform.vraja"
+        initiated_by="admin@platform.vajra"
     )
     with sec_store._connect() as conn:
         conn.execute("UPDATE security_synthetic_tests SET created_at = ? WHERE test_id = ?", (now - 350.0, "syn_ttl_01"))

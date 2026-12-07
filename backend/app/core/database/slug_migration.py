@@ -1,5 +1,5 @@
 """
-VRAJA AI — Tenant Slug Database Migration & Audited Backfill Engine.
+VAJRA AI — Tenant Slug Database Migration & Audited Backfill Engine.
 
 Adds dedicated DNS-compliant `slug` column to `tenants` table without modifying
 immutable primary key `id` values.
@@ -34,7 +34,7 @@ AUDITED_TENANT_SLUGS: Dict[str, str] = {
     "artisan_coffee": "artisan-coffee",
     "cuore_bistro": "cuore-bistro",
     "test_cafe": "test-cafe",
-    "vraja_cafe": "vraja-cafe",
+    "vajra_cafe": "vajra-cafe",
     "restaurant_demo": "saffron-spice",
     "gym_demo": "pulse-fitness",
     "service_demo": "apex-legal",

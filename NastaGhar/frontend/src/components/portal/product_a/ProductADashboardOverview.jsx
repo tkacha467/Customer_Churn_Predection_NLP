@@ -327,24 +327,24 @@ export function ProductADashboardOverview({
   }, [analytics?.recent_activity]);
 
   return (
-    <div className="vraja-portal-view-container" data-testid="dashboard-overview-container">
+    <div className="vajra-portal-view-container" data-testid="dashboard-overview-container">
       {/* 1. Welcome Section & Reporting Period Selector */}
-      <div className="vraja-dashboard-header-row">
-        <div className="vraja-view-header" style={{ marginBottom: 0 }}>
-          <h1 className="vraja-view-title" data-testid="dashboard-welcome-heading">
+      <div className="vajra-dashboard-header-row">
+        <div className="vajra-view-header" style={{ marginBottom: 0 }}>
+          <h1 className="vajra-view-title" data-testid="dashboard-welcome-heading">
             Welcome back, {businessName}
           </h1>
-          <p className="vraja-view-subtitle">
+          <p className="vajra-view-subtitle">
             Here's how your customer review experience is performing
             {branchName && <span className="branch-tag" style={{ marginLeft: 8 }}>Branch: {branchName}</span>}
           </p>
         </div>
 
-        <div className="vraja-dashboard-header-actions">
-          <div className="vraja-period-selector" role="group" aria-label="Reporting period">
+        <div className="vajra-dashboard-header-actions">
+          <div className="vajra-period-selector" role="group" aria-label="Reporting period">
             <button
               type="button"
-              className={`vraja-period-btn ${selectedPeriod === '7d' ? 'active' : ''}`}
+              className={`vajra-period-btn ${selectedPeriod === '7d' ? 'active' : ''}`}
               onClick={() => setSelectedPeriod('7d')}
               data-testid="period-7d-btn"
             >
@@ -352,7 +352,7 @@ export function ProductADashboardOverview({
             </button>
             <button
               type="button"
-              className={`vraja-period-btn ${selectedPeriod === '30d' ? 'active' : ''}`}
+              className={`vajra-period-btn ${selectedPeriod === '30d' ? 'active' : ''}`}
               onClick={() => setSelectedPeriod('30d')}
               data-testid="period-30d-btn"
             >
@@ -360,7 +360,7 @@ export function ProductADashboardOverview({
             </button>
             <button
               type="button"
-              className={`vraja-period-btn ${selectedPeriod === 'all' ? 'active' : ''}`}
+              className={`vajra-period-btn ${selectedPeriod === 'all' ? 'active' : ''}`}
               onClick={() => setSelectedPeriod('all')}
               data-testid="period-all-btn"
             >
@@ -370,7 +370,7 @@ export function ProductADashboardOverview({
 
           <button
             type="button"
-            className={`vraja-refresh-btn ${isRefreshing ? 'spinning' : ''}`}
+            className={`vajra-refresh-btn ${isRefreshing ? 'spinning' : ''}`}
             onClick={() => fetchDashboardData(true)}
             title="Refresh dashboard metrics"
             aria-label="Refresh dashboard metrics"
@@ -383,11 +383,11 @@ export function ProductADashboardOverview({
 
       {/* Error State Banner */}
       {errorMsg && (
-        <div className="vraja-notification error" role="alert" style={{ marginTop: 16 }}>
+        <div className="vajra-notification error" role="alert" style={{ marginTop: 16 }}>
           <span>{errorMsg}</span>
           <button
             type="button"
-            className="vraja-btn-secondary"
+            className="vajra-btn-secondary"
             style={{ marginLeft: 12, padding: '4px 10px', fontSize: 12 }}
             onClick={() => fetchDashboardData(false)}
           >
@@ -399,81 +399,81 @@ export function ProductADashboardOverview({
       {/* 2. Four Main KPI Cards & Details (hidden when API fails to prevent showing false zeros) */}
       {!errorMsg && (
         <>
-      <div className="vraja-kpi-grid" data-testid="dashboard-kpi-grid" style={{ marginTop: 24 }}>
+      <div className="vajra-kpi-grid" data-testid="dashboard-kpi-grid" style={{ marginTop: 24 }}>
         {/* KPI 1: QR Sessions */}
-        <div className="vraja-kpi-card" data-testid="kpi-qr-sessions">
-          <div className="vraja-kpi-header">
-            <span className="vraja-kpi-title">QR Sessions</span>
-            <div className="vraja-kpi-icon-wrap" aria-hidden="true">
+        <div className="vajra-kpi-card" data-testid="kpi-qr-sessions">
+          <div className="vajra-kpi-header">
+            <span className="vajra-kpi-title">QR Sessions</span>
+            <div className="vajra-kpi-icon-wrap" aria-hidden="true">
               <QrCodeIcon size={20} />
             </div>
           </div>
-          <div className="vraja-kpi-value">
+          <div className="vajra-kpi-value">
             {isLoading ? '...' : qrScans.toLocaleString()}
           </div>
-          <p className="vraja-kpi-desc">
+          <p className="vajra-kpi-desc">
             Customers who opened your review experience.
           </p>
         </div>
 
         {/* KPI 2: Review Drafts Created */}
-        <div className="vraja-kpi-card" data-testid="kpi-review-drafts">
-          <div className="vraja-kpi-header">
-            <span className="vraja-kpi-title">Review Drafts Created</span>
-            <div className="vraja-kpi-icon-wrap" aria-hidden="true">
+        <div className="vajra-kpi-card" data-testid="kpi-review-drafts">
+          <div className="vajra-kpi-header">
+            <span className="vajra-kpi-title">Review Drafts Created</span>
+            <div className="vajra-kpi-icon-wrap" aria-hidden="true">
               <DraftIcon size={20} />
             </div>
           </div>
-          <div className="vraja-kpi-value">
+          <div className="vajra-kpi-value">
             {isLoading ? '...' : totalGenerations.toLocaleString()}
           </div>
-          <p className="vraja-kpi-desc">
+          <p className="vajra-kpi-desc">
             Customers who created a review draft.
           </p>
         </div>
 
         {/* KPI 3: Google Review Link Clicks */}
-        <div className="vraja-kpi-card" data-testid="kpi-google-clicks">
-          <div className="vraja-kpi-header">
-            <span className="vraja-kpi-title">Google Review Link Clicks</span>
-            <div className="vraja-kpi-icon-wrap" aria-hidden="true">
+        <div className="vajra-kpi-card" data-testid="kpi-google-clicks">
+          <div className="vajra-kpi-header">
+            <span className="vajra-kpi-title">Google Review Link Clicks</span>
+            <div className="vajra-kpi-icon-wrap" aria-hidden="true">
               <MapPinIcon size={20} />
             </div>
           </div>
-          <div className="vraja-kpi-value">
+          <div className="vajra-kpi-value">
             {isLoading ? '...' : googleClicks.toLocaleString()}
           </div>
-          <p className="vraja-kpi-desc">
+          <p className="vajra-kpi-desc">
             Customers redirected to Google Reviews.
           </p>
         </div>
 
         {/* KPI 4: Draft-to-Link Conversion */}
-        <div className="vraja-kpi-card" data-testid="kpi-conversion-rate" title={conversionRateData.tooltip}>
-          <div className="vraja-kpi-header">
-            <span className="vraja-kpi-title">{conversionRateData.title}</span>
-            <div className="vraja-kpi-icon-wrap" aria-hidden="true">
+        <div className="vajra-kpi-card" data-testid="kpi-conversion-rate" title={conversionRateData.tooltip}>
+          <div className="vajra-kpi-header">
+            <span className="vajra-kpi-title">{conversionRateData.title}</span>
+            <div className="vajra-kpi-icon-wrap" aria-hidden="true">
               <TrendingUpIcon size={20} />
             </div>
           </div>
-          <div className="vraja-kpi-value">
+          <div className="vajra-kpi-value">
             {isLoading ? '...' : `${conversionRateData.rateStr}%`}
           </div>
-          <p className="vraja-kpi-desc">
+          <p className="vajra-kpi-desc">
             {conversionRateData.description}
           </p>
-          <span className="vraja-kpi-subtext" style={{ fontSize: '11.5px', color: '#52665B', fontWeight: 500 }}>
+          <span className="vajra-kpi-subtext" style={{ fontSize: '11.5px', color: '#52665B', fontWeight: 500 }}>
             {conversionRateData.subtext}
           </span>
         </div>
       </div>
 
       {/* Mandatory Data Integrity Disclaimer */}
-      <div className="vraja-integrity-banner" style={{ marginTop: 18 }} data-testid="data-integrity-notice">
-        <div className="vraja-integrity-icon-wrap" aria-hidden="true">
+      <div className="vajra-integrity-banner" style={{ marginTop: 18 }} data-testid="data-integrity-notice">
+        <div className="vajra-integrity-icon-wrap" aria-hidden="true">
           <ShieldIcon size={18} />
         </div>
-        <div className="vraja-integrity-content">
+        <div className="vajra-integrity-content">
           <strong>Data Integrity Notice:</strong> Review-system usage reflects digital review assistant interactions and must never be represented as actual dining footfall. Google Review link clicks represent customer journeys directed to Google Maps; they do not represent confirmed published reviews.
         </div>
       </div>
@@ -503,23 +503,23 @@ export function ProductADashboardOverview({
       )}
 
       {/* 3. Review Activity Trend & Recent Customer Activity Feed */}
-      <div className="vraja-dashboard-split" style={{ marginTop: 24 }}>
+      <div className="vajra-dashboard-split" style={{ marginTop: 24 }}>
         {/* Activity Trend Bar Chart */}
-        <div className="vraja-dashboard-card" data-testid="dashboard-trend-card">
-          <div className="vraja-dashboard-card-header">
+        <div className="vajra-dashboard-card" data-testid="dashboard-trend-card">
+          <div className="vajra-dashboard-card-header">
             <div>
-              <h2 className="vraja-dashboard-card-title">Daily Review Activity</h2>
-              <p className="vraja-dashboard-card-subtitle">
+              <h2 className="vajra-dashboard-card-title">Daily Review Activity</h2>
+              <p className="vajra-dashboard-card-subtitle">
                 {trendBars.subtitleText}
               </p>
             </div>
-            <span className="vraja-badge-total">
+            <span className="vajra-badge-total">
               {trendBars.totalActivity} total interactions
             </span>
           </div>
 
-          <div className="vraja-trend-chart-wrap">
-            <div className="vraja-trend-bars" role="img" aria-label="Daily review activity bar chart">
+          <div className="vajra-trend-chart-wrap">
+            <div className="vajra-trend-bars" role="img" aria-label="Daily review activity bar chart">
               {trendBars.bars.map((bar, idx) => {
                 const heightPct = bar.count === 0 ? 4 : Math.max(12, Math.round((bar.count / trendBars.maxCount) * 100));
                 const showCount = trendBars.bars.length <= 14 && bar.count > 0;
@@ -536,21 +536,21 @@ export function ProductADashboardOverview({
                 }
 
                 return (
-                  <div key={bar.date} className="vraja-trend-bar-col" style={{ minWidth: 0 }}>
+                  <div key={bar.date} className="vajra-trend-bar-col" style={{ minWidth: 0 }}>
                     {showCount && (
-                      <span className="vraja-trend-bar-count">{bar.count}</span>
+                      <span className="vajra-trend-bar-count">{bar.count}</span>
                     )}
                     <div
-                      className="vraja-trend-bar-fill"
+                      className="vajra-trend-bar-fill"
                       style={{ height: `${heightPct}%` }}
                       title={`${bar.label} (${bar.date}): ${bar.count} interaction${bar.count === 1 ? '' : 's'}`}
                     />
                     {showLabel ? (
-                      <span className="vraja-trend-bar-label">
+                      <span className="vajra-trend-bar-label">
                         {bar.label}
                       </span>
                     ) : (
-                      <span className="vraja-trend-bar-spacer" aria-hidden="true" style={{ height: 16 }} />
+                      <span className="vajra-trend-bar-spacer" aria-hidden="true" style={{ height: 16 }} />
                     )}
                   </div>
                 );
@@ -558,7 +558,7 @@ export function ProductADashboardOverview({
             </div>
 
             {trendBars.totalActivity === 0 && !isLoading && (
-              <div className="vraja-empty-placeholder">
+              <div className="vajra-empty-placeholder">
                 <InfoIcon size={18} />
                 <span>No customer interactions recorded in this reporting period.</span>
               </div>
@@ -567,17 +567,17 @@ export function ProductADashboardOverview({
         </div>
 
         {/* Recent Customer Activity Feed */}
-        <div className="vraja-dashboard-card" data-testid="dashboard-activity-feed-card">
-          <div className="vraja-dashboard-card-header">
+        <div className="vajra-dashboard-card" data-testid="dashboard-activity-feed-card">
+          <div className="vajra-dashboard-card-header">
             <div>
-              <h2 className="vraja-dashboard-card-title">Recent Activity</h2>
-              <p className="vraja-dashboard-card-subtitle">
+              <h2 className="vajra-dashboard-card-title">Recent Activity</h2>
+              <p className="vajra-dashboard-card-subtitle">
                 Live timeline in local restaurant timezone ({analytics?.timezone || 'Asia/Kolkata'})
               </p>
             </div>
           </div>
 
-          <div className="vraja-activity-feed" role="list">
+          <div className="vajra-activity-feed" role="list">
             {recentActivities.length > 0 ? (
               recentActivities.map((act, idx) => {
                 // Parse timestamp and description if formatted as "HH:MM • Description"
@@ -586,29 +586,29 @@ export function ProductADashboardOverview({
                 const descStr = parts.length > 1 ? parts.slice(1).join(' • ') : act;
 
                 return (
-                  <div key={idx} className="vraja-activity-item" role="listitem">
-                    <div className="vraja-activity-icon-badge" aria-hidden="true">
+                  <div key={idx} className="vajra-activity-item" role="listitem">
+                    <div className="vajra-activity-icon-badge" aria-hidden="true">
                       {getActivityIcon(descStr)}
                     </div>
-                    <div className="vraja-activity-text-wrap">
-                      <span className="vraja-activity-desc-text">{descStr}</span>
-                      {timeStr && <span className="vraja-activity-time">{timeStr}</span>}
+                    <div className="vajra-activity-text-wrap">
+                      <span className="vajra-activity-desc-text">{descStr}</span>
+                      {timeStr && <span className="vajra-activity-time">{timeStr}</span>}
                     </div>
                   </div>
                 );
               })
             ) : (
-              <div className="vraja-empty-placeholder">
+              <div className="vajra-empty-placeholder">
                 <InfoIcon size={18} />
                 <span>No customer review activity recorded yet.</span>
               </div>
             )}
           </div>
 
-          <div className="vraja-activity-card-footer">
+          <div className="vajra-activity-card-footer">
             <button
               type="button"
-              className="vraja-feed-link-btn"
+              className="vajra-feed-link-btn"
               onClick={() => onNavigateTab?.('reviews-analytics')}
               data-testid="link-full-analytics"
             >
@@ -620,28 +620,28 @@ export function ProductADashboardOverview({
 
       {/* 4. Four Quick Action Shortcuts */}
       <div style={{ marginTop: 28 }}>
-        <h2 className="vraja-section-title" style={{ fontSize: 16, fontWeight: 700, color: '#26352D', marginBottom: 14 }}>
+        <h2 className="vajra-section-title" style={{ fontSize: 16, fontWeight: 700, color: '#26352D', marginBottom: 14 }}>
           Quick Navigation
         </h2>
 
-        <div className="vraja-quick-actions-grid" data-testid="dashboard-quick-actions">
+        <div className="vajra-quick-actions-grid" data-testid="dashboard-quick-actions">
           {/* Action 1: View Analytics */}
           <button
             type="button"
-            className="vraja-action-card"
+            className="vajra-action-card"
             onClick={() => onNavigateTab?.('reviews-analytics')}
             data-testid="action-review-analytics"
           >
-            <div className="vraja-action-card-header">
-              <div className="vraja-action-icon-wrap" aria-hidden="true">
+            <div className="vajra-action-card-header">
+              <div className="vajra-action-icon-wrap" aria-hidden="true">
                 <AnalyticsIcon size={18} />
               </div>
-              <span className="vraja-action-title">Deep Analytics</span>
+              <span className="vajra-action-title">Deep Analytics</span>
             </div>
-            <p className="vraja-action-desc">
+            <p className="vajra-action-desc">
               Explore hourly peak usage, weekly patterns, and rating distributions.
             </p>
-            <span className="vraja-action-link">
+            <span className="vajra-action-link">
               View Full Analytics <ArrowRightIcon size={14} />
             </span>
           </button>
@@ -649,20 +649,20 @@ export function ProductADashboardOverview({
           {/* Action 2: Feedback Inbox */}
           <button
             type="button"
-            className="vraja-action-card"
+            className="vajra-action-card"
             onClick={() => onNavigateTab?.('reviews-inbox')}
             data-testid="action-review-inbox"
           >
-            <div className="vraja-action-card-header">
-              <div className="vraja-action-icon-wrap" aria-hidden="true">
+            <div className="vajra-action-card-header">
+              <div className="vajra-action-icon-wrap" aria-hidden="true">
                 <InboxIcon size={18} />
               </div>
-              <span className="vraja-action-title">Feedback Inbox</span>
+              <span className="vajra-action-title">Feedback Inbox</span>
             </div>
-            <p className="vraja-action-desc">
+            <p className="vajra-action-desc">
               Manage private customer feedback notes, complaints, and resolution status.
             </p>
-            <span className="vraja-action-link">
+            <span className="vajra-action-link">
               Open Inbox <ArrowRightIcon size={14} />
             </span>
           </button>
@@ -670,20 +670,20 @@ export function ProductADashboardOverview({
           {/* Action 3: Edit Business Profile */}
           <button
             type="button"
-            className="vraja-action-card"
+            className="vajra-action-card"
             onClick={() => onNavigateTab?.('profile')}
             data-testid="action-business-profile"
           >
-            <div className="vraja-action-card-header">
-              <div className="vraja-action-icon-wrap" aria-hidden="true">
+            <div className="vajra-action-card-header">
+              <div className="vajra-action-icon-wrap" aria-hidden="true">
                 <ProfileIcon size={18} />
               </div>
-              <span className="vraja-action-title">Business Profile</span>
+              <span className="vajra-action-title">Business Profile</span>
             </div>
-            <p className="vraja-action-desc">
+            <p className="vajra-action-desc">
               Manage business identity, contact details, address, and operating hours.
             </p>
-            <span className="vraja-action-link">
+            <span className="vajra-action-link">
               Edit Profile <ArrowRightIcon size={14} />
             </span>
           </button>
@@ -691,20 +691,20 @@ export function ProductADashboardOverview({
           {/* Action 4: Settings & Security */}
           <button
             type="button"
-            className="vraja-action-card"
+            className="vajra-action-card"
             onClick={() => onNavigateTab?.('settings')}
             data-testid="action-settings-security"
           >
-            <div className="vraja-action-card-header">
-              <div className="vraja-action-icon-wrap" aria-hidden="true">
+            <div className="vajra-action-card-header">
+              <div className="vajra-action-icon-wrap" aria-hidden="true">
                 <SecurityIcon size={18} />
               </div>
-              <span className="vraja-action-title">Settings & Security</span>
+              <span className="vajra-action-title">Settings & Security</span>
             </div>
-            <p className="vraja-action-desc">
+            <p className="vajra-action-desc">
               Manage account credentials, tenant details, and security preferences.
             </p>
-            <span className="vraja-action-link">
+            <span className="vajra-action-link">
               Manage Settings <ArrowRightIcon size={14} />
             </span>
           </button>

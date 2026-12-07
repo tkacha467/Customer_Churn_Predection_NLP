@@ -65,10 +65,10 @@ def test_dashboard_overview_activity_trend_and_recent_feed():
 
     assert "Daily Review Activity" in content
     assert "calendar_heatmap" in content
-    assert "vraja-trend-bar-fill" in content
+    assert "vajra-trend-bar-fill" in content
     assert "Recent Activity" in content
     assert "recent_activity" in content
-    assert "vraja-activity-item" in content
+    assert "vajra-activity-item" in content
     assert "All customer digital interactions (QR scans, drafts, ratings & redirects)" in content
     assert "total interactions" in content
     assert "daysToShow = 30" in content
@@ -134,6 +134,6 @@ def test_dashboard_chart_layout_and_balanced_grid():
     content = css_file.read_text(encoding="utf-8")
 
     assert "grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);" in content
-    assert ".vraja-trend-chart-wrap" in content
-    assert ".vraja-trend-bar-col" in content
+    assert ".vajra-trend-chart-wrap" in content
+    assert ".vajra-trend-bar-col" in content
 

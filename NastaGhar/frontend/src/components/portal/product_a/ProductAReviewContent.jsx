@@ -19,7 +19,7 @@ const ASPECT_ICONS = ['✨', '☕', '🍽️', '🥐', '😋', '😊', '🧼', '
  * Product A Client Content Management (Phase 1 & Phase 6)
  * Simple non-technical manager for business offerings (dishes, drinks, products, services)
  * and customer-facing review highlights/aspects.
- * Zero access to centralized Vraja AI template themes, colors, fonts, layouts, logos, or cover design.
+ * Zero access to centralized Vajra AI template themes, colors, fonts, layouts, logos, or cover design.
  */
 export function ProductAReviewContent({ businessId: propBusinessId }) {
   const { activeTenant, handleSessionExpired } = usePortalSession();
@@ -266,22 +266,22 @@ export function ProductAReviewContent({ businessId: propBusinessId }) {
 
   if (isLoading) {
     return (
-      <div className="vraja-portal-view-container" data-testid="review-content-loading">
+      <div className="vajra-portal-view-container" data-testid="review-content-loading">
         <p style={{ color: '#718078', padding: '32px 0' }}>Loading business offerings and review highlights…</p>
       </div>
     );
   }
 
   return (
-    <div className="vraja-portal-view-container" data-testid="review-content-root">
-      <div className="vraja-view-header">
+    <div className="vajra-portal-view-container" data-testid="review-content-root">
+      <div className="vajra-view-header">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h1 className="vraja-view-title">
+            <h1 className="vajra-view-title">
               {categoryIcon} Business Offerings & Review Highlights
             </h1>
-            <p className="vraja-view-subtitle">
-              Keep your {categoryName} menu, products, services, and customer review highlights up to date. Visual design and templates remain centrally managed by VRAJA AI.
+            <p className="vajra-view-subtitle">
+              Keep your {categoryName} menu, products, services, and customer review highlights up to date. Visual design and templates remain centrally managed by VAJRA AI.
             </p>
           </div>
           <div style={{ minWidth: '240px' }}>
@@ -336,11 +336,11 @@ export function ProductAReviewContent({ businessId: propBusinessId }) {
                 onChange={(e) => setNewItemName(e.target.value)}
                 required
               />
-              <div className="vraja-form-group">
-                <label className="vraja-form-label" htmlFor="add-item-group">Group</label>
+              <div className="vajra-form-group">
+                <label className="vajra-form-label" htmlFor="add-item-group">Group</label>
                 <select
                   id="add-item-group"
-                  className="vraja-select"
+                  className="vajra-select"
                   value={newItemGroup}
                   onChange={(e) => setNewItemGroup(e.target.value)}
                 >
@@ -415,11 +415,11 @@ export function ProductAReviewContent({ businessId: propBusinessId }) {
                 marginBottom: '16px',
               }}
             >
-              <div className="vraja-form-group">
-                <label className="vraja-form-label" htmlFor="add-aspect-icon">Icon</label>
+              <div className="vajra-form-group">
+                <label className="vajra-form-label" htmlFor="add-aspect-icon">Icon</label>
                 <select
                   id="add-aspect-icon"
-                  className="vraja-select"
+                  className="vajra-select"
                   value={newAspectIcon}
                   onChange={(e) => setNewAspectIcon(e.target.value)}
                 >

@@ -1,5 +1,5 @@
 """
-Automated Safety and Verification Suite for Vraja Phase 8.7.
+Automated Safety and Verification Suite for Vajra Phase 8.7.
 Verifies clean database initialization, profile/document storage security,
 backup/restore integrity with document checksums, accidental overwrite defenses,
 and release package composition.

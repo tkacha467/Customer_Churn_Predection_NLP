@@ -1,5 +1,5 @@
 """
-Unit & Integration Tests for Vraja Phase 8.4:
+Unit & Integration Tests for Vajra Phase 8.4:
 Platform Admin, Product Packaging & Entitlement Management:
 - Platform Admin Authorization & RBAC enforcement on all /api/platform/ endpoints
 - Anonymous, staff, and regular owner rejection (401 / 403)
@@ -51,9 +51,9 @@ def admin_test_setup(tmp_path, monkeypatch):
 
     # 1. Seed Platform Superadmin
     admin_user = store.create_user(
-        email="superadmin@vraja.test",
+        email="superadmin@vajra.test",
         password_hash=hash_password("SuperSecretAdminPass123!"),
-        display_name="Vraja Superadmin",
+        display_name="Vajra Superadmin",
         is_active=1,
         is_platform_admin=1,
     )

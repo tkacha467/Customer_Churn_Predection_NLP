@@ -1,6 +1,6 @@
-# VRAJA AI — Stage 2C.4 Real-World Restaurant Demonstration Runbook
+# VAJRA AI — Stage 2C.4 Real-World Restaurant Demonstration Runbook
 
-**Project:** VRAJA AI Multi-Tenant SaaS Platform  
+**Project:** VAJRA AI Multi-Tenant SaaS Platform  
 **Subsystem:** Product C (Standalone QR Management System) Integration  
 **Stage:** 2C.4 — Operational Demonstration Preparation  
 **Mode:** OPERATIONAL RUNBOOK ONLY — NO ARCHITECTURAL MODIFICATIONS  
@@ -13,13 +13,13 @@
 
 ## 1. System & Architecture Overview
 
-This runbook defines the exact operational procedure for executing a controlled, physical smartphone demonstration of VRAJA AI's restaurant review flow and digital business card using dynamic QR codes provisioned by Product C.
+This runbook defines the exact operational procedure for executing a controlled, physical smartphone demonstration of VAJRA AI's restaurant review flow and digital business card using dynamic QR codes provisioned by Product C.
 
 ### 1.1 Architectural Boundary Invariants
 1. **Product C Authority:** Product C (`/Volumes/D-Drive/Developer/QR system`) is the exclusive authority for QR inventory, tokens, physical asset generation (PNG), the public scanning gateway (`/q/{token}`), and scan telemetry.
-2. **VRAJA AI Authority:** VRAJA AI (`Customer_Churn_Predection_NLP`) is the multi-tenant policy, authorization, and business application layer.
+2. **VAJRA AI Authority:** VAJRA AI (`Customer_Churn_Predection_NLP`) is the multi-tenant policy, authorization, and business application layer.
 3. **No Direct/Unmanaged QR Codes:** All customer-facing QR codes must point strictly to Product C's redirection gateway (`{BASE_URL}/q/{token}`). Direct generation of static or unmanaged QR codes in the frontend is permanently disabled.
-4. **Owner Portal Fixed 5-Section Standard:** The restaurant client Owner Portal contains **no QR management controls**. QR allocation is managed solely via backend M2M endpoints or internal VRAJA AI operational tools.
+4. **Owner Portal Fixed 5-Section Standard:** The restaurant client Owner Portal contains **no QR management controls**. QR allocation is managed solely via backend M2M endpoints or internal VAJRA AI operational tools.
 
 ---
 
@@ -30,12 +30,12 @@ This runbook defines the exact operational procedure for executing a controlled,
 | Component | Repository Path | Runtime / Environment | Default Port | Configured Demo Port | Primary Function |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Product C QR Service** | `/Volumes/D-Drive/Developer/QR system/backend` | Python 3.11 / `venv` | `8000` | **`8001`** *(Prevent port collision)* | QR inventory, scanning gateway `/q/{token}`, PNG asset generation. |
-| **VRAJA AI Backend** | `/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP` | Python 3.11 / `.venv` | `8000` | **`8000`** | Multi-tenant API, AI review assistant, M2M client. |
+| **VAJRA AI Backend** | `/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP` | Python 3.11 / `.venv` | `8000` | **`8000`** | Multi-tenant API, AI review assistant, M2M client. |
 | **NastaGhar Frontend** | `/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend` | Node.js / Vite | `5173` | **`5173`** | Restaurant review guest flow (`/review`) and Owner Portal (`/owner`). |
 | **Digital Card Frontend** | `/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Digital_Card/frontend` | Node.js / Vite | `5174` | **`5174`** | Digital Business Card guest flow (`/card`) and Card Editor (`/editor`). |
 
 > [!IMPORTANT]
-> **Port Conflict Avoidance**: Product C's default standalone script (`start_backend.command`) defaults to port `8000`. When integrating with VRAJA AI, Product C **must** be started on port **`8001`**, because the VRAJA AI backend and frontend proxies rely on port **`8000`**.
+> **Port Conflict Avoidance**: Product C's default standalone script (`start_backend.command`) defaults to port `8000`. When integrating with VAJRA AI, Product C **must** be started on port **`8001`**, because the VAJRA AI backend and frontend proxies rely on port **`8000`**.
 
 ---
 
@@ -51,10 +51,10 @@ Configuration is read from environment variables or `backend/.env`:
 | `DATABASE_URL` | `sqlite:///./qr_system.db` | Local SQLite database for QR system. |
 | `INTERNAL_SERVICE_ENABLED` | `true` | Enables M2M integration router (`/api/internal`). |
 | `INTERNAL_SERVICE_KEY` | *(Set to shared 32+ char secret)* | Shared secret for M2M authentication. |
-| `ALLOWED_DESTINATION_DOMAINS` | `vrajaai.com,lvh.me,localhost,<DEMO_DOMAIN>` | Domain whitelist for destination validation. |
+| `ALLOWED_DESTINATION_DOMAINS` | `vajraai.com,lvh.me,localhost,<DEMO_DOMAIN>` | Domain whitelist for destination validation. |
 | `ENABLE_RATE_LIMITING` | `false` *(or `true` with high limits)* | Prevent rate-limiting during demo. |
 
-#### B. VRAJA AI Main Platform (`/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP`)
+#### B. VAJRA AI Main Platform (`/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP`)
 Configuration is read from environment variables:
 
 | Variable | Recommended Demo Value | Description |
@@ -64,7 +64,7 @@ Configuration is read from environment variables:
 | `QR_SERVICE_INTERNAL_URL` | `http://127.0.0.1:8001` | URL of Product C M2M API. |
 | `QR_SERVICE_INTERNAL_KEY` | *(Must match Product C's `INTERNAL_SERVICE_KEY`)* | Shared secret for M2M client. |
 | `PRIMARY_PLATFORM_DOMAIN` | `lvh.me` *(or `<DEMO_DOMAIN>`)* | Base domain for generated destination URLs. |
-| `PLATFORM_DOMAINS` | `vrajaai.com,lvh.me,localhost,<DEMO_DOMAIN>` | Whitelist of recognized multi-tenant domains. |
+| `PLATFORM_DOMAINS` | `vajraai.com,lvh.me,localhost,<DEMO_DOMAIN>` | Whitelist of recognized multi-tenant domains. |
 
 ---
 
@@ -100,7 +100,7 @@ Follow these exact steps in order across four terminal tabs/windows:
 
 ```mermaid
 flowchart TD
-    Step1["1. Start Product C QR Service (:8001)"] --> Step2["2. Start VRAJA AI Backend (:8000)"]
+    Step1["1. Start Product C QR Service (:8001)"] --> Step2["2. Start VAJRA AI Backend (:8000)"]
     Step2 --> Step3["3. Start NastaGhar Frontend (:5173)"]
     Step3 --> Step4["4. Start Digital Card Frontend (:5174)"]
     Step4 --> Step5["5. Seed QR Inventory & Verify Health"]
@@ -121,8 +121,8 @@ cd "/Volumes/D-Drive/Developer/QR system/backend"
 export ENVIRONMENT="development"
 export BASE_URL="http://192.168.1.3:8001"  # Set to Mac LAN IP or tunnel host
 export INTERNAL_SERVICE_ENABLED="true"
-export INTERNAL_SERVICE_KEY="vraja-m2m-demo-secret-key-32chars!!"
-export ALLOWED_DESTINATION_DOMAINS="vrajaai.com,lvh.me,localhost,192.168.1.3.sslip.io"
+export INTERNAL_SERVICE_KEY="vajra-m2m-demo-secret-key-32chars!!"
+export ALLOWED_DESTINATION_DOMAINS="vajraai.com,lvh.me,localhost,192.168.1.3.sslip.io"
 
 # Start Uvicorn on Port 8001
 ./venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
@@ -133,7 +133,7 @@ export ALLOWED_DESTINATION_DOMAINS="vrajaai.com,lvh.me,localhost,192.168.1.3.ssl
 
 ---
 
-### Step 2: Start VRAJA AI Backend (Port 8000)
+### Step 2: Start VAJRA AI Backend (Port 8000)
 
 Open **Terminal 2**:
 ```bash
@@ -143,9 +143,9 @@ cd "/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP"
 export ENVIRONMENT="development"
 export REVIEW_DB_PATH="Project_Files/Data/nasta-ghar/reviews.sqlite3"
 export QR_SERVICE_INTERNAL_URL="http://127.0.0.1:8001"
-export QR_SERVICE_INTERNAL_KEY="vraja-m2m-demo-secret-key-32chars!!"
+export QR_SERVICE_INTERNAL_KEY="vajra-m2m-demo-secret-key-32chars!!"
 export PRIMARY_PLATFORM_DOMAIN="192.168.1.3.sslip.io"  # Or lvh.me for local
-export PLATFORM_DOMAINS="vrajaai.com,lvh.me,localhost,192.168.1.3.sslip.io"
+export PLATFORM_DOMAINS="vajraai.com,lvh.me,localhost,192.168.1.3.sslip.io"
 
 # Start Uvicorn on Port 8000
 .venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
@@ -195,14 +195,14 @@ Run health checks across all four services:
 # 1. Product C Health
 curl -s http://127.0.0.1:8001/api/health | jq .
 
-# 2. VRAJA AI Backend Health
+# 2. VAJRA AI Backend Health
 curl -s http://127.0.0.1:8000/healthz | jq .
 
 # 3. Product C M2M Connectivity Test (Authorized)
-curl -s -H "X-Internal-Service-Key: vraja-m2m-demo-secret-key-32chars!!" \
+curl -s -H "X-Internal-Service-Key: vajra-m2m-demo-secret-key-32chars!!" \
   http://127.0.0.1:8001/api/internal/tenants/nastaghar/qrs | jq .
 
-# 4. VRAJA AI Subdomain Resolution Test
+# 4. VAJRA AI Subdomain Resolution Test
 curl -s -H "Host: nastaghar.lvh.me" http://127.0.0.1:8000/api/tenant/resolve | jq .
 ```
 *Verification Invariant:* All four health checks must return `200 OK`.
@@ -342,12 +342,12 @@ flowchart TD
    - **Service Configuration:**
      - Product C: `BASE_URL="http://192.168.1.3:8001"`
      - Allowed Domains: `ALLOWED_DESTINATION_DOMAINS="...,192.168.1.3.sslip.io"`
-     - VRAJA AI: `PRIMARY_PLATFORM_DOMAIN="192.168.1.3.sslip.io"`
+     - VAJRA AI: `PRIMARY_PLATFORM_DOMAIN="192.168.1.3.sslip.io"`
    - **Pros:** 100% local, no external tunnel or account needed, preserves exact subdomain routing.
    - **Cons:** Phone must be on the same local Wi-Fi network as the Mac.
 
 2. **Option 2: Cloudflare Tunnel / ngrok (Public HTTPS Demo)**
-   - **How it works:** An encrypted tunnel bridges incoming requests from `https://nastaghar.vrajaai.com` or `https://*.trycloudflare.com` to local ports.
+   - **How it works:** An encrypted tunnel bridges incoming requests from `https://nastaghar.vajraai.com` or `https://*.trycloudflare.com` to local ports.
    - **Phone Configuration:** None. Works over mobile cellular data (5G/4G).
    - **Pros:** True production HTTPS experience.
    - **Cons:** Requires external tunnel binary execution and user authorization.
@@ -371,7 +371,7 @@ flowchart TD
 | **01** | **Review QR Scan** | Point phone camera at `nastaghar_table_1_qr.png`. | Camera detects URL `{BASE_URL}/q/{token}` and prompts to open browser. | [ ] PENDING EXECUTION |
 | **02** | **Digital Card QR Scan** | Point phone camera at `nastaghar_digital_card_qr.png`. | Camera detects URL `{BASE_URL}/q/{token}` and prompts to open browser. | [ ] PENDING EXECUTION |
 | **03** | **Gateway Redirection** | Tap prompt to open QR URL in mobile browser. | Product C gateway logs `QRScanEvent` and returns `302 Found` to tenant destination. | [ ] PENDING EXECUTION |
-| **04** | **Tenant Resolution** | Mobile browser loads redirected destination. | Host header `nastaghar...` is resolved by VRAJA AI to `default_business` (Nasta Ghar). | [ ] PENDING EXECUTION |
+| **04** | **Tenant Resolution** | Mobile browser loads redirected destination. | Host header `nastaghar...` is resolved by VAJRA AI to `default_business` (Nasta Ghar). | [ ] PENDING EXECUTION |
 | **05** | **Review Assistant Flow** | Inspect loaded Review page. | Header displays "Nasta Ghar — Table 1". Aspect chips and AI review prompt generator appear. | [ ] PENDING EXECUTION |
 | **06** | **Google Review Journey** | Tap 5★ rating and click "Publish on Google". | Generates review draft and opens official Google Place review link. | [ ] PENDING EXECUTION |
 | **07** | **Private Feedback Flow** | Tap 2★ rating and submit private note. | Form switches to Private Feedback; ticket is recorded in database without Google link. | [ ] PENDING EXECUTION |
@@ -405,7 +405,7 @@ flowchart TD
 ## 8. Demo Limitations & Non-Production Disclosures
 
 1. **Local Network Boundary:** For local Wi-Fi demonstrations, devices must remain connected to the same local wireless router.
-2. **HTTP vs HTTPS in Local Mode:** Mobile browsers display an informational "Not Secure" chip on local HTTP URLs. In full production (Stage 2D+), wildcard TLS certificates (`*.vrajaai.com`) provide seamless HTTPS.
+2. **HTTP vs HTTPS in Local Mode:** Mobile browsers display an informational "Not Secure" chip on local HTTP URLs. In full production (Stage 2D+), wildcard TLS certificates (`*.vajraai.com`) provide seamless HTTPS.
 3. **Google Business Profile OAuth Verification:** In accordance with architectural invariants, Google Review clicks represent customer handoffs to Google Maps; verified published review telemetry requires official Google Business Profile API integration.
 4. **No Footfall Representation:** QR scan counts reflect digital assistant interactions and must never be represented to restaurant owners as dining footfall.
 

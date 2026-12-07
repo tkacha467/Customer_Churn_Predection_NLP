@@ -113,12 +113,12 @@ export function ProductAPrivateInbox({ businessId: propBusinessId }) {
 
   if (isStaff) {
     return (
-      <div className="vraja-portal-view-container">
-        <div className="vraja-view-header">
-          <h1 className="vraja-view-title">Private Feedback Management Inbox</h1>
-          <p className="vraja-view-subtitle">Direct {terminology.customer_noun_plural.toLowerCase()} feedback and customer complaint management.</p>
+      <div className="vajra-portal-view-container">
+        <div className="vajra-view-header">
+          <h1 className="vajra-view-title">Private Feedback Management Inbox</h1>
+          <p className="vajra-view-subtitle">Direct {terminology.customer_noun_plural.toLowerCase()} feedback and customer complaint management.</p>
         </div>
-        <div className="vraja-portal-empty-card">
+        <div className="vajra-portal-empty-card">
           <div className="empty-state-emblem">🔒</div>
           <h2 className="empty-state-title">Manager Access Required</h2>
           <p className="empty-state-desc">
@@ -130,12 +130,12 @@ export function ProductAPrivateInbox({ businessId: propBusinessId }) {
   }
 
   return (
-    <div className="vraja-portal-view-container">
-      <div className="vraja-view-header">
+    <div className="vajra-portal-view-container">
+      <div className="vajra-view-header">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h1 className="vraja-view-title">Private Feedback Inbox</h1>
-            <p className="vraja-view-subtitle">
+            <h1 className="vajra-view-title">Private Feedback Inbox</h1>
+            <p className="vajra-view-subtitle">
               Direct {terminology.customer_noun_plural.toLowerCase()} feedback, notes and complaints submitted to management.
             </p>
           </div>
@@ -175,7 +175,7 @@ export function ProductAPrivateInbox({ businessId: propBusinessId }) {
                 key={f.id}
                 type="button"
                 onClick={() => setTicketFilter(f.id)}
-                className={`vraja-btn ${isActive ? 'vraja-btn-secondary' : 'vraja-btn-outline'} vraja-btn-sm`}
+                className={`vajra-btn ${isActive ? 'vajra-btn-secondary' : 'vajra-btn-outline'} vajra-btn-sm`}
                 style={isActive ? { fontWeight: 700 } : undefined}
               >
                 {f.label}
@@ -192,8 +192,8 @@ export function ProductAPrivateInbox({ businessId: propBusinessId }) {
               const isUpdating = isUpdatingTicketId === ticket.ticket_id;
 
               return (
-                <div key={ticket.ticket_id} className="vraja-ticket-card">
-                  <div className="vraja-ticket-top">
+                <div key={ticket.ticket_id} className="vajra-ticket-card">
+                  <div className="vajra-ticket-top">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <strong style={{ color: '#26352D', fontSize: '14px' }}>{ticket.ticket_id}</strong>
                       <AdminBadge variant="neutral">
@@ -207,7 +207,7 @@ export function ProductAPrivateInbox({ businessId: propBusinessId }) {
                     <StatusBadge status={st} />
                   </div>
 
-                    <p className="vraja-ticket-quote">
+                    <p className="vajra-ticket-quote">
                     "{ticket.diner_note || ticket.customer_note || 'No detailed note provided.'}"
                   </p>
 
@@ -230,7 +230,7 @@ export function ProductAPrivateInbox({ businessId: propBusinessId }) {
                     </div>
                   )}
 
-                  <div className="vraja-ticket-footer">
+                  <div className="vajra-ticket-footer">
                     <span style={{ fontSize: '12px', color: '#718078' }}>
                       Guest Contact: <strong>{ticket.guest_contact || 'Anonymous'}</strong>
                     </span>

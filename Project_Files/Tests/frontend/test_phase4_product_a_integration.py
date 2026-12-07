@@ -1,5 +1,5 @@
 """
-Focused Automated Test Suite for VRAJA AI Phase 4:
+Focused Automated Test Suite for VAJRA AI Phase 4:
 Product A Integration into Unified Client Portal.
 
 Verifies:

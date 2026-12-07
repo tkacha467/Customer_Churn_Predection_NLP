@@ -41,7 +41,7 @@ def test_unified_portal_manages_sidebar_state_and_persistence():
     portal_file = PORTAL_DIR / "UnifiedClientPortal.jsx"
     content = portal_file.read_text(encoding="utf-8")
 
-    assert "vraja_sidebar_collapsed" in content
+    assert "vajra_sidebar_collapsed" in content
     assert "isSidebarCollapsed" in content
     assert "handleToggleSidebar" in content
     assert "document.body.style.overflow = 'hidden'" in content
@@ -84,12 +84,12 @@ def test_responsive_css_and_drawer_rules():
     css_file = PORTAL_DIR / "UnifiedPortal.css"
     content = css_file.read_text(encoding="utf-8")
 
-    assert ".vraja-portal-shell" in content
+    assert ".vajra-portal-shell" in content
     assert "overflow: hidden" in content
-    assert ".vraja-portal-sidebar.collapsed" in content
+    assert ".vajra-portal-sidebar.collapsed" in content
     assert "width: 72px" in content
-    assert ".vraja-sidebar-collapse-btn" in content
-    assert ".vraja-mobile-drawer-overlay" in content
+    assert ".vajra-sidebar-collapse-btn" in content
+    assert ".vajra-mobile-drawer-overlay" in content
     assert "@media (max-width: 768px)" in content
     assert "@media (max-width: 1024px)" in content
     assert "@media (max-width: 640px)" in content

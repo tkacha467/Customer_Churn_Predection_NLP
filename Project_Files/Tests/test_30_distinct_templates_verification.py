@@ -1,5 +1,5 @@
 """
-VRAJA AI — Product A: 30 Distinct Multi-Industry Templates Verification Suite
+VAJRA AI — Product A: 30 Distinct Multi-Industry Templates Verification Suite
 Validates:
 1. Exactly 30 distinct template component files exist on disk across 6 canonical industries (5 per industry).
 2. All 30 distinct templates are registered in frontend registry.js and template-manifest.json.

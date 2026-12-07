@@ -114,8 +114,8 @@ async function optimizeImageForStudioUpload(file, assetType) {
 }
 
 /**
- * VRAJA AI Main Admin Panel — Internal Dynamic Multi-Industry Template Studio.
- * Accessible ONLY to authorized Vraja AI super administrators inside VrajaAdmin.
+ * VAJRA AI Main Admin Panel — Internal Dynamic Multi-Industry Template Studio.
+ * Accessible ONLY to authorized Vajra AI super administrators inside VajraAdmin.
  * Operates strictly in the context of the selected client business profile.
  */
 export default function AdminTemplateStudio({
@@ -750,7 +750,7 @@ export default function AdminTemplateStudio({
   if (isLoading) {
     return (
       <div className="admin-studio-loading" data-testid="admin-template-studio-loading" style={{ padding: '48px', textAlign: 'center', color: '#475569' }}>
-        <p style={{ fontSize: '14px', fontWeight: 600 }}>Loading Vraja AI Internal Template Studio…</p>
+        <p style={{ fontSize: '14px', fontWeight: 600 }}>Loading Vajra AI Internal Template Studio…</p>
       </div>
     );
   }
@@ -774,7 +774,7 @@ export default function AdminTemplateStudio({
       >
         <div>
           <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: '#174D3A', marginBottom: '4px' }}>
-            Internal Vraja AI Administration • Client Review UI Studio
+            Internal Vajra AI Administration • Client Review UI Studio
           </div>
           <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1E293B' }}>
             Configure Branded Review Experience
@@ -871,12 +871,12 @@ export default function AdminTemplateStudio({
             subtitle={`Select the industry category for ${currentClient?.business_name || businessId} (${categories.length} Categories).`}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div className="vraja-form-group">
-                <label className="vraja-form-label" htmlFor="studio-category-select">Business Category ({categories.length} Industries)</label>
+              <div className="vajra-form-group">
+                <label className="vajra-form-label" htmlFor="studio-category-select">Business Category ({categories.length} Industries)</label>
                 <select
                   id="studio-category-select"
                   data-testid="studio-category-select"
-                  className="vraja-select"
+                  className="vajra-select"
                   value={selectedCategory}
                   onChange={(e) => handleCategoryChange(e.target.value)}
                 >
@@ -886,7 +886,7 @@ export default function AdminTemplateStudio({
                     </option>
                   ))}
                 </select>
-                <span className="vraja-form-hint">
+                <span className="vajra-form-hint">
                   Touchpoint: <strong>{currentCategoryObj?.touchpoint_noun || 'Location'}</strong>
                 </span>
               </div>
@@ -1099,7 +1099,7 @@ export default function AdminTemplateStudio({
                   </div>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <label
-                      className="vraja-btn-secondary"
+                      className="vajra-btn-secondary"
                       style={{ cursor: isUploadingLogo ? 'wait' : 'pointer', padding: '7px 14px', fontSize: '12.5px', display: 'inline-flex', alignItems: 'center' }}
                     >
                       {isUploadingLogo ? 'Uploading…' : (logoUrl ? 'Replace Logo' : 'Upload Logo')}
@@ -1180,7 +1180,7 @@ export default function AdminTemplateStudio({
                   </div>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <label
-                      className="vraja-btn-secondary"
+                      className="vajra-btn-secondary"
                       style={{ cursor: isUploadingCover ? 'wait' : 'pointer', padding: '7px 14px', fontSize: '12.5px', display: 'inline-flex', alignItems: 'center' }}
                     >
                       {isUploadingCover ? 'Uploading…' : (coverImageUrl ? 'Replace Cover Photo' : 'Upload Cover Photo')}
@@ -1300,7 +1300,7 @@ export default function AdminTemplateStudio({
                         <select
                           value={coverHeight}
                           onChange={(e) => { setCoverHeight(e.target.value); setHasUnpublishedChanges(true); }}
-                          className="vraja-select"
+                          className="vajra-select"
                           style={{ padding: '4px 8px', fontSize: '12px' }}
                         >
                           <option value="compact">Compact</option>
@@ -1335,7 +1335,7 @@ export default function AdminTemplateStudio({
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <div>
-                <div className="vraja-form-label" style={{ marginBottom: '8px' }}>Brand & Surface Colors</div>
+                <div className="vajra-form-label" style={{ marginBottom: '8px' }}>Brand & Surface Colors</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
                   {[
                     { label: 'Primary Color', val: primaryColor, set: (v) => { setPrimaryColor(v); setHasUnpublishedChanges(true); }, testid: 'color-primary' },
@@ -1397,11 +1397,11 @@ export default function AdminTemplateStudio({
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="studio-heading-font">Heading Font</label>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="studio-heading-font">Heading Font</label>
                   <select
                     id="studio-heading-font"
-                    className="vraja-select"
+                    className="vajra-select"
                     value={headingFontKey}
                     onChange={(e) => { setHeadingFontKey(e.target.value); setHasUnpublishedChanges(true); }}
                   >
@@ -1411,11 +1411,11 @@ export default function AdminTemplateStudio({
                   </select>
                 </div>
 
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="studio-body-font">Body Font</label>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="studio-body-font">Body Font</label>
                   <select
                     id="studio-body-font"
-                    className="vraja-select"
+                    className="vajra-select"
                     value={bodyFontKey}
                     onChange={(e) => { setBodyFontKey(e.target.value); setHasUnpublishedChanges(true); }}
                   >
@@ -1425,11 +1425,11 @@ export default function AdminTemplateStudio({
                   </select>
                 </div>
 
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="studio-header-style">Header Style</label>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="studio-header-style">Header Style</label>
                   <select
                     id="studio-header-style"
-                    className="vraja-select"
+                    className="vajra-select"
                     value={headerStyle}
                     onChange={(e) => {
                       const v = e.target.value;
@@ -1444,11 +1444,11 @@ export default function AdminTemplateStudio({
                   </select>
                 </div>
 
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="studio-layout-variant">Layout Structure</label>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="studio-layout-variant">Layout Structure</label>
                   <select
                     id="studio-layout-variant"
-                    className="vraja-select"
+                    className="vajra-select"
                     value={layoutVariant}
                     onChange={(e) => { setLayoutVariant(e.target.value); setHasUnpublishedChanges(true); }}
                   >
@@ -1458,11 +1458,11 @@ export default function AdminTemplateStudio({
                   </select>
                 </div>
 
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="studio-button-style">Button Style</label>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="studio-button-style">Button Style</label>
                   <select
                     id="studio-button-style"
-                    className="vraja-select"
+                    className="vajra-select"
                     value={buttonStyle}
                     onChange={(e) => { setButtonStyle(e.target.value); setHasUnpublishedChanges(true); }}
                   >
@@ -1472,11 +1472,11 @@ export default function AdminTemplateStudio({
                   </select>
                 </div>
 
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="studio-button-shape">Button Shape</label>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="studio-button-shape">Button Shape</label>
                   <select
                     id="studio-button-shape"
-                    className="vraja-select"
+                    className="vajra-select"
                     value={buttonShape}
                     onChange={(e) => { setButtonShape(e.target.value); setHasUnpublishedChanges(true); }}
                   >
@@ -1532,11 +1532,11 @@ export default function AdminTemplateStudio({
 
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
                   {topics.map((top, idx) => (
-                    <span key={`${top.label}-${idx}`} className="vraja-aspect-tag selected">
+                    <span key={`${top.label}-${idx}`} className="vajra-aspect-tag selected">
                       <span>{top.icon} {top.label}</span>
                       <button
                         type="button"
-                        className="vraja-aspect-remove-btn"
+                        className="vajra-aspect-remove-btn"
                         onClick={() => handleRemoveTopic(top.label)}
                         aria-label={`Remove topic ${top.label}`}
                       >

@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node --experimental-websocket
 /**
- * Vraja AI Digital Card — Reference-Matched UI E2E Verification & Screenshot Capture
+ * Vajra AI Digital Card — Reference-Matched UI E2E Verification & Screenshot Capture
  * Spins up an isolated backend & frontend stack, logs in as tenant owner,
  * configures all new reference-matched fields, uploads assets, publishes,
  * and captures high-resolution evidence screenshots at mobile and desktop viewports.
@@ -18,7 +18,7 @@ const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrom
 const BACKEND_PORT = 8012;
 const FRONTEND_PORT = 5176;
 const CDP_PORT = 9448;
-const AUDIT_DIR = `/tmp/vraja_vcard_audit_${Date.now()}`;
+const AUDIT_DIR = `/tmp/vajra_vcard_audit_${Date.now()}`;
 const AUDIT_DB = `${AUDIT_DIR}/reviews.sqlite3`;
 const AUDIT_DOCS = `${AUDIT_DIR}/documents`;
 const USER_DATA_DIR = `${AUDIT_DIR}/chrome_user_data`;
@@ -142,7 +142,7 @@ async function waitForSelector(client, selector, timeoutMs = 10000) {
 
 async function main() {
   console.log('================================================================');
-  console.log('   VRAJA AI DIGITAL CARD — REFERENCE-MATCHED UI AUDIT          ');
+  console.log('   VAJRA AI DIGITAL CARD — REFERENCE-MATCHED UI AUDIT          ');
   console.log('================================================================\n');
 
   mkdirSync(AUDIT_DIR, { recursive: true });

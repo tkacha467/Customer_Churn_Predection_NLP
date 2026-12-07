@@ -1,7 +1,7 @@
 #!/usr/bin/env -S node --experimental-websocket
 
 /**
- * End-to-End Acceptance Test for VRAJA AI Digital Card UI Redesign
+ * End-to-End Acceptance Test for VAJRA AI Digital Card UI Redesign
  * Verifies Deep-Navy & Electric-Blue Design, Appearance Studio, Presets,
  * Real-Time Live Preview, Dynamic Actions, and Multi-Tenant Isolation.
  */
@@ -18,7 +18,7 @@ const BACKEND_URL = 'http://127.0.0.1:8000';
 const FRONTEND_URL = 'http://127.0.0.1:5174';
 const CHROME_PORT = 9230;
 
-const USER_DATA_DIR = join(os.tmpdir(), `vraja_redesign_chrome_${Date.now()}`);
+const USER_DATA_DIR = join(os.tmpdir(), `vajra_redesign_chrome_${Date.now()}`);
 
 class CDPClient {
   constructor(wsUrl) {
@@ -138,7 +138,7 @@ async function loginAndPutProfile(email, password, tenantId, payload) {
 
 async function main() {
   console.log('================================================================');
-  console.log(' VRAJA AI DIGITAL CARD — REDESIGN & APPEARANCE STUDIO AUDIT');
+  console.log(' VAJRA AI DIGITAL CARD — REDESIGN & APPEARANCE STUDIO AUDIT');
   console.log('================================================================\n');
 
   if (!existsSync(USER_DATA_DIR)) mkdirSync(USER_DATA_DIR, { recursive: true });

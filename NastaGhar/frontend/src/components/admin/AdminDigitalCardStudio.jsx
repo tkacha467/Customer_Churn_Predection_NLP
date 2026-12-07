@@ -300,7 +300,7 @@ export default function AdminDigitalCardStudio({
   }), [businessId, profileForm, theme, layout, sections, customLinks, documents]);
 
   return (
-    <div className="vraja-studio-shell" data-testid="digital-card-studio-root">
+    <div className="vajra-studio-shell" data-testid="digital-card-studio-root">
       {notice.text && (
         <AdminNotification
           type={notice.type || 'info'}
@@ -358,9 +358,9 @@ export default function AdminDigitalCardStudio({
       </div>
 
       {/* Two-Column Studio Workspace */}
-      <div className="vraja-studio-workspace">
+      <div className="vajra-studio-workspace">
         {/* LEFT COLUMN: Configuration Panels */}
-        <div className="vraja-studio-config-col">
+        <div className="vajra-studio-config-col">
           {/* 1. Select Client Profile */}
           <AdminCard
             title="1. Select Client Profile"
@@ -372,12 +372,12 @@ export default function AdminDigitalCardStudio({
             }
           >
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'flex-end' }}>
-              <div className="vraja-form-group" style={{ flex: '1 1 240px', marginBottom: 0 }}>
-                <label className="vraja-form-label" htmlFor="card-studio-client-select">Client Tenant</label>
+              <div className="vajra-form-group" style={{ flex: '1 1 240px', marginBottom: 0 }}>
+                <label className="vajra-form-label" htmlFor="card-studio-client-select">Client Tenant</label>
                 <select
                   id="card-studio-client-select"
                   data-testid="card-studio-client-select"
-                  className="vraja-select"
+                  className="vajra-select"
                   value={businessId}
                   onChange={(e) => onChangeBusinessId?.(e.target.value)}
                 >
@@ -412,8 +412,8 @@ export default function AdminDigitalCardStudio({
               <AdminInput label="Logo URL" value={profileForm.logo_path} onChange={(e) => updateProfileField('logo_path', e.target.value)} />
               <AdminInput label="Business Address" value={profileForm.address} onChange={(e) => updateProfileField('address', e.target.value)} />
             </div>
-            <div className="vraja-form-group" style={{ marginTop: '12px', marginBottom: 0 }}>
-              <label className="vraja-form-label" htmlFor="card-studio-desc">Business Description</label>
+            <div className="vajra-form-group" style={{ marginTop: '12px', marginBottom: 0 }}>
+              <label className="vajra-form-label" htmlFor="card-studio-desc">Business Description</label>
               <textarea
                 id="card-studio-desc"
                 rows={2}
@@ -538,51 +538,51 @@ export default function AdminDigitalCardStudio({
 
               {/* Typography, Header, Layout, Buttons */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '12px' }}>
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="card-heading-font">Heading Font</label>
-                  <select id="card-heading-font" className="vraja-select" value={theme.heading_font_key} onChange={(e) => { setTheme((p) => ({ ...p, heading_font_key: e.target.value })); setHasUnpublishedChanges(true); }}>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="card-heading-font">Heading Font</label>
+                  <select id="card-heading-font" className="vajra-select" value={theme.heading_font_key} onChange={(e) => { setTheme((p) => ({ ...p, heading_font_key: e.target.value })); setHasUnpublishedChanges(true); }}>
                     {(designOptions.fonts || []).map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
                   </select>
                 </div>
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="card-body-font">Body Font</label>
-                  <select id="card-body-font" className="vraja-select" value={theme.body_font_key} onChange={(e) => { setTheme((p) => ({ ...p, body_font_key: e.target.value })); setHasUnpublishedChanges(true); }}>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="card-body-font">Body Font</label>
+                  <select id="card-body-font" className="vajra-select" value={theme.body_font_key} onChange={(e) => { setTheme((p) => ({ ...p, body_font_key: e.target.value })); setHasUnpublishedChanges(true); }}>
                     {(designOptions.fonts || []).map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
                   </select>
                 </div>
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="card-heading-size">Heading Size</label>
-                  <select id="card-heading-size" className="vraja-select" value={theme.heading_size} onChange={(e) => { setTheme((p) => ({ ...p, heading_size: e.target.value })); setHasUnpublishedChanges(true); }}>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="card-heading-size">Heading Size</label>
+                  <select id="card-heading-size" className="vajra-select" value={theme.heading_size} onChange={(e) => { setTheme((p) => ({ ...p, heading_size: e.target.value })); setHasUnpublishedChanges(true); }}>
                     {(designOptions.heading_sizes || []).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                 </div>
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="card-body-size">Body Size</label>
-                  <select id="card-body-size" className="vraja-select" value={theme.body_size} onChange={(e) => { setTheme((p) => ({ ...p, body_size: e.target.value })); setHasUnpublishedChanges(true); }}>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="card-body-size">Body Size</label>
+                  <select id="card-body-size" className="vajra-select" value={theme.body_size} onChange={(e) => { setTheme((p) => ({ ...p, body_size: e.target.value })); setHasUnpublishedChanges(true); }}>
                     {(designOptions.body_sizes || []).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                 </div>
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="card-header-style">Header Style</label>
-                  <select id="card-header-style" className="vraja-select" value={layout.header_style} onChange={(e) => { setLayout((p) => ({ ...p, header_style: e.target.value })); setHasUnpublishedChanges(true); }}>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="card-header-style">Header Style</label>
+                  <select id="card-header-style" className="vajra-select" value={layout.header_style} onChange={(e) => { setLayout((p) => ({ ...p, header_style: e.target.value })); setHasUnpublishedChanges(true); }}>
                     {(designOptions.header_styles || []).map((h) => <option key={h.key} value={h.key}>{h.label}</option>)}
                   </select>
                 </div>
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="card-layout-structure">Layout Structure</label>
-                  <select id="card-layout-structure" className="vraja-select" value={layout.layout_structure} onChange={(e) => { setLayout((p) => ({ ...p, layout_structure: e.target.value })); setHasUnpublishedChanges(true); }}>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="card-layout-structure">Layout Structure</label>
+                  <select id="card-layout-structure" className="vajra-select" value={layout.layout_structure} onChange={(e) => { setLayout((p) => ({ ...p, layout_structure: e.target.value })); setHasUnpublishedChanges(true); }}>
                     {(designOptions.layout_structures || []).map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
                   </select>
                 </div>
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="card-button-style">Button Style</label>
-                  <select id="card-button-style" className="vraja-select" value={layout.button_style} onChange={(e) => { setLayout((p) => ({ ...p, button_style: e.target.value })); setHasUnpublishedChanges(true); }}>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="card-button-style">Button Style</label>
+                  <select id="card-button-style" className="vajra-select" value={layout.button_style} onChange={(e) => { setLayout((p) => ({ ...p, button_style: e.target.value })); setHasUnpublishedChanges(true); }}>
                     {(designOptions.button_styles || []).map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
                   </select>
                 </div>
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label" htmlFor="card-button-shape">Button Shape</label>
-                  <select id="card-button-shape" className="vraja-select" value={layout.button_shape} onChange={(e) => { setLayout((p) => ({ ...p, button_shape: e.target.value })); setHasUnpublishedChanges(true); }}>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label" htmlFor="card-button-shape">Button Shape</label>
+                  <select id="card-button-shape" className="vajra-select" value={layout.button_shape} onChange={(e) => { setLayout((p) => ({ ...p, button_shape: e.target.value })); setHasUnpublishedChanges(true); }}>
                     {(designOptions.button_shapes || []).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                 </div>
@@ -665,7 +665,7 @@ export default function AdminDigitalCardStudio({
 
             <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="vraja-form-label" style={{ margin: 0 }}>Featured Custom Links</span>
+                <span className="vajra-form-label" style={{ margin: 0 }}>Featured Custom Links</span>
                 <AdminButton
                   type="button"
                   variant="secondary"
@@ -722,7 +722,7 @@ export default function AdminDigitalCardStudio({
         </div>
 
         {/* RIGHT COLUMN: Live Digital Card Preview (Actual DigitalCard component) */}
-        <div className="vraja-studio-preview-col">
+        <div className="vajra-studio-preview-col">
           <AdminCard
             title="Live Digital Card Preview"
             subtitle="Uses the exact Product B DigitalCard rendering engine."

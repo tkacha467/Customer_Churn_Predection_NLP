@@ -1,7 +1,7 @@
-# VRAJA AI — PRODUCT A OWNER PANEL
+# VAJRA AI — PRODUCT A OWNER PANEL
 # PHASE 2A: MODERN MINIMAL DESIGN SYSTEM & SHARED PORTAL SHELL COMPLETION REPORT
 
-**Project:** VRAJA AI Multi-Tenant SaaS  
+**Project:** VAJRA AI Multi-Tenant SaaS  
 **Product:** Product A — AI Review Management (Client-Side Owner Panel)  
 **Canonical Architecture:** `UnifiedClientPortal.jsx`  
 **Phase:** 2A — Modern Minimal Design System & Shared Portal Shell  
@@ -13,7 +13,7 @@
 
 ## 1. Executive Summary
 
-Phase 2A has successfully standardized the visual foundation and shared chrome for the Product A Owner Panel into a modern, minimal, premium SaaS dashboard while preserving and refining VRAJA AI's corporate brand identity: **Deep Emerald** (`#174D3A`), **Warm Ivory** (`#F5F3EC`), and **Muted Gold** (`#C6A66B`).
+Phase 2A has successfully standardized the visual foundation and shared chrome for the Product A Owner Panel into a modern, minimal, premium SaaS dashboard while preserving and refining VAJRA AI's corporate brand identity: **Deep Emerald** (`#174D3A`), **Warm Ivory** (`#F5F3EC`), and **Muted Gold** (`#C6A66B`).
 
 All objectives mandated for Phase 2A have been implemented, visually inspected in a live browser, and verified through automated test suites:
 - **Zero Emojis in Navigation**: Replaced all emoji glyphs in navigation, header, and buttons with bespoke, resolution-independent SVG system icons (`PortalIcons.jsx`).
@@ -46,36 +46,36 @@ The shared shell strictly implements the design tokens from `tokens.js` and `Uni
 ```css
 :root {
   /* Brand Foundations */
-  --vraja-canvas: #F5F3EC;            /* Warm Ivory: Application background */
-  --vraja-deep-emerald: #174D3A;      /* Deep Emerald: Sidebar surface & primary identity */
-  --vraja-emerald-dark: #10382A;      /* Emerald Dark: Hover & active states */
-  --vraja-emerald-light: #23654E;     /* Emerald Light: Active nav item background */
-  --vraja-muted-gold: #C6A66B;        /* Muted Gold: Logo insignia, active indicator, premium accents */
-  --vraja-gold-light: #F4EBD9;        /* Gold Light: Badge tints & Card Studio launcher fill */
-  --vraja-forest-charcoal: #26352D;   /* Forest Charcoal: Primary text & headings */
-  --vraja-pure-white: #FFFFFF;        /* Pure White: Card surfaces & contrast text */
-  --vraja-soft-sage: #DCE5DD;         /* Soft Sage: Subtle fills & secondary borders */
-  --vraja-muted-grey: #718078;        /* Muted Grey: Secondary text & breadcrumb separators */
-  --vraja-border: #E3E8E3;            /* Subtle Border: Dividers & component boundaries */
+  --vajra-canvas: #F5F3EC;            /* Warm Ivory: Application background */
+  --vajra-deep-emerald: #174D3A;      /* Deep Emerald: Sidebar surface & primary identity */
+  --vajra-emerald-dark: #10382A;      /* Emerald Dark: Hover & active states */
+  --vajra-emerald-light: #23654E;     /* Emerald Light: Active nav item background */
+  --vajra-muted-gold: #C6A66B;        /* Muted Gold: Logo insignia, active indicator, premium accents */
+  --vajra-gold-light: #F4EBD9;        /* Gold Light: Badge tints & Card Studio launcher fill */
+  --vajra-forest-charcoal: #26352D;   /* Forest Charcoal: Primary text & headings */
+  --vajra-pure-white: #FFFFFF;        /* Pure White: Card surfaces & contrast text */
+  --vajra-soft-sage: #DCE5DD;         /* Soft Sage: Subtle fills & secondary borders */
+  --vajra-muted-grey: #718078;        /* Muted Grey: Secondary text & breadcrumb separators */
+  --vajra-border: #E3E8E3;            /* Subtle Border: Dividers & component boundaries */
 
   /* Semantic Feedback */
-  --vraja-danger: #D94841;
-  --vraja-danger-bg: #FDEDEC;
-  --vraja-success: #2E7D32;
-  --vraja-success-bg: #EDF7ED;
+  --vajra-danger: #D94841;
+  --vajra-danger-bg: #FDEDEC;
+  --vajra-success: #2E7D32;
+  --vajra-success-bg: #EDF7ED;
 
   /* Shadows & Geometry */
-  --vraja-shadow-sm: 0 1px 3px rgba(23, 77, 58, 0.08);
-  --vraja-shadow-md: 0 4px 14px rgba(23, 77, 58, 0.10);
-  --vraja-shadow-lg: 0 12px 28px rgba(23, 77, 58, 0.14);
-  --vraja-radius: 12px;
-  --vraja-radius-sm: 8px;
-  --vraja-sidebar-width: 280px;
-  --vraja-header-height: 70px;
+  --vajra-shadow-sm: 0 1px 3px rgba(23, 77, 58, 0.08);
+  --vajra-shadow-md: 0 4px 14px rgba(23, 77, 58, 0.10);
+  --vajra-shadow-lg: 0 12px 28px rgba(23, 77, 58, 0.14);
+  --vajra-radius: 12px;
+  --vajra-radius-sm: 8px;
+  --vajra-sidebar-width: 280px;
+  --vajra-header-height: 70px;
 
   /* Focus & Accessibility */
-  --vraja-focus-ring: 0 0 0 3px rgba(23, 77, 58, 0.22);
-  --vraja-focus-ring-gold: 0 0 0 2px var(--vraja-muted-gold);
+  --vajra-focus-ring: 0 0 0 3px rgba(23, 77, 58, 0.22);
+  --vajra-focus-ring-gold: 0 0 0 2px var(--vajra-muted-gold);
 }
 ```
 
@@ -131,7 +131,7 @@ Real screenshots were captured using headless Chromium at actual viewport dimens
 
 ### 5.3. Visual Defect Rectifications During Phase 2A
 1. **Screen-Reader Text Leakage**: The sidebar navigation button for `Business Profile` previously rendered `<span className="sr-only">Shared Profile & Logo</span>`. Because `.sr-only` had no CSS rule, both labels appeared visibly as "Business Profile Shared Profile & Logo". Added the standard visually hidden `.sr-only` utility in `UnifiedPortal.css`, completely fixing the label to cleanly display "Business Profile".
-2. **Mobile Header Title Truncation**: On 390px mobile viewports, the breadcrumb text `VRAJA AI / Nasta Ghar / Dashboard Overview` overflowed and touched the right-side action buttons. Rectified by adding `flex: 1; min-width: 0;` to `.vraja-header-left-col`, applying text ellipsis, and hiding `.breadcrumb-root` on screens &le;480px so the current page title fits cleanly.
+2. **Mobile Header Title Truncation**: On 390px mobile viewports, the breadcrumb text `VAJRA AI / Nasta Ghar / Dashboard Overview` overflowed and touched the right-side action buttons. Rectified by adding `flex: 1; min-width: 0;` to `.vajra-header-left-col`, applying text ellipsis, and hiding `.breadcrumb-root` on screens &le;480px so the current page title fits cleanly.
 
 ---
 
@@ -198,7 +198,7 @@ Phase 2A deliberately focused on the **shared chrome and shell**: sidebar, heade
 The following items are scheduled for inner-view card redesign in **Phase 2B+**:
 1. **Dashboard Overview Cards**: Upgrade metric stat cards (AI generations, Google clicks, rating score) with subtle ivory card surfaces, micro-charts, and metric trend indicators.
 2. **Review Setup Controls**: Modernize input group styling and aspect keyword chip pills using the new design system card component.
-3. **Analytics Charts**: Unify SVG chart stroke styling with `--vraja-deep-emerald` and `--vraja-muted-gold` palette accents.
+3. **Analytics Charts**: Unify SVG chart stroke styling with `--vajra-deep-emerald` and `--vajra-muted-gold` palette accents.
 4. **Private Feedback Inbox**: Refine ticket cards with uniform border-radius, status pills, and empty-state illustrations.
 
 ---

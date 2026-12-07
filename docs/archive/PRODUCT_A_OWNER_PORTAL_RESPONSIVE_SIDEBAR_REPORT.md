@@ -1,4 +1,4 @@
-# VRAJA AI — PRODUCT A OWNER PORTAL
+# VAJRA AI — PRODUCT A OWNER PORTAL
 ## Responsive Architecture, Fixed Collapsible Sidebar, Period Filtering & Centralized Template Governance Report
 
 **Date:** November 27, 2026  
@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary
 
-In this release, the VRAJA AI Product A Owner Portal underwent a comprehensive structural transformation to deliver a responsive, minimal SaaS dashboard experience while enforcing enterprise multi-tenant invariants:
+In this release, the VAJRA AI Product A Owner Portal underwent a comprehensive structural transformation to deliver a responsive, minimal SaaS dashboard experience while enforcing enterprise multi-tenant invariants:
 
 1. **Full Responsive Architecture:** The Owner Portal is verified across Desktop (1440px, 1280px), Laptop (1024px), Tablet (768px), and Mobile (390px, 375px) viewports with zero horizontal overflow, adaptive grids, and touch targets meeting or exceeding 44px.
 2. **Fixed Sidebar with Collapse / Expand:** Desktop viewports feature a fixed, full-height sidebar (`height: 100vh`) with an independent content scroll wrapper. A collapse/expand toggle smoothly transitions the sidebar between 260px (expanded) and 72px (icon-only mode with tooltips), with user preference persisted in `localStorage`.
@@ -39,15 +39,15 @@ The interface layout is engineered using CSS Flexbox and CSS Grid with `minmax(0
 ## 3. Fixed Sidebar Implementation & Collapse/Expand Behavior
 
 ### Layout Architecture
-- **Shell (`.vraja-portal-shell`):** `display: flex; height: 100vh; max-height: 100vh; overflow: hidden;`
-- **Sidebar (`.vraja-portal-sidebar`):** `position: sticky; top: 0; height: 100vh; overflow-y: auto; overflow-x: hidden; width: 260px; flex-shrink: 0;`
-- **Main Wrapper (`.vraja-portal-main-wrapper`):** `flex: 1; height: 100vh; overflow-y: auto; overflow-x: hidden;`
+- **Shell (`.vajra-portal-shell`):** `display: flex; height: 100vh; max-height: 100vh; overflow: hidden;`
+- **Sidebar (`.vajra-portal-sidebar`):** `position: sticky; top: 0; height: 100vh; overflow-y: auto; overflow-x: hidden; width: 260px; flex-shrink: 0;`
+- **Main Wrapper (`.vajra-portal-main-wrapper`):** `flex: 1; height: 100vh; overflow-y: auto; overflow-x: hidden;`
 
 ### Collapse / Expand Functionality
 - **Desktop Toggle Button:** Placed in the sidebar header with `ChevronLeftIcon` (expanded) and `ChevronRightIcon` (collapsed).
-- **Expanded State (260px):** Displays VRAJA AI brand logo, title, subtitle, active tenant switcher/badge, uppercase section headings (`OVERVIEW`, `GOOGLE REVIEW MANAGER`, `SETTINGS & IDENTITY`), full destination labels, user profile avatar, display name, role badge, and sign-out button.
+- **Expanded State (260px):** Displays VAJRA AI brand logo, title, subtitle, active tenant switcher/badge, uppercase section headings (`OVERVIEW`, `GOOGLE REVIEW MANAGER`, `SETTINGS & IDENTITY`), full destination labels, user profile avatar, display name, role badge, and sign-out button.
 - **Collapsed State (72px):** Smoothly transitions with `transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1)`. Hides text labels, brand titles, section headings, and user details. Nav icons and brand logo remain centered with tooltips (`title` attribute) and `aria-label`.
-- **State Persistence:** Managed via `localStorage.getItem('vraja_sidebar_collapsed')` and synchronized across page reloads.
+- **State Persistence:** Managed via `localStorage.getItem('vajra_sidebar_collapsed')` and synchronized across page reloads.
 
 ---
 
@@ -89,7 +89,7 @@ const fetchDashboardData = useCallback(async (isSilent = false) => {
 ## 5. Centralized Review Setup Governance & Removal Rationale
 
 ### Rationale
-In enterprise multi-tenant SaaS, brand consistency, anti-gating compliance, prompt engineering safety, and industry alignment must be strictly governed. Review templates, prompt keyword sets, and visual themes are authored, versioned, and assigned centrally in the Master Portal (`VrajaAdmin.jsx` / `TemplateManager.jsx`). Exposing theme or prompt modification controls in the client Owner Portal broke centralized template governance and led to configuration drift.
+In enterprise multi-tenant SaaS, brand consistency, anti-gating compliance, prompt engineering safety, and industry alignment must be strictly governed. Review templates, prompt keyword sets, and visual themes are authored, versioned, and assigned centrally in the Master Portal (`VajraAdmin.jsx` / `TemplateManager.jsx`). Exposing theme or prompt modification controls in the client Owner Portal broke centralized template governance and led to configuration drift.
 
 ### Changes Applied
 1. **Sidebar:** Removed `reviews-setup` navigation item.
@@ -122,10 +122,10 @@ In enterprise multi-tenant SaaS, brand consistency, anti-gating compliance, prom
 
 ## 8. Mobile Drawer Experience & Touch Targets
 
-- **Drawer Trigger:** Header hamburger button (`.vraja-mobile-nav-toggle`, `data-testid="header-mobile-menu-btn"`) visible at $\le 768\text{px}$.
+- **Drawer Trigger:** Header hamburger button (`.vajra-mobile-nav-toggle`, `data-testid="header-mobile-menu-btn"`) visible at $\le 768\text{px}$.
 - **Background Lock:** Background scrolling is locked (`document.body.style.overflow = 'hidden'`) whenever drawer is open.
-- **Dismissal:** Tapping the backdrop overlay (`.vraja-portal-drawer-overlay`) or selecting any navigation tab dismisses the drawer and unlocks background scroll.
-- **Touch Target Verification:** All interactive controls (`.vraja-nav-item`, `.vraja-action-card`, `.vraja-btn-primary`, `.vraja-mobile-nav-toggle`) have `min-height: 44px` with appropriate touch paddings on mobile.
+- **Dismissal:** Tapping the backdrop overlay (`.vajra-portal-drawer-overlay`) or selecting any navigation tab dismisses the drawer and unlocks background scroll.
+- **Touch Target Verification:** All interactive controls (`.vajra-nav-item`, `.vajra-action-card`, `.vajra-btn-primary`, `.vajra-mobile-nav-toggle`) have `min-height: 44px` with appropriate touch paddings on mobile.
 
 ---
 

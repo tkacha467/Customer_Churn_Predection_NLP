@@ -98,7 +98,7 @@ def a6_4_env(tmp_path, monkeypatch):
             INSERT OR REPLACE INTO users (
                 id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at
             ) VALUES (
-                'usr_platform_admin', 'admin@platform.vraja', ?, 'Platform Admin', 1, 1, ?, ?
+                'usr_platform_admin', 'admin@platform.vajra', ?, 'Platform Admin', 1, 1, ?, ?
             )
         """, (hash_password("AdminSecurePassword!2026"), now, now))
         db.execute("""
@@ -218,7 +218,7 @@ def test_task2_database_safety_guards_reject_relative_symlink_subprocess_unisola
     script = (
         "import os\n"
         "os.environ['ENVIRONMENT'] = 'test'\n"
-        "from Backend.app.core.database.storage import ReviewStore\n"
+        "from backend.app.core.database.storage import ReviewStore\n"
         "try:\n"
         "    store = ReviewStore(database_path=None)\n"
         "    print('FAILED_SAFETY_GUARD')\n"
@@ -332,7 +332,7 @@ def test_task4_real_security_center_browser_playwright_e2e(a6_4_env):
     sec_store.queue_alert(
         incident_id=inc_probe_id,
         recipient="vajra.techworks@gmail.com",
-        subject="[VRAJA AI SECURITY] HIGH — Brute Force Login Lockout",
+        subject="[VAJRA AI SECURITY] HIGH — Brute Force Login Lockout",
         body_text="Alert details text...",
         body_html="<p>Alert details html</p>",
         severity="HIGH",
@@ -402,7 +402,7 @@ def test_task4_real_security_center_browser_playwright_e2e(a6_4_env):
             assert page.locator(".admin-login-card").is_visible()
 
             # 2. Invalid credentials rejected
-            page.fill("input[type=email]", "wrong@platform.vraja")
+            page.fill("input[type=email]", "wrong@platform.vajra")
             page.fill("input[type=password]", "WrongPassword123")
             page.click("button[type=submit]")
             page.wait_for_selector(".admin-alert-danger")
@@ -420,7 +420,7 @@ def test_task4_real_security_center_browser_playwright_e2e(a6_4_env):
             page.wait_for_selector(".admin-login-card")
 
             # 4. Platform Admin sign in
-            page.fill("input[type=email]", "admin@platform.vraja")
+            page.fill("input[type=email]", "admin@platform.vajra")
             page.fill("input[type=password]", "AdminSecurePassword!2026")
             page.click("button[type=submit]")
             page.wait_for_selector(".admin-nav-tab")
@@ -502,10 +502,10 @@ def test_task5_smtp_readiness_and_staging_alert_configuration(a6_4_env):
         "description": "5 consecutive 404 unknown tenant probes detected.",
     }
     subj, text, html = mailer.format_incident_email(mock_incident)
-    assert "[VRAJA AI SECURITY] CRITICAL" in subj
+    assert "[VAJRA AI SECURITY] CRITICAL" in subj
     assert "Incident ID:  inc_audit_test_99" in text
     assert "attacker_fake_tenant" in text
-    assert "https://app.vraja.ai/admin" in text
+    assert "https://app.vajra.ai/admin" in text
 
     # Verify live SMTP test flag
     assert not mailer.is_configured, "Live SMTP credentials must remain unconfigured in repo"

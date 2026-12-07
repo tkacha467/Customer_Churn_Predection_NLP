@@ -122,9 +122,9 @@ class TestSec05TrustedHostValidation:
     def test_staging_and_production_accept_configured_hosts(self, monkeypatch):
         """Production and staging accept valid comma-separated lists of hostnames."""
         monkeypatch.setenv("ENVIRONMENT", "production")
-        monkeypatch.setenv("ALLOWED_HOSTS", "api.vraja.ai, app.vraja.ai")
+        monkeypatch.setenv("ALLOWED_HOSTS", "api.vajra.ai, app.vajra.ai")
         hosts = get_allowed_hosts()
-        assert hosts == ["api.vraja.ai", "app.vraja.ai"]
+        assert hosts == ["api.vajra.ai", "app.vajra.ai"]
 
     def test_dev_test_defaults_to_safe_local_hosts(self, monkeypatch):
         """Development and test environments default to safe local/test hostnames."""

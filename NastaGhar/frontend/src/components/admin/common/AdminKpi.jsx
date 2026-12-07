@@ -13,20 +13,20 @@ export function AdminKpi({
   className = '',
 }) {
   return (
-    <div className={`vraja-kpi-card ${className}`.trim()}>
-      <div className="vraja-kpi-top">
-        <span className="vraja-kpi-label">{label}</span>
+    <div className={`vajra-kpi-card ${className}`.trim()}>
+      <div className="vajra-kpi-top">
+        <span className="vajra-kpi-label">{label}</span>
         {icon && (
-          <div className={`vraja-kpi-icon-wrap ${goldIcon ? 'gold' : ''}`}>
+          <div className={`vajra-kpi-icon-wrap ${goldIcon ? 'gold' : ''}`}>
             {icon}
           </div>
         )}
       </div>
 
-      <div className="vraja-kpi-value-row">
-        <div className="vraja-kpi-value">{value}</div>
+      <div className="vajra-kpi-value-row">
+        <div className="vajra-kpi-value">{value}</div>
         {trend && (
-          <span className={`vraja-kpi-trend ${trendDirection}`}>
+          <span className={`vajra-kpi-trend ${trendDirection}`}>
             {trendDirection === 'positive' && '▲ '}
             {trendDirection === 'negative' && '▼ '}
             {trend}
@@ -34,7 +34,7 @@ export function AdminKpi({
         )}
       </div>
 
-      {subtext && <div className="vraja-kpi-subtext">{subtext}</div>}
+      {subtext && <div className="vajra-kpi-subtext">{subtext}</div>}
     </div>
   );
 }

@@ -1,10 +1,10 @@
-# VRAJA AI — PRODUCT A: REVIEW SYSTEM
+# VAJRA AI — PRODUCT A: REVIEW SYSTEM
 ## Master Technical & Functional Documentation
 
 **Document Version:** 3.1.0 (Post CSTO, AQRM & AHRE Integration — Branch `feat/product-a-ahre-adaptive-dictionary-fallback`)  
 **System:** Product A — Multi-Tenant AI Review Acceleration & Feedback Platform  
 **Target Codebase:** `Customer_Churn_Predection_NLP`  
-**Classification:** Confidential & Proprietary — VRAJA AI Platform Team  
+**Classification:** Confidential & Proprietary — VAJRA AI Platform Team  
 **Last Audit Date:** December 2, 2026  
 
 ---
@@ -17,7 +17,7 @@
 ### 1.2 Crucial Project Disambiguation: Product A vs Nasta Ghar
 > [!IMPORTANT]
 > **Product A is the Review System.** Product A is **NOT** Nasta Ghar.
-> - **Product A (The Review Platform):** The complete software application comprising the customer review experience (`CustomerReview.jsx`), AI generation engine (`Backend/app/api/generator.py`), sentiment/sarcasm validation models (`Backend/app/models/`), multi-tenant database (`reviews.sqlite3`), store owner analytics portal (`OwnerPortal.jsx`), and platform template management system (`VrajaAdmin.jsx`).
+> - **Product A (The Review Platform):** The complete software application comprising the customer review experience (`CustomerReview.jsx`), AI generation engine (`Backend/app/api/generator.py`), sentiment/sarcasm validation models (`Backend/app/models/`), multi-tenant database (`reviews.sqlite3`), store owner analytics portal (`OwnerPortal.jsx`), and platform template management system (`VajraAdmin.jsx`).
 > - **Nasta Ghar:** A traditional Gujarati breakfast eatery brand used as a **seed tenant / demo business instance** (`default_business`) in the multi-tenant database. Its signature colors (Obsidian `#0d130e` and Lime `#c9ff00`), Gujarati snack topics (farsan, poha, chai), and animated Gujarati street scene (`RestaurantWorld.jsx`) are **tenant-specific branding assets**, not the Product A platform identity.
 > - **Product B (Digital Business Card):** Located in `Digital_Card/`. Completely out of scope and strictly isolated.
 
@@ -67,7 +67,7 @@ flowchart LR
 - **Styling Architecture:** Pure CSS3 with custom properties (CSS variables) and BEM conventions (`index.css`, `AdminDesignSystem.css`). Enables dynamic runtime theming without heavy UI library overhead.
 - **Backend Framework:** FastAPI 0.110+ on Python 3.12. High-performance asynchronous API framework utilizing Pydantic v2 for strict type safety and data validation.
 - **Persistence Engine:** SQLite 3 in Write-Ahead Logging (`WAL`) mode with foreign key constraints enforced (`reviews.sqlite3`).
-- **Authentication & RBAC:** HTTP-only secure cookie session tokens (`vraja_session_token`) with SHA-256 token hashing and PBKDF2 password hashing. In-memory sliding window rate limiter (5 login attempts/min).
+- **Authentication & RBAC:** HTTP-only secure cookie session tokens (`vajra_session_token`) with SHA-256 token hashing and PBKDF2 password hashing. In-memory sliding window rate limiter (5 login attempts/min).
 - **AI & NLP Inference:**
   - **Local Models:** RoBERTa fine-tuned for 3-way sentiment classification (Positive, Negative, Neutral) and DistilBERT fine-tuned for sarcasm detection.
   - **Cloud LLM:** Google Gemini 1.5 API client with built-in rule-based fallback generator for offline resilience.
@@ -117,7 +117,7 @@ Customer_Churn_Predection_NLP/
 │           ├── components/
 │           │   ├── CustomerReview.jsx  # Primary customer-facing review generation interface
 │           │   ├── OwnerPortal.jsx     # Tenant owner analytics, feedback tickets, QR generator
-│           │   ├── VrajaAdmin.jsx      # Platform admin console: tenant directory & KPIs
+│           │   ├── VajraAdmin.jsx      # Platform admin console: tenant directory & KPIs
 │           │   └── admin/
 │           │       ├── TemplateManager.jsx # Dynamic template catalog, live preview, version pinning
 │           │       ├── AdminDesignSystem.css # Admin UI CSS variables, tables, badges, modals
@@ -239,7 +239,7 @@ Customer_Churn_Predection_NLP/
 
 ### Feature 21: Multi-Tenant Platform Directory
 - **Description:** Platform superadmin console to provision tenants, toggle status, and manage module entitlements.
-- **Implementation:** `Backend/app/api/routes.py`, `NastaGhar/frontend/src/components/VrajaAdmin.jsx`.
+- **Implementation:** `Backend/app/api/routes.py`, `NastaGhar/frontend/src/components/VajraAdmin.jsx`.
 - **Status:** **COMPLETED**.
 
 ### Feature 22: Dynamic Industry Template Catalog
@@ -354,7 +354,7 @@ Customer_Churn_Predection_NLP/
   - Store Setup Tab: Primary brand accent color picker, custom topics editor, Google Maps PlaceID review URL editor.
   - QR Code Download Card: SVG and PNG high-res download for print signage.
 
-### Screen 3: Platform Superadmin Console (`VrajaAdmin.jsx`)
+### Screen 3: Platform Superadmin Console (`VajraAdmin.jsx`)
 - **Route:** `/admin` or Header Tab Switcher
 - **State & Interactions:**
   - Restricted to users with `is_platform_admin == 1`.

@@ -128,7 +128,7 @@ def test_bootstrap_privilege_boundary_isolation(tmp_path, monkeypatch):
     # 3. Explicit bootstrap with --platform-admin creates superadmin
     test_args_admin = [
         "create_tenant_owner.py",
-        "--email", "superadmin@vraja.local",
+        "--email", "superadmin@vajra.local",
         "--tenant", "cafe_test",
         "--role", "owner",
         "--password", "SuperAdminPass123!",
@@ -138,6 +138,6 @@ def test_bootstrap_privilege_boundary_isolation(tmp_path, monkeypatch):
     with patch.object(sys, "argv", test_args_admin):
         main()
 
-    user_admin = store.get_user_by_email("superadmin@vraja.local")
+    user_admin = store.get_user_by_email("superadmin@vajra.local")
     assert user_admin is not None
     assert user_admin["is_platform_admin"] == 1, "Platform admin user MUST have is_platform_admin == 1"

@@ -1,4 +1,4 @@
-# VRAJA AI — Stage 2C.2 Targeted Remediation
+# VAJRA AI — Stage 2C.2 Targeted Remediation
 ## Security, Authorization & Inventory Remediation Completion Report
 
 **Document Version:** 1.0.0  
@@ -204,7 +204,7 @@ Zero unauthorized files or sensitive credentials modified.
 - Remaining non-blocking recommendations for commercial deployment:
   - Add an outbox / background retry queue for failed deactivation calls if Product C is temporarily unreachable during tenant suspension (FINDING REL-01).
   - Add a database unique constraint on `(tenant_id, product_type, table_number, is_active)` in Product C for multi-threaded production servers (FINDING DATA-01).
-  - Provision production DNS wildcard records (`*.vrajaai.com`) and wildcard SSL certificates (Stage 2D).
+  - Provision production DNS wildcard records (`*.vajraai.com`) and wildcard SSL certificates (Stage 2D).
 
 ---
 

@@ -17,7 +17,7 @@
 | Product B Dashboard Overview Silent Error Swallowing (`ProductBDashboardOverview.jsx`) | **FIXED** | Previously swallowed non-401 API/network errors silently (`// Safe degrade`), displaying `Private Draft` and `0` PDFs/Links on failure. Now sets `errorMsg` and renders an explicit error alert with Retry. |
 | Legacy `OwnerPortal.jsx` Fallback Defaults (`OwnerPortal.jsx`) | **FIXED** | Removed legacy UI fallbacks (`|| 5.0`, `|| '13:00 – 14:00'`, `|| 'Sunday'`) even though `OwnerPortal.jsx` is no longer mounted in `App.jsx`. |
 | Product B Engagement Analytics (Card Views, PDF Downloads, Link Clicks) | **UNSUPPORTED** | Product B currently tracks and displays **configuration/publication state** (`Card Visibility`, `Published PDFs`, `Active Channels & Links`). View/click event counters are not implemented and are not fabricated. |
-| Master Admin Platform KPIs (`VrajaAdmin.jsx`) | **VERIFIED** | `Total Tenants`, `Active Tenants`, `Suspended`, `Full Suite`, `Review Only`, and `Card Only` are computed directly from `GET /api/platform/tenants` (`tenants` table). |
+| Master Admin Platform KPIs (`VajraAdmin.jsx`) | **VERIFIED** | `Total Tenants`, `Active Tenants`, `Suspended`, `Full Suite`, `Review Only`, and `Card Only` are computed directly from `GET /api/platform/tenants` (`tenants` table). |
 | Security Shield Overview (`SecurityShieldDashboard.jsx`) | **VERIFIED** | Reads live counts and records from `/api/platform/security-shield/{overview,incidents,events,outbox}`. |
 | `AdminDesignSystemPrototype.jsx` | **VERIFIED (UNUSED)** | Contains `demoLineData` / `demoDonutData` / `demoBarData` / `demoTableData`, but grep confirms it is not imported or routed anywhere in `NastaGhar/frontend/src/` or `Digital_Card/frontend/src/`. |
 | Historical Retention Cap (`storage.py`) | **VERIFIED (SCOPED)** | `list_events()` retrieves up to `2000` most recent `analytics_events` per tenant (matching per-tenant retention pruning at `2000` rows in `add_event()`), and `list_tickets()` retrieves up to `500` tickets in `get_analytics_summary()`. |
@@ -64,8 +64,8 @@ API Endpoints: `GET /api/businesses/{business_id}/profile`, `GET /api/businesses
 | **Published PDFs** | `documents` (`tenant_documents`) | Count of documents where `d.is_published === true`. |
 | **Active Channels & Links** | `profile` fields (`whatsapp_url`, `whatsapp_group_url`, `instagram_url`, `facebook_url`, `youtube_url`, `website_url`, `custom_links`) | Exact count of non-empty configured channels and custom links. |
 
-### 2.4 VAJRA MASTER ADMIN (`VrajaAdmin.jsx` & `SecurityShieldDashboard.jsx`)
-- `VrajaAdmin.jsx`: Computes `Total Tenants`, `Active Tenants`, `Suspended`, `Full Suite`, `Review Only`, and `Card Only` directly from `GET /api/platform/tenants` (`tenants` SQLite table).
+### 2.4 VAJRA MASTER ADMIN (`VajraAdmin.jsx` & `SecurityShieldDashboard.jsx`)
+- `VajraAdmin.jsx`: Computes `Total Tenants`, `Active Tenants`, `Suspended`, `Full Suite`, `Review Only`, and `Card Only` directly from `GET /api/platform/tenants` (`tenants` SQLite table).
 - `SecurityShieldDashboard.jsx`: Reads real incident/event/outbox counts from `/api/platform/security-shield/*`.
 
 ---

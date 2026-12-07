@@ -1,5 +1,5 @@
-# VRAJA AI — DYNAMIC TENANT URL & QR INTEGRATION ARCHITECTURAL SPECIFICATION
-**Document Reference:** `VRAJA-PHASE2-ARCH-SPEC-002` (Revised Edition)  
+# VAJRA AI — DYNAMIC TENANT URL & QR INTEGRATION ARCHITECTURAL SPECIFICATION
+**Document Reference:** `VAJRA-PHASE2-ARCH-SPEC-002` (Revised Edition)  
 **Classification:** System Architecture, Security Specification & Implementation Plan  
 **Status:** Approved Architectural Direction — Ready for Phase 2 Implementation  
 **Audited Repositories:**
@@ -21,7 +21,7 @@ To prevent ambiguity, every finding, requirement, and proposed design in this sp
 
 ## 1. CURRENT ARCHITECTURE FINDINGS
 
-### 1.1 VRAJA AI SaaS Platform (`Customer_Churn_Predection_NLP`) `[VERIFIED CURRENT IMPLEMENTATION]`
+### 1.1 VAJRA AI SaaS Platform (`Customer_Churn_Predection_NLP`) `[VERIFIED CURRENT IMPLEMENTATION]`
 * **Multi-Tenant Storage:** SQLite in Write-Ahead Logging (WAL) mode (`Project_Files/Data/nasta-ghar/reviews.sqlite3` accessed via `ReviewStore` in `backend/app/core/database/storage.py`). All analytical queries, reviews, private tickets, and sessions are strictly scoped by indexed `tenant_id`.
 * **Tenant Schema (`tenants` table):**
   * Existing columns: `id` (PK, TEXT), `business_name` (TEXT), `status` (TEXT: `'active'`, `'suspended'`), `platform` (TEXT: `'google'`), `review_url` (TEXT), `branch` (TEXT), `category` (TEXT), `description` (TEXT), `topics_json` (TEXT), `primary_accent` (TEXT), `domain` (TEXT), `entitlements_json` (TEXT), `created_at` (REAL), `updated_at` (REAL).
@@ -41,7 +41,7 @@ To prevent ambiguity, every finding, requirement, and proposed design in this sp
 * **Independent Service:** Fully decoupled FastAPI service with its own database (`qr_system.db`), isolated authentication (`ADMIN` and `OPERATOR` JWTs), and ReportLab/Pillow print engine.
 * **Phase 1 Schema Enhancements (Committed in `ff34816`):**
   * `qr_assignments` table contains:
-    * `tenant_id` (`VARCHAR(100)`, indexed): Logical VRAJA AI tenant ID.
+    * `tenant_id` (`VARCHAR(100)`, indexed): Logical VAJRA AI tenant ID.
     * `product_type` (`VARCHAR(50)`, default `'review_manager'`): Categorical product identifier.
     * `table_number` (`VARCHAR(50)`, nullable): Hospitality dining table identifier.
     * Composite index: `ix_qr_assignments_tenant_active (tenant_id, is_active)`.
@@ -65,14 +65,14 @@ An inspection of `Project_Files/Data/nasta-ghar/reviews.sqlite3` revealed 23 exi
 | `artisan_coffee` | Artisan Coffee Roasters | active | `""` | `["digital_card"]` |
 | `cuore_bistro` | Cuore Downtown | active | `""` | `["review_manager", "digital_card"]` |
 | `test_cafe` | Test Cafe | active | `""` | `["review_manager", "digital_card"]` |
-| `vraja_cafe` | Vraja Artisanal Cafe | active | `""` | `["review_manager", "digital_card"]` |
+| `vajra_cafe` | Vajra Artisanal Cafe | active | `""` | `["review_manager", "digital_card"]` |
 | `restaurant_demo` | Saffron Spice Bistro | active | `""` | `["digital_card", "review_manager"]` |
 | `gym_demo` | Pulse Fitness Club | active | `""` | `["digital_card"]` |
 | `service_demo` | Apex Legal Partners | active | `""` | `["digital_card"]` |
 | `test_clinic` | City Health Clinic | active | `""` | `["review_manager"]` |
 | `audit_hotel_test` | Grand Horizon Hotel | active | `""` | `["review_manager"]` |
 | `audit_med_care` | MedCare Dental | active | `""` | `["review_manager"]` |
-| *12 other audit tenants* | *Various Vraja categories* | active | `""` | `["review_manager"]` |
+| *12 other audit tenants* | *Various Vajra categories* | active | `""` | `["review_manager"]` |
 
 ### 2.2 Key Architectural Gaps Identified `[VERIFIED CURRENT IMPLEMENTATION]`
 1. **Underscore vs. DNS Subdomain Mismatch:** Almost all existing tenant IDs contain underscores (`_`). RFC 1123 strictly forbids underscores in DNS hostnames. Subdomains must match `^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`.
@@ -94,14 +94,14 @@ https://{business_slug}.{platform_domain}/{product_slug}
 ### 3.2 Hostname & Path Topology `[APPROVED ARCHITECTURAL DECISION]`
 | Role | Hostname Pattern | Path | Example Target |
 | :--- | :--- | :--- | :--- |
-| **Product A (Review Assistant)** | `{slug}.{platform_domain}` | `/review` | `https://nastaghar.vrajaai.com/review?table=Table+4` |
-| **Product B (Digital Card)** | `{slug}.{platform_domain}` | `/card` | `https://nastaghar.vrajaai.com/card` |
-| **Future Product N** | `{slug}.{platform_domain}` | `/{product_slug}` | `https://nastaghar.vrajaai.com/menu` |
-| **SaaS Owner Portal** | `app.{platform_domain}` | `/owner` | `https://app.vrajaai.com/owner` |
-| **SaaS Platform Admin** | `admin.{platform_domain}` | `/` | `https://admin.vrajaai.com` |
-| **Platform API Gateway** | `api.{platform_domain}` | `/api/...` | `https://api.vrajaai.com/api/...` |
-| **QR Redirect Gateway** | `qr.{platform_domain}` | `/q/{token}` | `https://qr.vrajaai.com/q/7xK9mP2wQ4zL` |
-| **QR Internal Operations** | `ops-qr.{platform_domain}`| `/` | `https://ops-qr.vrajaai.com` (Restricted VPN/IP) |
+| **Product A (Review Assistant)** | `{slug}.{platform_domain}` | `/review` | `https://nastaghar.vajraai.com/review?table=Table+4` |
+| **Product B (Digital Card)** | `{slug}.{platform_domain}` | `/card` | `https://nastaghar.vajraai.com/card` |
+| **Future Product N** | `{slug}.{platform_domain}` | `/{product_slug}` | `https://nastaghar.vajraai.com/menu` |
+| **SaaS Owner Portal** | `app.{platform_domain}` | `/owner` | `https://app.vajraai.com/owner` |
+| **SaaS Platform Admin** | `admin.{platform_domain}` | `/` | `https://admin.vajraai.com` |
+| **Platform API Gateway** | `api.{platform_domain}` | `/api/...` | `https://api.vajraai.com/api/...` |
+| **QR Redirect Gateway** | `qr.{platform_domain}` | `/q/{token}` | `https://qr.vajraai.com/q/7xK9mP2wQ4zL` |
+| **QR Internal Operations** | `ops-qr.{platform_domain}`| `/` | `https://ops-qr.vajraai.com` (Restricted VPN/IP) |
 
 ---
 
@@ -122,7 +122,7 @@ To achieve 100% DNS compliance without disrupting historical foreign keys:
   * `default_business` $\rightarrow$ Assigned slug `nastaghar` (after verification that it represents the Nasta Ghar tenant).
   * `cuore_bistro` $\rightarrow$ `cuore-bistro`
   * `artisan_coffee` $\rightarrow$ `artisan-coffee`
-  * `vraja_cafe` $\rightarrow$ `vraja-cafe`
+  * `vajra_cafe` $\rightarrow$ `vajra-cafe`
   * `restaurant_demo` $\rightarrow$ `saffron-spice`
   * `gym_demo` $\rightarrow$ `pulse-fitness`
 * **Format Validation Rule:**
@@ -138,9 +138,9 @@ To achieve 100% DNS compliance without disrupting historical foreign keys:
 
 ### 4.3 Handling Future Slug Changes Safely `[PROPOSED FUTURE IMPLEMENTATION]`
 If a tenant legally rebrands and changes their slug (e.g. from `nastaghar` to `nastaghar-downtown`):
-1. **Physical Standee Protection:** Physical QR codes point to `https://qr.vrajaai.com/q/{token}`. The QR code does **not** contain the slug.
-2. **Automated Destination Reassignment:** When the slug is updated in VRAJA AI, the system executes an M2M call to the QR System (`POST /api/internal/qr/{id}/reassign`) updating `current_destination` to the new subdomain. The physical standee remains active without reprinting!
-3. **Subdomain Alias Redirect Table:** To protect printed collateral or customer browser bookmarks using the old subdomain, VRAJA AI maintains a `tenant_slug_redirects` table:
+1. **Physical Standee Protection:** Physical QR codes point to `https://qr.vajraai.com/q/{token}`. The QR code does **not** contain the slug.
+2. **Automated Destination Reassignment:** When the slug is updated in VAJRA AI, the system executes an M2M call to the QR System (`POST /api/internal/qr/{id}/reassign`) updating `current_destination` to the new subdomain. The physical standee remains active without reprinting!
+3. **Subdomain Alias Redirect Table:** To protect printed collateral or customer browser bookmarks using the old subdomain, VAJRA AI maintains a `tenant_slug_redirects` table:
    ```sql
    CREATE TABLE tenant_slug_redirects (
        old_slug VARCHAR(63) PRIMARY KEY,
@@ -148,7 +148,7 @@ If a tenant legally rebrands and changes their slug (e.g. from `nastaghar` to `n
        created_at REAL NOT NULL
    );
    ```
-   Requests to `old_slug.vrajaai.com` issue an immediate `HTTP 301 Moved Permanently` redirect to `new_slug.vrajaai.com`.
+   Requests to `old_slug.vajraai.com` issue an immediate `HTTP 301 Moved Permanently` redirect to `new_slug.vajraai.com`.
 
 ---
 
@@ -156,7 +156,7 @@ If a tenant legally rebrands and changes their slug (e.g. from `nastaghar` to `n
 
 ```
                                Incoming HTTP Request
-                       Host: nastaghar.vrajaai.com /review
+                       Host: nastaghar.vajraai.com /review
                                        │
                                        ▼
                      ┌───────────────────────────────────┐
@@ -292,7 +292,7 @@ stateDiagram-v2
      * Tenant exists, is `active`.
      * Tenant has `review_manager` entitlement.
      * Product A is configured (valid `review_url`).
-     * Destination URL matches strict HTTPS pattern `https://nastaghar.vrajaai.com/review?table=Table+4`.
+     * Destination URL matches strict HTTPS pattern `https://nastaghar.vajraai.com/review?table=Table+4`.
 3. **Activation (Atomic Commit):**
    * Single database transaction updates `qr_codes` (`status = 'active'`, `current_destination`, `current_tenant_id`) and inserts active `qr_assignments` record.
    * Audit log emitted with operator ID and payload diff.
@@ -307,11 +307,11 @@ stateDiagram-v2
 
 ## 9. DESTINATION URL SECURITY VALIDATION IN QR SYSTEM
 
-The standalone QR System enforces **Zero Blind Trust**. It never trusts a destination URL simply because the request originates from VRAJA AI.
+The standalone QR System enforces **Zero Blind Trust**. It never trusts a destination URL simply because the request originates from VAJRA AI.
 
 ### 9.1 Verification Rules in `_validate_destination_url_security` `[PROPOSED FUTURE IMPLEMENTATION]`
 1. **Protocol:** Strict HTTPS required (`http://` allowed only in local test mode).
-2. **Domain Whitelist:** Host must end with authorized platform domain (`.{platform_domain}`, e.g. `.vrajaai.com` or `.lvh.me`) or be registered in the enterprise custom domain table.
+2. **Domain Whitelist:** Host must end with authorized platform domain (`.{platform_domain}`, e.g. `.vajraai.com` or `.lvh.me`) or be registered in the enterprise custom domain table.
 3. **Subdomain / Slug Format:** First label must match RFC 1123 DNS pattern.
 4. **Product Path Whitelist:** Path must strictly match `/review` or `/card`. Arbitrary paths (e.g. `/admin`, `/api/auth`) are rejected.
 5. **Product Type / Path Match:**
@@ -326,14 +326,14 @@ The standalone QR System enforces **Zero Blind Trust**. It never trusts a destin
 
 ### 10.1 Multi-Layer Defense-in-Depth `[PROPOSED FUTURE IMPLEMENTATION]`
 QR state must **never** be the sole security boundary.
-1. **Layer 1 (VRAJA AI Application Layer — Immediate):** When a tenant is suspended, VRAJA AI immediately blocks all incoming customer requests to `{slug}.vrajaai.com` with HTTP 403 Forbidden. Even if the QR code is still ACTIVE and redirects the diner, the customer cannot access reviews or generate AI drafts.
-2. **Layer 2 (QR Gateway Layer — Deactivation):** To provide a clean user experience (rendering the QR "Temporarily Disabled" page at the edge rather than hitting a suspended SaaS app), VRAJA AI synchronizes tenant status to the QR System.
+1. **Layer 1 (VAJRA AI Application Layer — Immediate):** When a tenant is suspended, VAJRA AI immediately blocks all incoming customer requests to `{slug}.vajraai.com` with HTTP 403 Forbidden. Even if the QR code is still ACTIVE and redirects the diner, the customer cannot access reviews or generate AI drafts.
+2. **Layer 2 (QR Gateway Layer — Deactivation):** To provide a clean user experience (rendering the QR "Temporarily Disabled" page at the edge rather than hitting a suspended SaaS app), VAJRA AI synchronizes tenant status to the QR System.
 
 ### 10.2 Retryable Outbox Architecture `[PROPOSED FUTURE IMPLEMENTATION]`
 ```mermaid
 flowchart LR
-    Admin["Admin Suspends Tenant"] --> VRAJA_DB["Update tenants.status = 'suspended'"]
-    VRAJA_DB --> Outbox["Insert into tenant_sync_outbox\n(action='deactivate_qrs', status='pending')"]
+    Admin["Admin Suspends Tenant"] --> VAJRA_DB["Update tenants.status = 'suspended'"]
+    VAJRA_DB --> Outbox["Insert into tenant_sync_outbox\n(action='deactivate_qrs', status='pending')"]
     Outbox --> Worker["Background Sync Worker"]
     Worker --> M2M["POST /api/internal/tenants/{id}/deactivate\n(QR Management System)"]
     M2M -- SUCCESS --> OutboxDone["Mark outbox record COMPLETED"]
@@ -350,7 +350,7 @@ flowchart LR
 
 ```http
 Base URL (Internal Network): http://qr-system:8001/api/internal
-Auth Header: X-Internal-Service-Key: <VRAJA_INTERNAL_SERVICE_SECRET>
+Auth Header: X-Internal-Service-Key: <VAJRA_INTERNAL_SERVICE_SECRET>
 ```
 
 ### 11.1 API Schema Definitions `[PROPOSED FUTURE IMPLEMENTATION]`
@@ -361,7 +361,7 @@ Auth Header: X-Internal-Service-Key: <VRAJA_INTERNAL_SERVICE_SECRET>
   ```json
   {
     "product_type": "review_manager",
-    "destination_url": "https://nastaghar.vrajaai.com/review?table=Table+4",
+    "destination_url": "https://nastaghar.vajraai.com/review?table=Table+4",
     "business_name": "Nasta Ghar Restaurant",
     "table_number": "Table 4",
     "notes": "Table 4 Acrylic Standee"
@@ -372,8 +372,8 @@ Auth Header: X-Internal-Service-Key: <VRAJA_INTERNAL_SERVICE_SECRET>
   {
     "qr_id": "QR-000104",
     "token": "7xK9mP2wQ4zL",
-    "redirect_url": "https://qr.vrajaai.com/q/7xK9mP2wQ4zL",
-    "destination_url": "https://nastaghar.vrajaai.com/review?table=Table+4",
+    "redirect_url": "https://qr.vajraai.com/q/7xK9mP2wQ4zL",
+    "destination_url": "https://nastaghar.vajraai.com/review?table=Table+4",
     "status": "active",
     "assigned_at": "2026-11-29T21:00:00Z"
   }
@@ -409,13 +409,13 @@ To ensure zero downtime and prevent broken QR downloads in the Digital Card Edit
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                    PRODUCT B QR REPLACEMENT SEQUENCE                        │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 1. Deploy & verify M2M API connection between VRAJA AI and QR System.       │
+│ 1. Deploy & verify M2M API connection between VAJRA AI and QR System.       │
 │                                  ▼                                          │
 │ 2. Implement backend endpoint: GET /api/businesses/{id}/card/qr-asset.     │
 │                                  ▼                                          │
-│ 3. Verify the generated QR code matrix decodes to qr.vrajaai.com/q/{token}. │
+│ 3. Verify the generated QR code matrix decodes to qr.vajraai.com/q/{token}. │
 │                                  ▼                                          │
-│ 4. Verify physical scan returns HTTP 302 to {slug}.vrajaai.com/card.        │
+│ 4. Verify physical scan returns HTTP 302 to {slug}.vajraai.com/card.        │
 │                                  ▼                                          │
 │ 5. Verify physical scan registers in qr_scan_events telemetry table.        │
 │                                  ▼                                          │
@@ -434,14 +434,14 @@ To ensure zero downtime and prevent broken QR downloads in the Digital Card Edit
 > **NOTICE:** The following are target deployment requirements and engineering specifications. They must not be interpreted as claims of live configured production infrastructure `[UNVERIFIED DEPLOYMENT ASSUMPTION]`.
 
 ### 13.1 Production DNS Requirements
-* **Wildcard Record:** `CNAME *.vrajaai.com -> app.vrajaai.com` (or `A *.vrajaai.com -> <INGRESS_IP>`).
+* **Wildcard Record:** `CNAME *.vajraai.com -> app.vajraai.com` (or `A *.vajraai.com -> <INGRESS_IP>`).
 * **Static Service Records (Higher priority over wildcard):**
-  * `qr.vrajaai.com -> <QR_GATEWAY_IP>`
-  * `ops-qr.vrajaai.com -> <QR_OPS_IP>`
-  * `api.vrajaai.com -> <VRAJA_API_IP>`
+  * `qr.vajraai.com -> <QR_GATEWAY_IP>`
+  * `ops-qr.vajraai.com -> <QR_OPS_IP>`
+  * `api.vajraai.com -> <VAJRA_API_IP>`
 
 ### 13.2 TLS / SSL Wildcard Certificate Requirements
-* **Scope:** `*.vrajaai.com` and `vrajaai.com`.
+* **Scope:** `*.vajraai.com` and `vajraai.com`.
 * **Validation Method:** DNS-01 ACME challenge via Let's Encrypt / Certbot (requires DNS provider API token, e.g. Cloudflare or AWS Route 53).
 
 ### 13.3 Reverse Proxy Target Specification (Nginx)
@@ -449,10 +449,10 @@ To ensure zero downtime and prevent broken QR downloads in the Digital Card Edit
 # Illustrative Target Configuration
 server {
     listen 443 ssl http2;
-    server_name ~^(?<tenant_slug>[a-z0-9-]+)\.vrajaai\.com$;
+    server_name ~^(?<tenant_slug>[a-z0-9-]+)\.vajraai\.com$;
 
-    ssl_certificate /etc/letsencrypt/live/vrajaai.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/vrajaai.com/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/vajraai.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/vajraai.com/privkey.pem;
 
     location / {
         proxy_pass http://127.0.0.1:8000;
@@ -476,7 +476,7 @@ server {
 
 ## 14. DATABASE CHANGES REQUIRED (BOTH SYSTEMS)
 
-### 14.1 VRAJA AI Platform (`reviews.sqlite3`) `[PROPOSED FUTURE IMPLEMENTATION]`
+### 14.1 VAJRA AI Platform (`reviews.sqlite3`) `[PROPOSED FUTURE IMPLEMENTATION]`
 1. **Add `slug` Column to `tenants` Table:**
    ```sql
    ALTER TABLE tenants ADD COLUMN slug VARCHAR(63) NULL;
@@ -510,7 +510,7 @@ server {
 | :--- | :--- | :---: | :--- |
 | **Architectural Decisions** | 1. Dedicated `slug` column<br/>2. `lvh.me` for local testing<br/>3. Phased Product B QR replacement | **APPROVED** | Ready for execution. |
 | **QR System Schema** | Multi-tenant fields in `qr_system.db` | **COMPLETED** | Verified in commit `ff34816` (35/35 tests passing). |
-| **VRAJA AI Owner Portal** | Invariant 2 (No client QR controls) | **PROTECTED** | Retains strict 5-section layout. |
+| **VAJRA AI Owner Portal** | Invariant 2 (No client QR controls) | **PROTECTED** | Retains strict 5-section layout. |
 | **External Infrastructure** | Wildcard DNS & TLS | **UNVERIFIED** | Will be simulated locally with `lvh.me` during development. Production DNS/TLS will be provisioned in Stage 2D. |
 
 **Final Conclusion:** All architectural decisions are aligned, safeguards are specified, and the implementation path is clear. There are **zero technical blockers** preventing the commencement of Phase 2 Stage 2A.

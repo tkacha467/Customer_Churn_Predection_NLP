@@ -1,8 +1,8 @@
-# VRAJA AI — PRODUCT A: OWNER PORTAL SPECIFICATION
+# VAJRA AI — PRODUCT A: OWNER PORTAL SPECIFICATION
 ## Permanent Multi-Tenant Architecture, Client Template Standard & Technical Reference
 
 > **Document Status:** Permanent Standard & Single Source of Truth  
-> **Target Products:** Product A (`NastaGhar` / Vraja Review Studio)  
+> **Target Products:** Product A (`NastaGhar` / Vajra Review Studio)  
 > **Applicability:** All restaurant tenants, development teams, and AI coding agents.
 
 ---
@@ -38,14 +38,14 @@ The client-facing Owner Portal (`NastaGhar/frontend/src/components/OwnerPortal.j
 
 ## 2. QR System Separation Policy — Internal Only
 
-1. **Exclusively Internal Responsibility**: QR code generation, design, table numbering, standee printing, and asset distribution are internal VRAJA AI operational workflows handled by VRAJA AI's team.
+1. **Exclusively Internal Responsibility**: QR code generation, design, table numbering, standee printing, and asset distribution are internal VAJRA AI operational workflows handled by VAJRA AI's team.
 2. **Zero Client-Facing QR Access**:
    - The `Review QR` tab is permanently removed from `OwnerPortal.jsx`.
    - Restaurant clients have no controls to generate, customize, preview, or download QR codes.
 3. **No Super Admin Merging**:
-   - The QR generation system is maintained as a separate internal tool. It is **not** merged into `VrajaAdmin.jsx`.
+   - The QR generation system is maintained as a separate internal tool. It is **not** merged into `VajraAdmin.jsx`.
 4. **Preservation of Customer Review Flow**:
-   - Customer review URLs supplied on physical tent cards (e.g. `https://app.vraja.ai/review?table=Table+4&business_id=<tenant>` or `https://app.vraja.ai/b/<tenant>/review?table=Table+4`) remain 100% functional.
+   - Customer review URLs supplied on physical tent cards (e.g. `https://app.vajra.ai/review?table=Table+4&business_id=<tenant>` or `https://app.vajra.ai/b/<tenant>/review?table=Table+4`) remain 100% functional.
    - The customer review journey seamlessly logs table parameters (`table_number`) without requiring the diner to install an app.
 
 ---

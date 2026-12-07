@@ -1,5 +1,5 @@
 """
-Enterprise Hardened SVG Sanitizer Module for VRAJA AI Multi-Tenant SaaS Platform.
+Enterprise Hardened SVG Sanitizer Module for VAJRA AI Multi-Tenant SaaS Platform.
 Guards against:
 - Stored Cross-Site Scripting (Stored XSS)
 - CSS escape sequence and comment obfuscation bypasses

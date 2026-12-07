@@ -72,8 +72,8 @@ export function AdminTable({
   };
 
   return (
-    <div className="vraja-table-container">
-      <table className="vraja-table">
+    <div className="vajra-table-container">
+      <table className="vajra-table">
         <thead>
           <tr>
             {selectable && (
@@ -150,7 +150,7 @@ export function AdminTable({
       </table>
 
       {/* Pagination Bar */}
-      <div className="vraja-table-pagination">
+      <div className="vajra-table-pagination">
         <div>
           Showing{' '}
           <strong style={{ color: '#26352D' }}>
@@ -166,7 +166,7 @@ export function AdminTable({
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <button
             type="button"
-            className="vraja-btn vraja-btn-outline vraja-btn-sm"
+            className="vajra-btn vajra-btn-outline vajra-btn-sm"
             disabled={currentPage <= 1}
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
           >
@@ -177,7 +177,7 @@ export function AdminTable({
           </span>
           <button
             type="button"
-            className="vraja-btn vraja-btn-outline vraja-btn-sm"
+            className="vajra-btn vajra-btn-outline vajra-btn-sm"
             disabled={currentPage >= totalPages}
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
           >

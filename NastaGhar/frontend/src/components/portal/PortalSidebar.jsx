@@ -53,7 +53,7 @@ export function PortalSidebar({
       {/* Mobile Backdrop Overlay */}
       {isOpen && (
         <div
-          className="vraja-portal-drawer-overlay"
+          className="vajra-portal-drawer-overlay"
           onClick={onClose}
           aria-hidden="true"
           data-testid="sidebar-drawer-overlay"
@@ -61,27 +61,27 @@ export function PortalSidebar({
       )}
 
       <aside
-        className={`vraja-portal-sidebar ${isOpen ? 'open' : ''} ${isCollapsed ? 'collapsed' : ''}`}
+        className={`vajra-portal-sidebar ${isOpen ? 'open' : ''} ${isCollapsed ? 'collapsed' : ''}`}
         data-testid="portal-sidebar"
         aria-label="Portal Navigation Sidebar"
       >
         {/* Brand Header */}
-        <div className="vraja-sidebar-brand-block">
-          <div className="vraja-sidebar-brand-lockup">
-            <span className="vraja-sidebar-logo" title="VRAJA AI">
+        <div className="vajra-sidebar-brand-block">
+          <div className="vajra-sidebar-brand-lockup">
+            <span className="vajra-sidebar-logo" title="VAJRA AI">
               <BrandLogoIcon size={24} />
             </span>
             {!isCollapsed && (
-              <div className="vraja-sidebar-brand-text">
-                <span className="vraja-brand-title">VAJRA AI</span>
-                <span className="vraja-brand-subtitle">Unified Client Portal</span>
+              <div className="vajra-sidebar-brand-text">
+                <span className="vajra-brand-title">VAJRA AI</span>
+                <span className="vajra-brand-subtitle">Unified Client Portal</span>
               </div>
             )}
           </div>
           {onToggleCollapse && (
             <button
               type="button"
-              className="vraja-sidebar-collapse-btn desktop-only"
+              className="vajra-sidebar-collapse-btn desktop-only"
               onClick={onToggleCollapse}
               aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -93,7 +93,7 @@ export function PortalSidebar({
           {onClose && (
             <button
               type="button"
-              className="vraja-sidebar-close-btn mobile-only"
+              className="vajra-sidebar-close-btn mobile-only"
               onClick={onClose}
               aria-label="Close navigation menu"
               data-testid="sidebar-mobile-close-btn"
@@ -104,10 +104,10 @@ export function PortalSidebar({
         </div>
 
         {/* Tenant Switcher / Identity Badge */}
-        <div className="vraja-sidebar-tenant-section">
+        <div className="vajra-sidebar-tenant-section">
           {isCollapsed ? (
             <div
-              className="vraja-single-tenant-badge collapsed"
+              className="vajra-single-tenant-badge collapsed"
               title={`${activeTenant?.business_name || 'Business Location'} (${userRole})`}
               data-testid="sidebar-tenant-collapsed"
             >
@@ -117,15 +117,15 @@ export function PortalSidebar({
             </div>
           ) : (
             availableTenants && availableTenants.length > 1 ? (
-              <div className="vraja-tenant-selector-wrap">
-                <label htmlFor="vraja-tenant-picker" className="vraja-tenant-label">
+              <div className="vajra-tenant-selector-wrap">
+                <label htmlFor="vajra-tenant-picker" className="vajra-tenant-label">
                   Active Business
                 </label>
                 <select
-                  id="vraja-tenant-picker"
+                  id="vajra-tenant-picker"
                   value={activeTenant?.id || ''}
                   onChange={handleTenantSelect}
-                  className="vraja-tenant-select"
+                  className="vajra-tenant-select"
                 >
                   {availableTenants.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -135,7 +135,7 @@ export function PortalSidebar({
                 </select>
               </div>
             ) : (
-              <div className="vraja-single-tenant-badge">
+              <div className="vajra-single-tenant-badge">
                 <span className="tenant-icon">
                   <ProfileIcon size={18} />
                 </span>
@@ -151,15 +151,15 @@ export function PortalSidebar({
         </div>
 
         {/* Navigation Sections */}
-        <nav className="vraja-sidebar-nav" aria-label="Portal Navigation">
+        <nav className="vajra-sidebar-nav" aria-label="Portal Navigation">
           {/* Group 1: General Overview */}
-          <div className="vraja-nav-group">
-            {!isCollapsed && <span className="vraja-nav-group-title">OVERVIEW</span>}
-            <ul className="vraja-nav-list">
+          <div className="vajra-nav-group">
+            {!isCollapsed && <span className="vajra-nav-group-title">OVERVIEW</span>}
+            <ul className="vajra-nav-list">
               <li>
                 <button
                   type="button"
-                  className={`vraja-nav-item ${activeTab === 'overview' ? 'active' : ''}`}
+                  className={`vajra-nav-item ${activeTab === 'overview' ? 'active' : ''}`}
                   onClick={() => handleTabClick('overview')}
                   title="Dashboard Overview"
                   aria-label="Dashboard Overview"
@@ -176,19 +176,19 @@ export function PortalSidebar({
 
           {/* Group 2: Product A — Google Review Manager */}
           {hasEntitlement('review_manager') && (
-            <div className="vraja-nav-group">
+            <div className="vajra-nav-group">
               {!isCollapsed && (
-                <div className="vraja-nav-group-header">
-                  <span className="vraja-nav-group-title">GOOGLE REVIEW MANAGER</span>
+                <div className="vajra-nav-group-header">
+                  <span className="vajra-nav-group-title">GOOGLE REVIEW MANAGER</span>
                   <span className="nav-product-tag">Product A</span>
                 </div>
               )}
-              <ul className="vraja-nav-list">
+              <ul className="vajra-nav-list">
                 {/* Note: Review Setup removed per architectural invariant: centralized in Platform Admin */}
                 <li>
                   <button
                     type="button"
-                    className={`vraja-nav-item ${activeTab === 'reviews-content' ? 'active' : ''}`}
+                    className={`vajra-nav-item ${activeTab === 'reviews-content' ? 'active' : ''}`}
                     onClick={() => handleTabClick('reviews-content')}
                     title="Offerings & Review Aspects"
                     aria-label="Offerings & Review Aspects"
@@ -203,7 +203,7 @@ export function PortalSidebar({
                 <li>
                   <button
                     type="button"
-                    className={`vraja-nav-item ${activeTab === 'reviews-analytics' ? 'active' : ''}`}
+                    className={`vajra-nav-item ${activeTab === 'reviews-analytics' ? 'active' : ''}`}
                     onClick={() => handleTabClick('reviews-analytics')}
                     title="Activity & Analytics"
                     aria-label="Activity & Analytics"
@@ -218,7 +218,7 @@ export function PortalSidebar({
                 <li>
                   <button
                     type="button"
-                    className={`vraja-nav-item ${activeTab === 'reviews-inbox' ? 'active' : ''}`}
+                    className={`vajra-nav-item ${activeTab === 'reviews-inbox' ? 'active' : ''}`}
                     onClick={() => handleTabClick('reviews-inbox')}
                     title="Private Feedback Inbox"
                     aria-label="Private Feedback Inbox"
@@ -236,18 +236,18 @@ export function PortalSidebar({
 
           {/* Group 3: Product B — Digital Business Card */}
           {hasEntitlement('digital_card') && (
-            <div className="vraja-nav-group" data-product="DIGITAL BUSINESS CARD">
+            <div className="vajra-nav-group" data-product="DIGITAL BUSINESS CARD">
               {!isCollapsed && (
-                <div className="vraja-nav-group-header">
-                  <span className="vraja-nav-group-title">DIGITAL BUSINESS CARD</span>
+                <div className="vajra-nav-group-header">
+                  <span className="vajra-nav-group-title">DIGITAL BUSINESS CARD</span>
                   <span className="nav-product-tag">Product B</span>
                 </div>
               )}
-              <ul className="vraja-nav-list">
+              <ul className="vajra-nav-list">
                 <li>
                   <button
                     type="button"
-                    className={`vraja-nav-item ${activeTab === 'card-editor' ? 'active' : ''}`}
+                    className={`vajra-nav-item ${activeTab === 'card-editor' ? 'active' : ''}`}
                     onClick={() => handleTabClick('card-editor')}
                     title="Card Details & Contact"
                     aria-label="Card Details & Contact"
@@ -262,7 +262,7 @@ export function PortalSidebar({
                 <li>
                   <button
                     type="button"
-                    className={`vraja-nav-item ${activeTab === 'card-links' ? 'active' : ''}`}
+                    className={`vajra-nav-item ${activeTab === 'card-links' ? 'active' : ''}`}
                     onClick={() => handleTabClick('card-links')}
                     title="Links & Social Channels"
                     aria-label="Links & Social Channels"
@@ -277,7 +277,7 @@ export function PortalSidebar({
                 <li>
                   <button
                     type="button"
-                    className={`vraja-nav-item ${activeTab === 'card-publish' ? 'active' : ''}`}
+                    className={`vajra-nav-item ${activeTab === 'card-publish' ? 'active' : ''}`}
                     onClick={() => handleTabClick('card-publish')}
                     title="Documents & Card Publish"
                     aria-label="Documents & Card Publish"
@@ -294,13 +294,13 @@ export function PortalSidebar({
           )}
 
           {/* Group 4: Identity & Account Settings */}
-          <div className="vraja-nav-group">
-            {!isCollapsed && <span className="vraja-nav-group-title">SETTINGS & IDENTITY</span>}
-            <ul className="vraja-nav-list">
+          <div className="vajra-nav-group">
+            {!isCollapsed && <span className="vajra-nav-group-title">SETTINGS & IDENTITY</span>}
+            <ul className="vajra-nav-list">
               <li>
                 <button
                   type="button"
-                  className={`vraja-nav-item ${activeTab === 'profile' ? 'active' : ''}`}
+                  className={`vajra-nav-item ${activeTab === 'profile' ? 'active' : ''}`}
                   onClick={() => handleTabClick('profile')}
                   title="Business Profile"
                   aria-label="Business Profile"
@@ -316,7 +316,7 @@ export function PortalSidebar({
               <li>
                 <button
                   type="button"
-                  className={`vraja-nav-item ${activeTab === 'settings' ? 'active' : ''}`}
+                  className={`vajra-nav-item ${activeTab === 'settings' ? 'active' : ''}`}
                   onClick={() => handleTabClick('settings')}
                   title="Settings & Security"
                   aria-label="Settings & Security"
@@ -333,22 +333,22 @@ export function PortalSidebar({
         </nav>
 
         {/* User Card & Sign Out */}
-        <div className="vraja-sidebar-footer">
-          <div className={`vraja-user-card ${isCollapsed ? 'collapsed' : ''}`}>
-            <div className="vraja-user-avatar" title={`${userName} (${userRole})`}>
+        <div className="vajra-sidebar-footer">
+          <div className={`vajra-user-card ${isCollapsed ? 'collapsed' : ''}`}>
+            <div className="vajra-user-avatar" title={`${userName} (${userRole})`}>
               {userInitial}
             </div>
             {!isCollapsed && (
-              <div className="vraja-user-details">
-                <span className="vraja-user-name" title={userName}>
+              <div className="vajra-user-details">
+                <span className="vajra-user-name" title={userName}>
                   {userName}
                 </span>
-                <span className="vraja-user-role-badge">{userRole}</span>
+                <span className="vajra-user-role-badge">{userRole}</span>
               </div>
             )}
             <button
               type="button"
-              className="vraja-logout-btn"
+              className="vajra-logout-btn"
               onClick={logout}
               title="Sign Out"
               aria-label="Sign Out"

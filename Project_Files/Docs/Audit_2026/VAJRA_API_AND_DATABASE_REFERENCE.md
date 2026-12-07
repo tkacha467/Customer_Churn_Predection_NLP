@@ -1,4 +1,4 @@
-# VRAJA AI — Complete API & Database Architecture Reference
+# VAJRA AI — Complete API & Database Architecture Reference
 **Document Version:** 2.1.0  
 **Audit Reference:** October 30, 2026  
 **Backend Framework:** FastAPI / Python 3.12  

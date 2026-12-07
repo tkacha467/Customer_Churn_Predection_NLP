@@ -1,5 +1,5 @@
 # PRODUCT A — COMPREHENSIVE FEATURE AUDIT REPORT
-**System:** VRAJA AI / NastaGhar Customer Review Studio (Product A)  
+**System:** VAJRA AI / NastaGhar Customer Review Studio (Product A)  
 **Audit Date:** November 4, 2026  
 **Auditor:** Senior Software Architect & Product Reliability Specialist  
 **Target Codebase:** `d:\Review\Review AI\Customer_Churn_Predection_NLP`

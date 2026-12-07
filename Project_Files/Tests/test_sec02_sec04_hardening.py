@@ -1,5 +1,5 @@
 """
-VRAJA AI — Product A Security Hardening Test Suite (Phase A5.0.31)
+VAJRA AI — Product A Security Hardening Test Suite (Phase A5.0.31)
 
 Validates complete remediation of:
 - SEC-02: Predictable fallback signing secret elimination & fail-closed enforcement

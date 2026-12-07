@@ -1,4 +1,4 @@
-# VRAJA AI — PRODUCT A: THE COMPLETE PRODUCT STORY & ARCHITECTURE REPORT
+# VAJRA AI — PRODUCT A: THE COMPLETE PRODUCT STORY & ARCHITECTURE REPORT
 ## A Comprehensive Team Guide to the AI Review Assistant, Diner Feedback System & Architecture
 
 > **Document Classification:** Internal Technical & Product Onboarding Report  
@@ -23,8 +23,8 @@ In Google’s search and local ranking algorithm, **reviews without descriptive 
 
 Now imagine the opposite scenario: a diner’s tea was served lukewarm, or their order took 25 minutes. If they have no direct, private way to voice their frustration, they vent where it hurts most: a public, permanent 1-star Google review.
 
-### 1.2 How VRAJA AI Solves This
-**Product A** (internally branded as **NastaGhar** / **Vraja Review Studio**) is a multi-tenant B2B SaaS application designed to solve both problems simultaneously through three interconnected personas:
+### 1.2 How VAJRA AI Solves This
+**Product A** (internally branded as **NastaGhar** / **Vajra Review Studio**) is a multi-tenant B2B SaaS application designed to solve both problems simultaneously through three interconnected personas:
 
 ```mermaid
 flowchart LR
@@ -43,7 +43,7 @@ flowchart LR
         O4["Generates AI-Assisted Manager Replies"]
     end
 
-    subgraph VRAJA AI Internal Team
+    subgraph VAJRA AI Internal Team
         V1["Operates Standalone QR System"]
         V2["Distributes High-Res Table Tent Cards"]
         V3["Ensures Zero-Fabrication & Google Compliance"]
@@ -55,7 +55,7 @@ flowchart LR
 ```
 
 ### 1.3 The Three Core Ethical Invariants
-1. **Google Anti-Gating Policy Compliance**: Many rogue review software vendors practice "review gating" (intercepting negative reviews and preventing users from opening Google Reviews). Google’s policy strictly forbids this. In VRAJA AI, diners selecting 1, 2, or 3 stars are offered a private management feedback channel, but the button to proceed to Google Reviews is **never blocked or hidden**.
+1. **Google Anti-Gating Policy Compliance**: Many rogue review software vendors practice "review gating" (intercepting negative reviews and preventing users from opening Google Reviews). Google’s policy strictly forbids this. In VAJRA AI, diners selecting 1, 2, or 3 stars are offered a private management feedback channel, but the button to proceed to Google Reviews is **never blocked or hidden**.
 2. **Zero-Fabrication Synthesis**: Our AI engine never hallucinates fake dishes or discounts. If a diner selects *"Breakfast"* and *"Cleanliness"*, the generated review draft focuses strictly on those aspects in 15–45 concise, warm words.
 3. **Data Integrity Standard**: Review-system usage reflects digital review assistant engagement and is **never represented as actual restaurant dining footfall**. Similarly, Google link clicks are logged as customer journeys directed to Maps, not false confirmed reviews.
 
@@ -71,7 +71,7 @@ graph TD
         A[App.jsx - Central Route & Context Resolver]
         B[CustomerReview.jsx - Diner Review Flow]
         C[OwnerPortal.jsx - Standardized 5-Section Portal]
-        D[VrajaAdmin.jsx - Super Admin Console]
+        D[VajraAdmin.jsx - Super Admin Console]
         E[RestaurantWorld.jsx - Isometric 3D Scene]
         F[api.js - Authenticated Network Wrapper]
     end
@@ -139,7 +139,7 @@ NastaGhar/frontend/src/
 └── components/
     ├── CustomerReview.jsx        # Public diner-facing review assistant
     ├── OwnerPortal.jsx           # Permanent 5-section client Owner Portal
-    ├── VrajaAdmin.jsx            # Super admin multi-tenant console
+    ├── VajraAdmin.jsx            # Super admin multi-tenant console
     ├── RestaurantWorld.jsx       # Interactive visual restaurant environment
     └── NastaGharRestaurantScene.jsx # Isometric dining scene preview
 ```
@@ -149,7 +149,7 @@ NastaGhar/frontend/src/
 - **Role**: Detects URL paths and query parameters to mount the correct view:
   - `/b/:tenant/review` or `/review`: Mounts `CustomerReview.jsx`.
   - `/owner` or `/owner/:tenant`: Mounts `OwnerPortal.jsx`.
-  - `/admin`: Mounts `VrajaAdmin.jsx`.
+  - `/admin`: Mounts `VajraAdmin.jsx`.
 - **Tenant Context Extraction**: Reads `:tenant` from URL path, falling back to `?business_id=...` or subdomain routing, defaulting to `"default_business"`.
 
 ### 4.2 Diner Review Experience: `CustomerReview.jsx`
@@ -206,7 +206,7 @@ flowchart TD
 
 ### 4.4 QR System Separation: Internal-Only Rule
 - **Critical Requirement**: Restaurant clients **MUST NOT** have access to QR code generation, editing, or downloading in `OwnerPortal.jsx`.
-- QR codes are generated and managed exclusively by VRAJA AI's internal operations team using a dedicated internal tool.
+- QR codes are generated and managed exclusively by VAJRA AI's internal operations team using a dedicated internal tool.
 - Physical QR tent cards distributed to restaurants point to the existing review URLs (e.g. `/review?table=Table+4&business_id=...`), preserving the entire customer review pipeline.
 
 ---
@@ -402,11 +402,11 @@ npm --prefix Digital_Card/frontend run build
 ## 8. Summary of Architectural Invariants for Teammates
 
 1. **Fixed 5-Section Standard**: `OwnerPortal.jsx` strictly contains **Home**, **Review Setup**, **Review Activity & Analytics**, **Private Feedback Inbox**, and **Settings**. Never create custom variants for individual restaurants.
-2. **Internal QR Application**: QR generation, design, and distribution are exclusively internal VRAJA AI tools. Restaurant clients do not have QR generators in their portal.
+2. **Internal QR Application**: QR generation, design, and distribution are exclusively internal VAJRA AI tools. Restaurant clients do not have QR generators in their portal.
 3. **Strict Tenant Scoping**: Every SQL query and API action must filter on `tenant_id`. No table scans using `json_extract`.
 4. **Data Integrity Above All**: Never represent review assistant usage as restaurant footfall, and never represent Google review link clicks as confirmed published reviews.
 5. **Timezone Accuracy**: All date and time aggregations must use `Asia/Kolkata` (or the restaurant's local timezone).
 
 ---
 
-*This document is the official architectural story and engineering specification for VRAJA AI Product A. For questions regarding Product B (Digital Business Card), see `Project_Files/Docs/Product_B/`.*
+*This document is the official architectural story and engineering specification for VAJRA AI Product A. For questions regarding Product B (Digital Business Card), see `Project_Files/Docs/Product_B/`.*

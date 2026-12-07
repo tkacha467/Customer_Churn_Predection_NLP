@@ -1,5 +1,5 @@
 """
-VRAJA AI Security Shield — Alert Mailer & Notification Pipeline (Phase A6.1).
+VAJRA AI Security Shield — Alert Mailer & Notification Pipeline (Phase A6.1).
 Delivers structured, PII-safe security notifications to platform administrators.
 
 Target Preferred Recipient: vajra.techworks@gmail.com
@@ -64,7 +64,7 @@ class AlertMailer:
             "smtp_host": os.getenv("SMTP_HOST", "none"),
             "smtp_port": int(os.getenv("SMTP_PORT", "587")),
             "use_tls": os.getenv("SMTP_USE_TLS", "true").lower() in ("true", "1", "yes"),
-            "smtp_from": os.getenv("SMTP_FROM", "security@vraja.ai"),
+            "smtp_from": os.getenv("SMTP_FROM", "security@vajra.ai"),
             "incident_dispatch_paused": self.is_incident_dispatch_paused
         }
 
@@ -111,7 +111,7 @@ class AlertMailer:
         }
 
         subject, text_body, html_body = self.format_incident_email(synthetic_incident)
-        full_subject = f"[VRAJA AI STAGING TEST] {subject}"
+        full_subject = f"[VAJRA AI STAGING TEST] {subject}"
 
         # 1. Unconfigured credentials check (when mock mode disabled)
         if not self.is_configured and not self.is_mock_transport:
@@ -396,10 +396,10 @@ class AlertMailer:
         count = incident.get("event_count", 1)
         last_seen = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(incident.get("last_observed_at", time.time())))
 
-        subject = f"[VRAJA AI SECURITY] {severity} — {title}"
+        subject = f"[VAJRA AI SECURITY] {severity} — {title}"
 
         text_body = f"""
-VRAJA AI SECURITY SHIELD INCIDENT ALERT
+VAJRA AI SECURITY SHIELD INCIDENT ALERT
 ========================================
 Severity:     {severity}
 Incident ID:  {inc_id}
@@ -409,13 +409,13 @@ Total Events: {count}
 Last Seen:    {last_seen}
 
 Description:
-{incident.get("description", "A security anomaly was detected and blocked by VRAJA AI Security Shield.")}
+{incident.get("description", "A security anomaly was detected and blocked by VAJRA AI Security Shield.")}
 
 Action Taken:
 Request blocked and logged in the immutable security audit buffer.
 
 Security Center Dashboard:
-https://app.vraja.ai/admin (or http://localhost:5173/admin)
+https://app.vajra.ai/admin (or http://localhost:5173/admin)
 
 Note: This automated notification contains sanitized operational metadata only.
 Raw passwords, authentication cookies, tokens, and customer review contents
@@ -434,7 +434,7 @@ are strictly redacted by Security Shield.
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #F9FAFB; padding: 24px; color: #1F2937;">
   <div style="max-width: 600px; margin: 0 auto; background: #FFFFFF; border-radius: 8px; border: 1px solid #E5E7EB; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
     <div style="background-color: #174D3A; padding: 20px 24px; border-bottom: 3px solid {severity_color};">
-      <h2 style="color: #FFFFFF; margin: 0; font-size: 20px; font-weight: 700;">🛡️ VRAJA AI Security Shield</h2>
+      <h2 style="color: #FFFFFF; margin: 0; font-size: 20px; font-weight: 700;">🛡️ VAJRA AI Security Shield</h2>
       <p style="color: #A7F3D0; margin: 4px 0 0 0; font-size: 13px;">Security Operations Center • Automated Alert</p>
     </div>
 
@@ -483,7 +483,7 @@ are strictly redacted by Security Shield.
     </div>
 
     <div style="background-color: #F9FAFB; padding: 16px 24px; border-top: 1px solid #E5E7EB; font-size: 11px; color: #9CA3AF; text-align: center;">
-      VRAJA AI Enterprise Security Shield • PII Redaction Guaranteed • Vajra Techworks
+      VAJRA AI Enterprise Security Shield • PII Redaction Guaranteed • Vajra Techworks
     </div>
   </div>
 </body>
@@ -509,15 +509,15 @@ are strictly redacted by Security Shield.
         port = int(os.getenv("SMTP_PORT", "587"))
         user = os.getenv("SMTP_USER", "")
         pwd = os.getenv("SMTP_PASSWORD", "")
-        from_email = os.getenv("SMTP_FROM", "security@vraja.ai")
+        from_email = os.getenv("SMTP_FROM", "security@vajra.ai")
         use_tls = os.getenv("SMTP_USE_TLS", "true").lower() in ("true", "1", "yes")
 
         msg = MIMEMultipart("alternative")
         msg["Subject"] = subject
         msg["From"] = from_email
         msg["To"] = recipient
-        msg["Message-ID"] = f"<vraja-{uuid.uuid4().hex}@vraja.ai>"
-        msg["X-Vraja-Incident-Type"] = "SECURITY_NOTIFICATION"
+        msg["Message-ID"] = f"<vajra-{uuid.uuid4().hex}@vajra.ai>"
+        msg["X-Vajra-Incident-Type"] = "SECURITY_NOTIFICATION"
 
         msg.attach(MIMEText(text_body, "plain", "utf-8"))
         msg.attach(MIMEText(html_body, "html", "utf-8"))

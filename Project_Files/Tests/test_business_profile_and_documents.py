@@ -1,5 +1,5 @@
 """
-Automated unit & integration test suite for Vraja Phase 8.1:
+Automated unit & integration test suite for Vajra Phase 8.1:
 - Shared business profile data layer
 - Document storage service (PDF validation, path traversal prevention, atomic writes)
 - Tenant isolation across profiles and documents

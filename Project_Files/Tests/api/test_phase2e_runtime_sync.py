@@ -78,7 +78,7 @@ def sync_setup(tmp_path, monkeypatch):
 
     # 1. Platform Superadmin
     admin_user = store.create_user(
-        email="superadmin@vraja.test",
+        email="superadmin@vajra.test",
         password_hash=hash_password("SuperAdmin123!"),
         display_name="Platform Superadmin",
         is_active=1,

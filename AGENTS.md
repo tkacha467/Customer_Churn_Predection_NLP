@@ -1,7 +1,7 @@
-# VRAJA AI — PERMANENT AGENT INSTRUCTIONS & ARCHITECTURAL INVARIANTS
+# VAJRA AI — PERMANENT AGENT INSTRUCTIONS & ARCHITECTURAL INVARIANTS
 
 > **CRITICAL NOTICE FOR ALL AI CODING AGENTS AND DEVELOPERS:**  
-> This file defines the permanent architectural rules, invariants, and operational boundaries for the VRAJA AI multi-tenant SaaS repository (`tkacha467/Customer_Churn_Predection_NLP`).  
+> This file defines the permanent architectural rules, invariants, and operational boundaries for the VAJRA AI multi-tenant SaaS repository (`tkacha467/Customer_Churn_Predection_NLP`).  
 > All future coding tasks, refactorings, and feature implementations MUST strictly adhere to these guidelines.
 
 ---
@@ -55,9 +55,9 @@ The client-facing Owner Portal (`NastaGhar/frontend/src/components/OwnerPortal.j
 ## 2. QR System Separation — Internal Only
 
 - **No Client-Facing QR Controls**: Restaurant clients MUST NOT have access to QR code generation, QR downloading, or QR configuration in `OwnerPortal.jsx`.
-- **Standalone Internal Tool**: VRAJA AI's QR management system is a separate internal tool operated by the internal VRAJA AI team.
-- **Do Not Merge with Super Admin**: Do NOT merge internal QR generation into `VrajaAdmin.jsx`.
-- **Preserve Review URLs**: The customer review endpoints (`/review?table=Table+4&business_id=...` and `/b/:tenant/review?table=...`) must remain fully functional so customers can scan QR codes supplied by VRAJA AI.
+- **Standalone Internal Tool**: VAJRA AI's QR management system is a separate internal tool operated by the internal VAJRA AI team.
+- **Do Not Merge with Super Admin**: Do NOT merge internal QR generation into `VajraAdmin.jsx`.
+- **Preserve Review URLs**: The customer review endpoints (`/review?table=Table+4&business_id=...` and `/b/:tenant/review?table=...`) must remain fully functional so customers can scan QR codes supplied by VAJRA AI.
 
 ---
 

@@ -1,5 +1,5 @@
 """
-Humanized Prompt Engineering & Real-World Review Synthesis Engine for ChurnLens / VRAJA AI.
+Humanized Prompt Engineering & Real-World Review Synthesis Engine for ChurnLens / VAJRA AI.
 Strictly adheres to:
 1. Zero fabrication (never invent unmentioned dishes, staff names, or events).
 2. Proper native script language enforcement (Gujarati in Gujarati Unicode script, Hindi in Devanagari script, English in natural English).

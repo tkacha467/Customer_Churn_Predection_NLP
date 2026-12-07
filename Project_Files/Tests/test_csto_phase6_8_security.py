@@ -1,5 +1,5 @@
 """
-VRAJA AI — CSTO Phase 6-8 Security, Layered Rate-Limiting & Inference Protection Test Suite
+VAJRA AI — CSTO Phase 6-8 Security, Layered Rate-Limiting & Inference Protection Test Suite
 Tests:
 1. Phase 6A: /api/predict, /api/debug, /api/stats owner enforcement; platform template catalog admin protection; production OpenAPI docs disabled.
 2. Phase 6B: Layered rate limits (session, IP, business, tenant, global); refresh-based bypass resistance; shared Wi-Fi concurrency; untrusted X-Forwarded-For resistance; bounded memory eviction.
@@ -422,7 +422,7 @@ def test_phase7a_session_response_has_no_store_and_sanitizes_table_metadata():
     data = res.json()
     assert "<" not in (data.get("table_number") or "")
     assert ">" not in (data.get("table_number") or "")
-    assert "vraja_customer_session" not in res.cookies
+    assert "vajra_customer_session" not in res.cookies
 
     # Verify tbl_verified=False in token payload
     payload_b64 = data["customer_session_token"].split(".")[0]
@@ -507,7 +507,30 @@ def test_phase11_queued_expired_requests_skip_expensive_inference():
     Requests that expire in the waiting queue before execution begins MUST NOT
     invoke the expensive underlying inference function.
     """
-    guard = InferenceResourceGuard(max_concurrency=1, max_queue_depth=4, execution_timeout_seconds=0.12)
+    from backend.app.core.inference.resource_monitor import ResourceMonitor, ResourceSnapshot
+
+    mon = ResourceMonitor(sample_interval_seconds=10.0)
+    mon.set_simulated_snapshot(
+        ResourceSnapshot(
+            sampled_at_monotonic=time.monotonic(),
+            sampled_at_epoch=time.time(),
+            host_cpu_percent=20.0,
+            effective_cpu_percent=20.0,
+            cpu_quota_cores=None,
+            host_ram_percent=40.0,
+            effective_ram_percent=40.0,
+            available_ram_mb=4096.0,
+            total_effective_ram_mb=8192.0,
+            process_rss_mb=120.0,
+            is_simulated=True,
+        )
+    )
+    guard = InferenceResourceGuard(
+        max_concurrency=1,
+        max_queue_depth=4,
+        execution_timeout_seconds=0.12,
+        resource_monitor=mon,
+    )
     exec_counter = {"n": 0}
     counter_lock = threading.Lock()
     gate = threading.Event()

@@ -17,12 +17,12 @@ import {
 } from './admin/common';
 
 /**
- * VRAJA AI — Standardized Multi-Tenant Restaurant Owner Portal (Product A)
+ * VAJRA AI — Standardized Multi-Tenant Restaurant Owner Portal (Product A)
  * 
  * Invariants strictly enforced:
  * 1. Fixed 5-Section Standard: Home, Review Setup, Review Activity & Analytics, Private Feedback Inbox, Settings.
  * 2. Identical template for all restaurant clients (only tenant-specific data changes).
- * 3. Official VRAJA AI corporate palette: Warm Ivory (#F5F3EC), Deep Emerald (#174D3A), Muted Gold (#C6A66B), Forest Charcoal (#26352D), Pure White (#FFFFFF), Soft Sage (#DCE5DD).
+ * 3. Official VAJRA AI corporate palette: Warm Ivory (#F5F3EC), Deep Emerald (#174D3A), Muted Gold (#C6A66B), Forest Charcoal (#26352D), Pure White (#FFFFFF), Soft Sage (#DCE5DD).
  * 4. Internal-only QR generation: No QR generation/download controls exposed to clients.
  * 5. Data integrity: Accurate timezones, authentic event metrics, no synthetic footfall claims.
  */
@@ -523,7 +523,7 @@ export default function OwnerPortal({
   // ─── 0. SESSION LOADING SCREEN ─────────────────────────────────────────────
   if (isCheckingSession) {
     return (
-      <div className="vraja-owner-login-canvas" role="status">
+      <div className="vajra-owner-login-canvas" role="status">
         <div style={{ textAlign: 'center', color: '#174D3A' }}>
           <div style={{ fontSize: '32px', marginBottom: '12px' }}>✨</div>
           <p style={{ fontWeight: 600, color: '#26352D' }}>Verifying restaurant manager credentials…</p>
@@ -535,8 +535,8 @@ export default function OwnerPortal({
   // ─── 1. UNAUTHENTICATED SIGN-IN SCREEN ─────────────────────────────────────
   if (!isAuthenticated) {
     return (
-      <div className="vraja-owner-login-canvas">
-        <div className="vraja-owner-login-box">
+      <div className="vajra-owner-login-canvas">
+        <div className="vajra-owner-login-box">
           <div style={{ textAlign: 'center' }}>
             <div
               style={{
@@ -633,7 +633,7 @@ export default function OwnerPortal({
           </form>
 
           <div style={{ textAlign: 'center', fontSize: '12px', color: '#718078', borderTop: '1px solid #E3E8E3', paddingTop: '16px' }}>
-            <span>🔒 Multi-tenant isolation verified • VRAJA AI Client Portal</span>
+            <span>🔒 Multi-tenant isolation verified • VAJRA AI Client Portal</span>
           </div>
         </div>
       </div>
@@ -642,17 +642,17 @@ export default function OwnerPortal({
 
   // ─── 2. AUTHENTICATED OWNER PORTAL (SHARED 5-SECTION TEMPLATE) ──────────────
   return (
-    <div className="vraja-owner-shell">
+    <div className="vajra-owner-shell">
       {/* Top Owner Header */}
-      <header className="vraja-owner-topbar">
-        <div className="vraja-owner-brand">
-          <div className="vraja-owner-emblem">V</div>
-          <div className="vraja-owner-titles">
-            <div className="vraja-owner-title-row">
-              <span className="vraja-owner-name">{businessName}</span>
-              {branch && <span className="vraja-owner-branch-badge">{branch}</span>}
+      <header className="vajra-owner-topbar">
+        <div className="vajra-owner-brand">
+          <div className="vajra-owner-emblem">V</div>
+          <div className="vajra-owner-titles">
+            <div className="vajra-owner-title-row">
+              <span className="vajra-owner-name">{businessName}</span>
+              {branch && <span className="vajra-owner-branch-badge">{branch}</span>}
             </div>
-            <span className="vraja-owner-subline">
+            <span className="vajra-owner-subline">
               <span>{category}</span>
               <span>•</span>
               <span>Owner Portal</span>
@@ -660,7 +660,7 @@ export default function OwnerPortal({
           </div>
         </div>
 
-        <div className="vraja-owner-top-actions">
+        <div className="vajra-owner-top-actions">
           {/* Tenant Switcher (when multiple businesses linked) */}
           {authSession?.available_tenants?.length > 1 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -707,10 +707,10 @@ export default function OwnerPortal({
       </header>
 
       {/* Standardized 5-Section Navigation Bar */}
-      <nav className="vraja-owner-nav-bar" aria-label="Restaurant Owner Navigation">
+      <nav className="vajra-owner-nav-bar" aria-label="Restaurant Owner Navigation">
         <button
           type="button"
-          className={`vraja-owner-tab ${activeTab === 'home' ? 'active' : ''}`}
+          className={`vajra-owner-tab ${activeTab === 'home' ? 'active' : ''}`}
           onClick={() => setActiveTab('home')}
         >
           <span>🏠</span>
@@ -719,7 +719,7 @@ export default function OwnerPortal({
 
         <button
           type="button"
-          className={`vraja-owner-tab ${activeTab === 'setup' ? 'active' : ''}`}
+          className={`vajra-owner-tab ${activeTab === 'setup' ? 'active' : ''}`}
           onClick={() => setActiveTab('setup')}
         >
           <span>⚙️</span>
@@ -728,7 +728,7 @@ export default function OwnerPortal({
 
         <button
           type="button"
-          className={`vraja-owner-tab ${activeTab === 'activity' ? 'active' : ''}`}
+          className={`vajra-owner-tab ${activeTab === 'activity' ? 'active' : ''}`}
           onClick={() => setActiveTab('activity')}
         >
           <span>📈</span>
@@ -737,13 +737,13 @@ export default function OwnerPortal({
 
         <button
           type="button"
-          className={`vraja-owner-tab ${activeTab === 'feedback' ? 'active' : ''}`}
+          className={`vajra-owner-tab ${activeTab === 'feedback' ? 'active' : ''}`}
           onClick={() => setActiveTab('feedback')}
         >
           <span>📥</span>
           <span>Private Feedback Inbox</span>
           {analytics?.private_tickets_summary?.open > 0 && (
-            <span className="vraja-tab-counter-pill">
+            <span className="vajra-tab-counter-pill">
               {analytics.private_tickets_summary.open}
             </span>
           )}
@@ -751,7 +751,7 @@ export default function OwnerPortal({
 
         <button
           type="button"
-          className={`vraja-owner-tab ${activeTab === 'settings' ? 'active' : ''}`}
+          className={`vajra-owner-tab ${activeTab === 'settings' ? 'active' : ''}`}
           onClick={() => setActiveTab('settings')}
         >
           <span>🔧</span>
@@ -760,25 +760,25 @@ export default function OwnerPortal({
       </nav>
 
       {/* Main Content Area */}
-      <main className="vraja-owner-main">
+      <main className="vajra-owner-main">
         {/* ==================================================================
             SECTION 1: HOME
             ================================================================== */}
         {activeTab === 'home' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
             {/* Welcome Hero Banner */}
-            <div className="vraja-owner-hero">
-              <div className="vraja-hero-info">
-                <span className="vraja-hero-tag">Active Review Assistant</span>
-                <h2 className="vraja-hero-heading">
+            <div className="vajra-owner-hero">
+              <div className="vajra-hero-info">
+                <span className="vajra-hero-tag">Active Review Assistant</span>
+                <h2 className="vajra-hero-heading">
                   {businessName} {branch && `(${branch})`}
                 </h2>
-                <p className="vraja-hero-desc">
+                <p className="vajra-hero-desc">
                   {description || 'Empowering your restaurant with authentic Google Reviews and proactive diner feedback.'}
                 </p>
               </div>
 
-              <div className="vraja-hero-actions">
+              <div className="vajra-hero-actions">
                 <AdminButton
                   variant="primary"
                   onClick={() => setActiveTab('activity')}
@@ -806,7 +806,7 @@ export default function OwnerPortal({
               <div style={{ marginBottom: '12px', fontSize: '13px', fontWeight: 600, color: '#718078', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 Performance Statistics
               </div>
-              <div className="vraja-kpi-grid">
+              <div className="vajra-kpi-grid">
                 <AdminKpi
                   label="AI Review Generations"
                   value={analytics.total_generations || 0}
@@ -967,8 +967,8 @@ export default function OwnerPortal({
                   placeholder="e.g. Downtown, Jubilee Garden"
                 />
 
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label">Industry Classification</label>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label">Industry Classification</label>
                   <AdminSelect
                     value={selectedIndustry}
                     onChange={(e) => handleIndustryChange(e.target.value)}
@@ -982,8 +982,8 @@ export default function OwnerPortal({
                   </span>
                 </div>
 
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label">Business Subcategory</label>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label">Business Subcategory</label>
                   {availableIndustries.find((i) => i.id === selectedIndustry)?.subcategories?.length > 0 ? (
                     <AdminSelect
                       value={selectedSubcategory}
@@ -1011,8 +1011,8 @@ export default function OwnerPortal({
                   )}
                 </div>
 
-                <div className="vraja-form-group">
-                  <label className="vraja-form-label">Appearance &amp; Theme Control</label>
+                <div className="vajra-form-group">
+                  <label className="vajra-form-label">Appearance &amp; Theme Control</label>
                   <div
                     style={{
                       padding: '10px 12px',
@@ -1028,14 +1028,14 @@ export default function OwnerPortal({
                 </div>
               </div>
 
-              <div style={{ marginTop: '16px' }} className="vraja-form-group">
-                <label className="vraja-form-label">Restaurant Welcome Description</label>
+              <div style={{ marginTop: '16px' }} className="vajra-form-group">
+                <label className="vajra-form-label">Restaurant Welcome Description</label>
                 <textarea
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="A short welcome note for your diners."
-                  className="vraja-input"
+                  className="vajra-input"
                   style={{ height: 'auto', padding: '10px 12px', resize: 'vertical' }}
                 />
               </div>
@@ -1093,7 +1093,7 @@ export default function OwnerPortal({
                       key={l.key}
                       type="button"
                       onClick={() => toggleLanguage(l.key)}
-                      className={`vraja-btn ${isSelected ? 'vraja-btn-secondary' : 'vraja-btn-outline'}`}
+                      className={`vajra-btn ${isSelected ? 'vajra-btn-secondary' : 'vajra-btn-outline'}`}
                       style={isSelected ? { fontWeight: 700 } : undefined}
                     >
                       {l.label} {isSelected ? '✓' : ''}
@@ -1121,11 +1121,11 @@ export default function OwnerPortal({
             >
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
                 {topics.map((t, idx) => (
-                  <span key={idx} className="vraja-aspect-tag">
+                  <span key={idx} className="vajra-aspect-tag">
                     <span>{t}</span>
                     <button
                       type="button"
-                      className="vraja-aspect-remove-btn"
+                      className="vajra-aspect-remove-btn"
                       onClick={() => handleRemoveTopic(t)}
                       title={`Remove aspect ${t}`}
                     >
@@ -1190,7 +1190,7 @@ export default function OwnerPortal({
             </div>
 
             {/* Core Metrics Overview */}
-            <div className="vraja-kpi-grid">
+            <div className="vajra-kpi-grid">
               <AdminKpi
                 label="QR Sessions Scanned"
                 value={analytics.qr_scans || 0}
@@ -1423,7 +1423,7 @@ export default function OwnerPortal({
                       key={f.id}
                       type="button"
                       onClick={() => setTicketFilter(f.id)}
-                      className={`vraja-btn ${isActive ? 'vraja-btn-secondary' : 'vraja-btn-outline'} vraja-btn-sm`}
+                      className={`vajra-btn ${isActive ? 'vajra-btn-secondary' : 'vajra-btn-outline'} vajra-btn-sm`}
                       style={isActive ? { fontWeight: 700 } : undefined}
                     >
                       {f.label}
@@ -1440,8 +1440,8 @@ export default function OwnerPortal({
                     const isUpdating = isUpdatingTicketId === ticket.ticket_id;
 
                     return (
-                      <div key={ticket.ticket_id} className="vraja-ticket-card">
-                        <div className="vraja-ticket-top">
+                      <div key={ticket.ticket_id} className="vajra-ticket-card">
+                        <div className="vajra-ticket-top">
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <strong style={{ color: '#26352D', fontSize: '14px' }}>{ticket.ticket_id}</strong>
                             <AdminBadge variant="neutral">
@@ -1455,7 +1455,7 @@ export default function OwnerPortal({
                           <StatusBadge status={st} />
                         </div>
 
-                        <p className="vraja-ticket-quote">
+                        <p className="vajra-ticket-quote">
                           "{ticket.diner_note || 'No detailed note provided.'}"
                         </p>
 
@@ -1478,7 +1478,7 @@ export default function OwnerPortal({
                           </div>
                         )}
 
-                        <div className="vraja-ticket-footer">
+                        <div className="vajra-ticket-footer">
                           <span style={{ fontSize: '12px', color: '#718078' }}>
                             Guest Contact: <strong>{ticket.guest_contact || 'Anonymous'}</strong>
                           </span>

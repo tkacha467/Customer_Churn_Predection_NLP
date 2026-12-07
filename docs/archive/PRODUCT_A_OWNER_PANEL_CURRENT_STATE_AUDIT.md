@@ -1,4 +1,4 @@
-# VRAJA AI — PRODUCT A CLIENT-SIDE OWNER PANEL
+# VAJRA AI — PRODUCT A CLIENT-SIDE OWNER PANEL
 ## Comprehensive Current State & UI/UX Progress Audit
 
 **Document:** `PRODUCT_A_OWNER_PANEL_CURRENT_STATE_AUDIT.md`  
@@ -15,7 +15,7 @@
 ## 1. Executive Summary
 
 ### 1.1 Objective & Context
-This audit establishes an exhaustive, evidence-backed evaluation of the Client-Side Owner Panel for VRAJA AI Product A (Review Management) prior to initiating a phased visual and architectural redesign. The audit strictly adheres to the architectural invariants codified in `AGENTS.md` and repository design standards.
+This audit establishes an exhaustive, evidence-backed evaluation of the Client-Side Owner Panel for VAJRA AI Product A (Review Management) prior to initiating a phased visual and architectural redesign. The audit strictly adheres to the architectural invariants codified in `AGENTS.md` and repository design standards.
 
 ### 1.2 Core Architectural Discovery: The Dual Portal Implementation
 Inspection of the codebase reveals two concurrent implementations of the Owner Portal within `NastaGhar/frontend/`:
@@ -52,7 +52,7 @@ Inspection of the codebase reveals two concurrent implementations of the Owner P
 In `NastaGhar/frontend/src/App.jsx`:
 - Path `/owner`: Renders `<PortalSessionProvider><PortalAuthGate><UnifiedClientPortal ... /></PortalAuthGate></PortalSessionProvider>`.
 - Path `/portal`: Can render `<OwnerPortal />` (legacy monolithic route used in dedicated single-business installations).
-- Path `/admin`: Renders `<VrajaAdmin />` (Platform super-admin for tenant provisioning, subscriptions, and system-wide health).
+- Path `/admin`: Renders `<VajraAdmin />` (Platform super-admin for tenant provisioning, subscriptions, and system-wide health).
 - Path `/b/:business_id/review` and `/review`: Customer-facing review flow.
 
 ```
@@ -270,7 +270,7 @@ Features are classified using standardized status definitions:
 ## 5. UI & Visual Design Audit
 
 ### 5.1 Design System & Token Adoption (`tokens.js`)
-The VRAJA AI design system defines a luxury heritage aesthetic:
+The VAJRA AI design system defines a luxury heritage aesthetic:
 - **Primary Palette:** Warm Ivory (`#F5F3EC`), Deep Emerald (`#174D3A`), Muted Gold (`#C6A66B`), Forest Charcoal (`#26352D`), Soft Sage (`#DCE5DD`), Pure White (`#FFFFFF`).
 - **Typography:** Display serif for brand headings (`Cinzel`, `Playfair Display`), clean geometric sans-serif for UI labels and metrics (`Plus Jakarta Sans`, `Inter`).
 

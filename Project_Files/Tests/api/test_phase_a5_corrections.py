@@ -1,5 +1,5 @@
 """
-Automated Test Suite for VRAJA AI Phase A5.0: Approved Corrections and Technical Verification.
+Automated Test Suite for VAJRA AI Phase A5.0: Approved Corrections and Technical Verification.
 
 Covers:
 1. Industry Resolution Precedence and Invalid ID handling (Task 2).

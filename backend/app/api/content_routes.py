@@ -84,7 +84,7 @@ async def update_business_review_content(
     ctx: TenantContext = Depends(require_tenant_access("owner", required_entitlement=ENTITLEMENT_REVIEW_MANAGER)),
     store: ReviewStore = Depends(get_store),
 ):
-    """Saves client's items/services & review aspects without touching centralized Vraja templates/themes."""
+    """Saves client's items/services & review aspects without touching centralized Vajra templates/themes."""
     validate_business_id(business_id)
     try:
         updated = store.content_repo.save_content(

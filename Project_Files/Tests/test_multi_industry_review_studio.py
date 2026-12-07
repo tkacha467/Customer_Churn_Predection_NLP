@@ -2,7 +2,7 @@
 Comprehensive Automated Verification Suite for Product A:
 Dynamic, Multi-Industry Review UI Template System & Internal Admin Studio.
 Enforces 3-layer architecture:
-  A. Vraja AI Main Admin Panel (require_platform_admin) -> Full Template Studio control
+  A. Vajra AI Main Admin Panel (require_platform_admin) -> Full Template Studio control
   B. Client / Owner Portal -> Template Studio removed & backend APIs strictly forbidden (403)
   C. Public Customer Review Page -> Published client design, assets, & full review flow
 """
@@ -135,9 +135,9 @@ def studio_env(tmp_path, monkeypatch):
 
     # Platform Super Administrator
     admin_u = store.create_user(
-        "superadmin@vraja.ai",
+        "superadmin@vajra.ai",
         hash_password("SuperAdminPass!2026"),
-        display_name="Vraja Platform Admin",
+        display_name="Vajra Platform Admin",
         is_platform_admin=True,
     )
     # Ordinary Business Owners & Manager
@@ -216,10 +216,10 @@ def test_admin_only_authorization_blocks_owners_managers_and_anonymous(studio_en
 
 
 def test_frontend_architecture_enforces_admin_only_studio():
-    """Verify Owner Portal UI never mounts Template Studio while VrajaAdmin exposes AdminTemplateStudio."""
+    """Verify Owner Portal UI never mounts Template Studio while VajraAdmin exposes AdminTemplateStudio."""
     sidebar_src = Path("NastaGhar/frontend/src/components/portal/PortalSidebar.jsx").read_text(encoding="utf-8")
     portal_src = Path("NastaGhar/frontend/src/components/portal/UnifiedClientPortal.jsx").read_text(encoding="utf-8")
-    admin_src = Path("NastaGhar/frontend/src/components/VrajaAdmin.jsx").read_text(encoding="utf-8")
+    admin_src = Path("NastaGhar/frontend/src/components/VajraAdmin.jsx").read_text(encoding="utf-8")
     admin_studio_src = Path("NastaGhar/frontend/src/components/admin/AdminTemplateStudio.jsx").read_text(encoding="utf-8")
 
     # Owner Portal restrictions

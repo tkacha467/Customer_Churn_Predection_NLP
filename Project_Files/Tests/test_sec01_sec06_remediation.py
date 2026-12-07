@@ -1,5 +1,5 @@
 """
-VRAJA AI — Product A Security Remediation Test Suite (Phase A5.0.29)
+VAJRA AI — Product A Security Remediation Test Suite (Phase A5.0.29)
 
 Validates complete remediation of:
 - SEC-01: Strict Google Review URL validation (Open Redirect / Stored XSS prevention)

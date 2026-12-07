@@ -8,10 +8,10 @@ export function AdminBadge({
   dot = false,
   className = '',
 }) {
-  const variantClass = `vraja-badge-${variant}`;
+  const variantClass = `vajra-badge-${variant}`;
   return (
-    <span className={`vraja-badge ${variantClass} ${className}`.trim()}>
-      {dot && <span className="vraja-badge-dot" />}
+    <span className={`vajra-badge ${variantClass} ${className}`.trim()}>
+      {dot && <span className="vajra-badge-dot" />}
       {children}
     </span>
   );

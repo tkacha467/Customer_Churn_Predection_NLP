@@ -54,7 +54,7 @@ def stage2a_test_setup(tmp_path, monkeypatch):
     monkeypatch.setenv("REVIEW_DB_PATH", str(db_path))
     monkeypatch.setenv("DOCUMENTS_PATH", str(docs_path))
     monkeypatch.setenv("ENVIRONMENT", "test")
-    monkeypatch.setenv("PLATFORM_DOMAINS", "vrajaai.com,lvh.me,localhost")
+    monkeypatch.setenv("PLATFORM_DOMAINS", "vajraai.com,lvh.me,localhost")
     monkeypatch.setenv("TRUSTED_PROXIES", "127.0.0.1,::1")
 
     _stores.clear()
@@ -112,9 +112,9 @@ def stage2a_test_setup(tmp_path, monkeypatch):
 
     # 4. Superadmin User
     admin_user = store.create_user(
-        email="superadmin@vraja.test",
+        email="superadmin@vajra.test",
         password_hash=hash_password("SuperSecretAdminPass123!"),
-        display_name="Vraja Superadmin",
+        display_name="Vajra Superadmin",
         is_active=1,
         is_platform_admin=1,
     )
@@ -227,9 +227,9 @@ class TestSubdomainExtractionAndSecurity:
 
     def test_extract_tenant_slug_standard_domains(self):
         """Extracts candidate slug accurately across platform domains."""
-        # vrajaai.com
-        assert extract_tenant_slug_from_host("nastaghar.vrajaai.com") == "nastaghar"
-        assert extract_tenant_slug_from_host("artisan-coffee.vrajaai.com") == "artisan-coffee"
+        # vajraai.com
+        assert extract_tenant_slug_from_host("nastaghar.vajraai.com") == "nastaghar"
+        assert extract_tenant_slug_from_host("artisan-coffee.vajraai.com") == "artisan-coffee"
 
         # lvh.me (local development)
         assert extract_tenant_slug_from_host("nastaghar.lvh.me") == "nastaghar"
@@ -238,12 +238,12 @@ class TestSubdomainExtractionAndSecurity:
     def test_extract_tenant_slug_with_port_numbers(self):
         """Strips port numbers cleanly during extraction."""
         assert extract_tenant_slug_from_host("nastaghar.lvh.me:5173") == "nastaghar"
-        assert extract_tenant_slug_from_host("stargym.vrajaai.com:8000") == "stargym"
+        assert extract_tenant_slug_from_host("stargym.vajraai.com:8000") == "stargym"
         assert extract_tenant_slug_from_host("pulse-fitness.lvh.me:3000") == "pulse-fitness"
 
     def test_extract_tenant_slug_apex_and_ip_returns_none(self):
         """Apex platform domains and direct IP access do not resolve to tenant slugs."""
-        assert extract_tenant_slug_from_host("vrajaai.com") is None
+        assert extract_tenant_slug_from_host("vajraai.com") is None
         assert extract_tenant_slug_from_host("lvh.me") is None
         assert extract_tenant_slug_from_host("127.0.0.1") is None
         assert extract_tenant_slug_from_host("127.0.0.1:8000") is None

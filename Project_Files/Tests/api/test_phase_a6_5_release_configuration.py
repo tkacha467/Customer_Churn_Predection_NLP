@@ -102,7 +102,7 @@ def a6_5_env(tmp_path, monkeypatch):
             INSERT OR REPLACE INTO users (
                 id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at
             ) VALUES (
-                'usr_platform_admin', 'admin@platform.vraja', ?, 'Platform Admin', 1, 1, ?, ?
+                'usr_platform_admin', 'admin@platform.vajra', ?, 'Platform Admin', 1, 1, ?, ?
             )
         """, (hash_password("AdminSecurePassword!2026"), now, now))
         db.execute("""
@@ -335,7 +335,7 @@ def test_task4_secure_smtp_readiness_and_synthetic_alert(a6_5_env):
         mp.delenv("SMTP_PASSWORD", raising=False)
         mp.setenv("MOCK_EMAIL_TRANSPORT", "false")
         mailer = AlertMailer()
-        res = mailer.send_synthetic_test_alert(initiated_by="admin@platform.vraja")
+        res = mailer.send_synthetic_test_alert(initiated_by="admin@platform.vajra")
         assert res["status"] == "NOT CONFIGURED"
         assert res["recipient"] == "vajra.techworks@gmail.com"
 

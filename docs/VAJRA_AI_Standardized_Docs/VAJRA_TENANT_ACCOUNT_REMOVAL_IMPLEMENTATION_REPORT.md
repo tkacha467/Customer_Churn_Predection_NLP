@@ -26,7 +26,7 @@
   1. Made `ReviewStore.remove_tenant()` and `ReviewStore.restore_tenant()` inspect `PRAGMA table_info(tenants)` and support both migrated schemas (updating `previous_status`, `deleted_at`, `deleted_by`) and pre-migration authoritative schemas (atomically updating `status = 'removed'` / `'suspended'` and `updated_at`).
   2. Integrated `on_before_commit` audit-event emission inside the `BEGIN IMMEDIATE` transaction in `remove_tenant()` and `restore_tenant()` so any audit-logging failure automatically rolls back the SQLite transaction.
   3. Wrapped unexpected exceptions in `routes.py` with `logger.exception(...)` and a clean `500` JSON response (`"Tenant removal failed due to an internal error. No changes were applied."`) with zero internal traceback leakage.
-  4. Updated `VrajaAdmin.jsx` Removed Accounts date rendering to fall back to `rt.updated_at` when `rt.deleted_at` is absent.
+  4. Updated `VajraAdmin.jsx` Removed Accounts date rendering to fall back to `rt.updated_at` when `rt.deleted_at` is absent.
   5. *(Operational note: restart the local backend process `uvicorn` if it was started before these edits so the running server loads the fixed code.)*
 
 ---
@@ -54,7 +54,7 @@
 ### Frontend
 - **`NastaGhar/frontend/src/components/admin/AdminIcons.jsx`:**
   - Added uniform `16px` `TrashIcon` and `RotateCcwIcon` SVG icons.
-- **`NastaGhar/frontend/src/components/VrajaAdmin.jsx`:**
+- **`NastaGhar/frontend/src/components/VajraAdmin.jsx`:**
   - Added **Remove** danger button (`vajra-btn vajra-btn-sm vajra-btn-danger`, `9px` radius, `36px` height) inside `Quick Links & Tools` on desktop and responsive cards on mobile.
   - Disabled **Remove** for active tenants with tooltip `"Suspend this account before removing it."`.
   - Added **Remove Tenant Account** confirmation modal displaying Business Name, Tenant ID, Owner Email, Current Status, suspension warning, exact Tenant ID confirmation input, `Cancel`, and `Confirm Account Removal` danger button.

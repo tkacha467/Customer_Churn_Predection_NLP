@@ -1,6 +1,6 @@
-# VRAJA AI Product A — Complete Customer-Facing UI Inspection & Architectural Report
+# VAJRA AI Product A — Complete Customer-Facing UI Inspection & Architectural Report
 
-**Target Application:** VRAJA AI Product A (NastaGhar / Vraja Review Studio)  
+**Target Application:** VAJRA AI Product A (NastaGhar / Vajra Review Studio)  
 **Inspection Date:** November 3, 2026  
 **Document Classification:** Pre-Template System Architectural Baseline  
 **Inspection Type:** Non-Destructive Codebase Inspection, Live Server Verification & Real Browser Screenshot Capture  
@@ -10,7 +10,7 @@
 
 ## Executive Summary
 
-This inspection report establishes the definitive technical and visual baseline of **VRAJA AI Product A** prior to the development of our industry-specific dynamic template engine (covering Cafe, Restaurant, Gym, Salon, and Boutique Hospitality).
+This inspection report establishes the definitive technical and visual baseline of **VAJRA AI Product A** prior to the development of our industry-specific dynamic template engine (covering Cafe, Restaurant, Gym, Salon, and Boutique Hospitality).
 
 Every customer-facing screen, interaction state, styling token, and API interaction has been tested and documented using the live application running on:
 - **Frontend:** `http://127.0.0.1:5173/review?table=Table+4&business_id=default_business`
@@ -275,7 +275,7 @@ NastaGhar/frontend/src/
     ├── RestaurantWorld.jsx      # Animated illustrated Gujarati restaurant scene
     ├── RestaurantWorld.css      # Keyframe animations, steam particles & canvas styles
     ├── OwnerPortal.jsx          # Business owner review management dashboard
-    └── VrajaAdmin.jsx           # Platform multi-tenant admin console
+    └── VajraAdmin.jsx           # Platform multi-tenant admin console
 ```
 
 ### Component Roles & Shared State

@@ -1,5 +1,5 @@
 """
-Comprehensive Isolated API Test Suite for Vraja Phase 8.2:
+Comprehensive Isolated API Test Suite for Vajra Phase 8.2:
 - Public Business Card & Profile APIs
 - Authenticated Profile Editing & Tenant Boundary Scoping
 - Tenant Document Upload, Listing, Metadata Update, Deletion, and PDF Serving
@@ -69,9 +69,9 @@ def test_setup(tmp_path, monkeypatch):
 
     # Seed Platform Admin
     admin_user = store.create_user(
-        email="admin@vraja.test",
+        email="admin@vajra.test",
         password_hash=hash_password("SuperAdminSecret99!"),
-        display_name="Vraja Admin",
+        display_name="Vajra Admin",
         is_active=1,
         is_platform_admin=1,
     )

@@ -243,7 +243,7 @@ def test_playwright_browser_security_center_dom_verification(a6_3_env):
     <!DOCTYPE html>
     <html>
     <head>
-        <title>Vraja Security Center - Test</title>
+        <title>Vajra Security Center - Test</title>
         <style>
             body { font-family: sans-serif; background: #f9fafb; margin: 0; padding: 20px; }
             .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 16px; }

@@ -33,7 +33,7 @@ const PACKAGE_OPTIONS = [
   { id: 'card', name: 'Digital Business Card Only', label: 'Digital Business Card Only', desc: 'Digital business card', entitlements: ['digital_card'], moduleText: 'Module: digital_card' },
 ];
 
-export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavigateToReview }) {
+export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavigateToReview }) {
   // Session & Auth state
   const [authSession, setAuthSession] = useState(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
@@ -546,7 +546,7 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                 required
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="admin@platform.vraja"
+                placeholder="admin@platform.vajra"
                 className="admin-input"
                 autoComplete="email"
               />

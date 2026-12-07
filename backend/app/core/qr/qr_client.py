@@ -1,11 +1,11 @@
 """
-VRAJA AI — Product C (QR System) M2M Integration Client.
+VAJRA AI — Product C (QR System) M2M Integration Client.
 Provides secure Machine-to-Machine communication with the standalone QR Management System.
 
 Architectural Invariants:
 1. Product C is the sole authority for QR inventory, lifecycle, tokens, scanning gateway (/q/{token}), and telemetry.
-2. VRAJA AI is the tenant-policy, entitlement, and integration layer.
-3. VRAJA AI MUST pass the canonical registered `tenants.slug` as the `{tenant_id}` path parameter for all calls.
+2. VAJRA AI is the tenant-policy, entitlement, and integration layer.
+3. VAJRA AI MUST pass the canonical registered `tenants.slug` as the `{tenant_id}` path parameter for all calls.
    Never use display names, unvalidated user input, or arbitrary IDs.
 4. Destination URLs must strictly conform to RFC 1123 tenant subdomains and product paths:
    - Review Manager: https://{tenant_slug}.{platform_domain}/review (with optional ?table=...)
@@ -26,7 +26,7 @@ logger = logging.getLogger("backend.app.qr_client")
 SLUG_REGEX = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 
 DEFAULT_QR_INTERNAL_URL = "http://localhost:8001"
-DEFAULT_INTERNAL_KEY = "vraja-m2m-internal-test-key-32chars!!"
+DEFAULT_INTERNAL_KEY = "vajra-m2m-internal-test-key-32chars!!"
 DEFAULT_TIMEOUT = 5.0
 
 
@@ -87,7 +87,7 @@ class QRServiceClient:
         return {
             "X-Internal-Service-Key": self.internal_key,
             "Accept": "application/json",
-            "User-Agent": "VrajaAI-Platform/2.0",
+            "User-Agent": "VajraAI-Platform/2.0",
         }
 
     @staticmethod
@@ -112,7 +112,7 @@ class QRServiceClient:
             tenant = store.get_tenant_by_slug(clean)
 
         if not tenant:
-            raise QRNotFoundError(f"Tenant '{identifier}' does not exist in VRAJA AI.")
+            raise QRNotFoundError(f"Tenant '{identifier}' does not exist in VAJRA AI.")
 
         canonical_slug = tenant.get("slug")
         if not canonical_slug:
@@ -151,7 +151,7 @@ class QRServiceClient:
         if not domain:
             # Check dev domain
             env = os.getenv("ENVIRONMENT", "").strip().lower()
-            domain = "lvh.me" if env in ("test", "testing", "dev", "development") else "vrajaai.com"
+            domain = "lvh.me" if env in ("test", "testing", "dev", "development") else "vajraai.com"
 
         # Determine scheme: HTTPS by default, HTTP for dev/test domains
         if force_https is not None:

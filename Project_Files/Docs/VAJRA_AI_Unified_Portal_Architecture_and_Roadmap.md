@@ -1,4 +1,4 @@
-# VRAJA AI --- Unified Multi-Product Client Portal & Master Admin Architecture
+# VAJRA AI --- Unified Multi-Product Client Portal & Master Admin Architecture
 
 **Version:** 1.0\
 **Date:** 3 November 2026\
@@ -13,7 +13,7 @@ verified\
 This document is the durable product brief and sequential implementation
 roadmap for combining Product A (Google Review Manager) and Product B
 (Digital Business Card) behind **one unified client business portal**,
-while retaining a separate **VRAJA AI Master Admin Panel** for internal
+while retaining a separate **VAJRA AI Master Admin Panel** for internal
 administrators.
 
 This describes the desired target state, not proof that the current
@@ -30,7 +30,7 @@ options before coding.
 
 ## 2. Approved product decisions
 
-1.  VRAJA AI sells Product A and Product B independently.
+1.  VAJRA AI sells Product A and Product B independently.
 2.  A tenant may have Product A only, Product B only, both products, or
     neither.
 3.  Every tenant uses one shared client portal application, one shared
@@ -39,7 +39,7 @@ options before coding.
     own domain logic and product-specific settings.
 5.  The portal displays only the modules and routes the tenant is
     entitled to use.
-6.  Product assignment is controlled by authorized VRAJA AI platform
+6.  Product assignment is controlled by authorized VAJRA AI platform
     administrators in the Master Admin Panel.
 7.  Backend APIs must enforce product entitlements. Hiding navigation in
     React is not security.
@@ -49,7 +49,7 @@ options before coding.
 10. Every tenant receives the same portal template. Only tenant data,
     business configuration, and entitled modules vary.
 11. Product A's client-facing QR generator remains removed. QR
-    creation/distribution stays in the separate internal VRAJA AI QR
+    creation/distribution stays in the separate internal VAJRA AI QR
     workflow/application. Do not move it into the client portal or
     Master Admin Panel.
 12. Preserve existing working Product A and Product B functionality.
@@ -61,9 +61,9 @@ options before coding.
 
 ## 3. Three distinct experiences
 
-### 3.1 VRAJA AI Master Admin Panel --- internal
+### 3.1 VAJRA AI Master Admin Panel --- internal
 
-For authorized VRAJA AI platform administrators: - Client/tenant
+For authorized VAJRA AI platform administrators: - Client/tenant
 onboarding and management. - Assign or revoke Product A and Product B. -
 Manage tenant users, memberships, roles, and permissions. -
 Platform-wide analytics and operational views. - Product entitlements
@@ -82,7 +82,7 @@ settings within each module.
 ### 3.3 Public customer experiences
 
 -   Product A: public review journey reached through QR codes supplied
-    by VRAJA AI.
+    by VAJRA AI.
 -   Product B: public digital business card.
 
 Public visitors do not gain access to the authenticated client portal.
@@ -214,7 +214,7 @@ access open through an old session.
 
 ### Shared shell
 
--   VRAJA AI brand identity.
+-   VAJRA AI brand identity.
 -   Responsive sidebar/navigation.
 -   Top header and current business/branch context.
 -   User profile and account actions.
@@ -263,7 +263,7 @@ supported by existing APIs. - Session/logout. - Tenant membership and
 role. - Link to Shared Business Profile. - Product-specific settings
 remain in their own modules.
 
-## 8. VRAJA AI Master Admin Panel
+## 8. VAJRA AI Master Admin Panel
 
 Separate internal interface with these target sections: 1. Dashboard. 2.
 Client Management. 3. User & Access Management. 4. Platform Analytics.
@@ -328,7 +328,7 @@ Before implementation, inspect actual repository files and report:
 
 ### Shared platform
 
--   `VrajaAdmin.jsx`.
+-   `VajraAdmin.jsx`.
 -   Tenant schema and migrations.
 -   User and membership schema.
 -   Authentication/session resolution.
@@ -436,7 +436,7 @@ session.
 
 ### PHASE 6 --- Master Admin product assignment
 
-Goal: Let VRAJA AI platform administrators assign/revoke products per
+Goal: Let VAJRA AI platform administrators assign/revoke products per
 tenant.
 
 Tasks: - Add A/B assignment controls in Client Management or Products &
@@ -573,6 +573,6 @@ complete evidence-based report and proposed implementation plan.
 
 Then STOP and wait for the product owner's approval.
 
-**Target architecture:** One VRAJA AI client portal, two independently
+**Target architecture:** One VAJRA AI client portal, two independently
 purchasable product modules, one shared Business Profile, and one
 internal Master Admin Panel that controls tenant product assignments.

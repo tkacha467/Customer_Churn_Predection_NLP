@@ -14,7 +14,7 @@ import net from 'net';
 
 const ROOT_DIR = resolve('/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP');
 const ARTIFACT_DIR = '/Users/tushi/.gemini/antigravity/brain/67134c41-8090-4984-94c4-a6b843aef526';
-const RELEASE_TAR = join(ROOT_DIR, 'Project_Files/Releases/vraja-2.1.0-staging.tar.gz');
+const RELEASE_TAR = join(ROOT_DIR, 'Project_Files/Releases/vajra-2.1.0-staging.tar.gz');
 const STAGING_DIR = join(ROOT_DIR, 'Project_Files/Staging_Deployment');
 const STAGING_APP = join(STAGING_DIR, 'app');
 const STAGING_DATA = join(STAGING_DIR, 'data');
@@ -144,7 +144,7 @@ function findChromePath() {
 
 async function main() {
   console.log('================================================================');
-  console.log(' VRAJA AI DIGITAL CARD — ISOLATED STAGING DEPLOYMENT & VERIFY');
+  console.log(' VAJRA AI DIGITAL CARD — ISOLATED STAGING DEPLOYMENT & VERIFY');
   console.log('================================================================\n');
 
   // 1. Prepare Staging Directories

@@ -1,5 +1,5 @@
 """
-Secure Document Storage Module for Vraja Multi-Product Platform.
+Secure Document Storage Module for Vajra Multi-Product Platform.
 Manages tenant-isolated PDF documents (menus, brochures, catalogs) with signature validation,
 atomic writes, path traversal prevention, and metadata tracking.
 """

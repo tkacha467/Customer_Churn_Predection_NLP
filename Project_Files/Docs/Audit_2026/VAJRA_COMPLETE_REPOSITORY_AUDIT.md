@@ -1,4 +1,4 @@
-# VRAJA AI — Complete Repository & Product Audit Report
+# VAJRA AI — Complete Repository & Product Audit Report
 **Date of Audit:** October 30, 2026  
 **Auditor:** Antigravity Advanced Agentic AI Assistant  
 **Repository:** `tkacha467/Customer_Churn_Predection_NLP`  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Verification Methodology
 
-This document delivers a thorough, evidence-based investigation of the entire VRAJA AI repository. Unlike previous high-level architecture overviews, every assertion in this audit is backed by code inspection, test runs, build analysis, and direct execution data.
+This document delivers a thorough, evidence-based investigation of the entire VAJRA AI repository. Unlike previous high-level architecture overviews, every assertion in this audit is backed by code inspection, test runs, build analysis, and direct execution data.
 
 ### Verification Methodology
 1. **Source Code Inspection**: Direct manual and programmatic line-by-line inspection of backend routes, schemas, database engines, and React/Vite frontends.
@@ -54,7 +54,7 @@ Customer_Churn_Predection_NLP/
 | [`Backend/app/models/model_loader.py`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Backend/app/models/model_loader.py) | ML inference loader | Lazy loader for CardiffNLP RoBERTa sentiment & irony | **ACTIVE & VERIFIED** |
 | [`NastaGhar/frontend/src/components/CustomerReview.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/CustomerReview.jsx) | Product A guest flow | Trilingual review generation, star ratings, Google redirection | **ACTIVE & VERIFIED** |
 | [`NastaGhar/frontend/src/components/OwnerPortal.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/OwnerPortal.jsx) | Product A owner view | Metrics dashboard, private ticket resolution, review settings | **ACTIVE & VERIFIED** |
-| [`NastaGhar/frontend/src/components/VrajaAdmin.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VrajaAdmin.jsx) | Platform Superadmin | Tenant creation, tenant suspension, entitlement assignment | **ACTIVE & VERIFIED** |
+| [`NastaGhar/frontend/src/components/VajraAdmin.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VajraAdmin.jsx) | Platform Superadmin | Tenant creation, tenant suspension, entitlement assignment | **ACTIVE & VERIFIED** |
 | [`Digital_Card/frontend/src/components/DigitalCard.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Digital_Card/frontend/src/components/DigitalCard.jsx) | Product B public card | vCard generation, social buttons, PDF viewer, Review link | **ACTIVE & VERIFIED** |
 | [`Digital_Card/frontend/src/components/DigitalCardEditor.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Digital_Card/frontend/src/components/DigitalCardEditor.jsx) | Product B card studio | Profile editor, PDF uploader, theme customizer, live preview | **ACTIVE & VERIFIED** |
 | [`Project_Files/Chrome_Extension/content_app.js`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Project_Files/Chrome_Extension/content_app.js) | Review auto-paste bridge| Listens for web app events to store in `chrome.storage` | **DISCONNECTED / INCOMPLETE** |
@@ -95,7 +95,7 @@ Customer_Churn_Predection_NLP/
    - The user is then redirected to `googleReviewUrl` (`https://search.google.com/local/writereview?placeid=...`).
 6. **Google Review Policy Compliance Audit**:
    - **Policy Rule**: Google prohibits "review gating" — selectively soliciting positive reviews while routing negative reviewers away from posting publicly.
-   - **Audit Findings in Vraja AI**:
+   - **Audit Findings in Vajra AI**:
      - Earlier versions of the app completely blocked 1-star users from Google Maps.
      - **Current State**: The flow has been updated so that 1-star and 2-star ratings **DO NOT** block access to Google Maps. `test_no_rating_gating_behavior` explicitly tests that a 1-star customer can still retrieve the Google review link and proceed.
      - **Soft Nudge**: For 1-3 star ratings, the UI changes the prompt text to *"Want to tell the team what could have been better? Send private note"* (`CustomerReview.jsx#L928`). This is legally compliant with FTC/Google guidelines because it provides an optional private channel without removing the public review button.
@@ -117,8 +117,8 @@ Customer_Churn_Predection_NLP/
   - Categorized with severity: `URGENT` (1-star or food safety keywords), `MEDIUM` (2-star), `LOW` (3-star).
   - **Manager Reply Feature**: `POST /api/reviews/manager-reply` generates an AI-assisted empathetic response for the manager to send via WhatsApp or SMS.
 
-### 3.3 Superadmin Platform Console (`VrajaAdmin.jsx`)
-- Component: [`NastaGhar/frontend/src/components/VrajaAdmin.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VrajaAdmin.jsx).
+### 3.3 Superadmin Platform Console (`VajraAdmin.jsx`)
+- Component: [`NastaGhar/frontend/src/components/VajraAdmin.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VajraAdmin.jsx).
 - Access: Requires user with `is_platform_admin = 1`.
 - Endpoints:
   - `POST /api/platform/tenants`: Provisions new tenant ID, business name, category, and review link.
@@ -357,7 +357,7 @@ erDiagram
 ```
 
 ### 6.2 Data Flow: QR Code to Owner Dashboard
-1. **QR Scan**: Guest scans physical desk QR containing `https://vraja.ai/b/:tenant/review?table=Table-4`.
+1. **QR Scan**: Guest scans physical desk QR containing `https://vajra.ai/b/:tenant/review?table=Table-4`.
 2. **Session Initialization**: Frontend calls `POST /api/reviews/session`. Backend writes an event into `analytics_events` payload with `session_id`, `business_id`, and `table_number`.
 3. **Telemetry Tracking**: As the user chooses language, stars, and topics, client calls `POST /api/reviews/events`. Payload is appended to `analytics_events`.
 4. **Handoff / Feedback**:

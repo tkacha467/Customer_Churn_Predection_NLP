@@ -1,7 +1,7 @@
 """
 Per-Tenant Business Review Content Storage (Phase 1 & Phase 6).
 Strictly separates business-owner content management (dishes, beverages, products, services,
-review highlights/aspects, ordering, and enable/disable toggles) from centralized Vraja AI
+review highlights/aspects, ordering, and enable/disable toggles) from centralized Vajra AI
 Template Studio design/theme/layout controls.
 """
 from __future__ import annotations

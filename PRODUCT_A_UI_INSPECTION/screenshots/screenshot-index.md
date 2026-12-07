@@ -1,7 +1,7 @@
-# VRAJA AI Product A — Screenshot Index & Verification Log
+# VAJRA AI Product A — Screenshot Index & Verification Log
 
 **Generated On:** November 3, 2026  
-**Application Target:** VRAJA AI Product A (NastaGhar / Review Studio)  
+**Application Target:** VAJRA AI Product A (NastaGhar / Review Studio)  
 **Inspection URL Tested:** `http://127.0.0.1:5173/review?table=Table+4&business_id=default_business`  
 **Backend Port:** `8000` (FastAPI Shared API)  
 **Frontend Port:** `5173` (Vite + React)  

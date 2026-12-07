@@ -1,5 +1,5 @@
 """
-VRAJA AI — Product A Multi-Industry Dynamic Review UI Studio Catalog.
+VAJRA AI — Product A Multi-Industry Dynamic Review UI Studio Catalog.
 Provides 15+ business categories and 3 genuinely distinct template directions per category
 (Classic/Premium, Minimal/Clean, Modern/Bold) stored as structured configuration.
 Adding categories or templates here or in SQLite requires zero per-business code changes.

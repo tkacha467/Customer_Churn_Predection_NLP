@@ -59,7 +59,7 @@
 ## 6. Stage 5 Deleted and Archived Files (Verified)
 
 - **Deleted (4):** `NastaGhar/frontend/src/components/admin/AdminDesignSystemPrototype.jsx`, `Digital_Card/frontend/src/components/DigitalCardRedesign.css`, `reviews.db` (`0` bytes), `reviews_multitenant.sqlite3` (`0` bytes).
-- **Archived (26):** Moved 26 historical root-level `.md` reports (`AHRE_*`, `AQRM_*`, `CSTO_*`, `PRODUCT_A_*`, `STAGE_2C*`, `VRAJA_AI_*`) to `docs/archive/`.
+- **Archived (26):** Moved 26 historical root-level `.md` reports (`AHRE_*`, `AQRM_*`, `CSTO_*`, `PRODUCT_A_*`, `STAGE_2C*`, `VAJRA_AI_*`) to `docs/archive/`.
 
 ---
 

@@ -1,5 +1,5 @@
 """
-Automated Test Suite for VRAJA AI Phase A3: Multi-Industry Owner Portal Frontend Architecture.
+Automated Test Suite for VAJRA AI Phase A3: Multi-Industry Owner Portal Frontend Architecture.
 
 Verifies:
 1. Component structure and dynamic industry configuration hook (useIndustryConfig.js).

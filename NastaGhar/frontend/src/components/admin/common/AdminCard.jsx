@@ -14,20 +14,20 @@ export function AdminCard({
   const hasHeader = Boolean(title || subtitle || actions);
 
   return (
-    <div className={`vraja-card ${className}`.trim()}>
+    <div className={`vajra-card ${className}`.trim()}>
       {hasHeader && (
-        <div className="vraja-card-header">
-          <div className="vraja-card-title-group">
-            {title && <h3 className="vraja-card-title">{title}</h3>}
-            {subtitle && <p className="vraja-card-subtitle">{subtitle}</p>}
+        <div className="vajra-card-header">
+          <div className="vajra-card-title-group">
+            {title && <h3 className="vajra-card-title">{title}</h3>}
+            {subtitle && <p className="vajra-card-subtitle">{subtitle}</p>}
           </div>
-          {actions && <div className="vraja-card-actions">{actions}</div>}
+          {actions && <div className="vajra-card-actions">{actions}</div>}
         </div>
       )}
-      <div className="vraja-card-body" style={bodyStyle}>
+      <div className="vajra-card-body" style={bodyStyle}>
         {children}
       </div>
-      {footer && <div className="vraja-card-footer">{footer}</div>}
+      {footer && <div className="vajra-card-footer">{footer}</div>}
     </div>
   );
 }

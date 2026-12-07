@@ -3,7 +3,7 @@
 services:
   valkey-dev:
     image: valkey/valkey:7.2.5-alpine
-    container_name: vraja-valkey-dev
+    container_name: vajra-valkey-dev
     restart: unless-stopped
     ports:
       # Bind strictly to localhost loopback to prevent external network exposure

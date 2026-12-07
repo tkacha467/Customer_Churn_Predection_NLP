@@ -17,7 +17,7 @@ def test_normalize_tenant_id():
     assert normalize_tenant_id("default_business") == "default_business"
     assert normalize_tenant_id("nasta_ghar") == "default_business"
     assert normalize_tenant_id("nasta-ghar") == "default_business"
-    assert normalize_tenant_id("vraja_cafe") == "vraja_cafe"
+    assert normalize_tenant_id("vajra_cafe") == "vajra_cafe"
     assert normalize_tenant_id("custom_tenant_123") == "custom_tenant_123"
 
 

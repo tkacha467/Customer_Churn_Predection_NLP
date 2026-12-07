@@ -4253,7 +4253,7 @@ body:has(.ng-app-root) {
 
 
 /* ==========================================================================
-   Vraja Digital Business Card & Editor Styles (Phase 8.3)
+   Vajra Digital Business Card & Editor Styles (Phase 8.3)
    ========================================================================== */
 
 /* ─── PUBLIC DIGITAL BUSINESS CARD ────────────────────────────────────────── */
@@ -5795,7 +5795,7 @@ body:has(.ng-app-root) {
 }
 
 
-/* ─── Vraja Platform Administration Styles ───────────────────────────────── */
+/* ─── Vajra Platform Administration Styles ───────────────────────────────── */
 .admin-root {
   min-height: 100vh;
   background: #0b1120;
@@ -6696,22 +6696,22 @@ body:has(.ng-app-root) {
 }
 
 /* ==========================================================================
-   VRAJA AI Digital Card & Card Studio Design System
+   VAJRA AI Digital Card & Card Studio Design System
    Brand Identity: Midnight Navy (#061329), Deep Blue (#0B1F43),
    Electric Blue (#078BFF), Cyan (#12C8F5), Cool White (#F5F8FF),
    Muted Slate (#A8B8D2), and Restrained Champagne Gold (#E7BD59).
    ========================================================================== */
 
 :root {
-  --vraja-navy: #061329;
-  --vraja-deep-blue: #0B1F43;
-  --vraja-panel-bg: #091a38;
-  --vraja-electric: #078BFF;
-  --vraja-cyan: #12C8F5;
-  --vraja-gold: #E7BD59;
-  --vraja-text-white: #F5F8FF;
-  --vraja-text-muted: #A8B8D2;
-  --vraja-border: rgba(7, 139, 255, 0.2);
+  --vajra-navy: #061329;
+  --vajra-deep-blue: #0B1F43;
+  --vajra-panel-bg: #091a38;
+  --vajra-electric: #078BFF;
+  --vajra-cyan: #12C8F5;
+  --vajra-gold: #E7BD59;
+  --vajra-text-white: #F5F8FF;
+  --vajra-text-muted: #A8B8D2;
+  --vajra-border: rgba(7, 139, 255, 0.2);
 }
 
 /* ─── PUBLIC DIGITAL BUSINESS CARD (MOBILE-FIRST) ────────────────────────── */

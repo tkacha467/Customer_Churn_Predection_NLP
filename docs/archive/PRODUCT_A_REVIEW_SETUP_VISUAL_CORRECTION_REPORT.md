@@ -1,7 +1,7 @@
-# VRAJA AI — PRODUCT A REVIEW SETUP
+# VAJRA AI — PRODUCT A REVIEW SETUP
 # VISUAL QUALITY FAILURE: ROOT CAUSE ANALYSIS & COMPREHENSIVE RECTIFICATION REPORT
 
-**Project:** VRAJA AI Multi-Tenant SaaS  
+**Project:** VAJRA AI Multi-Tenant SaaS  
 **Product:** Product A — AI Review Management (Owner Portal)  
 **Component:** `ProductAReviewSetup.jsx`  
 **Stylesheet:** `UnifiedPortal.css`  
@@ -16,11 +16,11 @@
 A severe visual regression on the Product A Review Setup page (`/owner?tab=reviews-setup`) was reported and investigated. The rendered page previously exhibited dark grey slate form fields, browser-default beveled buttons, unstyled aspect keyword chips, and an unexplained orange `#f97316` color swatch dominating the form.
 
 Through browser computed styles and CSS cascade tracing, the root cause was identified, isolated, and completely resolved:
-1. **Root Cause of Dark Grey Inputs**: A global dark-mode rule in `index.css` (`textarea, input, select { background: rgba(15, 23, 42, 0.6); color: var(--text-main); }`) applied to all unstyled form controls because `AdminDesignSystem.css` was never imported into the portal, leaving `.vraja-input`, `.vraja-select`, and `.vraja-card` with zero CSS definitions.
-2. **Root Cause of Browser-Default Buttons**: `.vraja-btn`, `.vraja-btn-primary`, and `.vraja-btn-secondary` classes had no rules defined in `UnifiedPortal.css`, causing the browser to render standard unstyled HTML buttons with grey beveled borders.
-3. **Root Cause of Orange Accent `#f97316`**: `#f97316` was saved in `business_links` as Nasta Ghar's guest-facing restaurant brand color. It was rendered as an uncontextualized input inside the business profile form, creating the false appearance that the Owner Panel itself had abandoned its VRAJA AI emerald palette.
+1. **Root Cause of Dark Grey Inputs**: A global dark-mode rule in `index.css` (`textarea, input, select { background: rgba(15, 23, 42, 0.6); color: var(--text-main); }`) applied to all unstyled form controls because `AdminDesignSystem.css` was never imported into the portal, leaving `.vajra-input`, `.vajra-select`, and `.vajra-card` with zero CSS definitions.
+2. **Root Cause of Browser-Default Buttons**: `.vajra-btn`, `.vajra-btn-primary`, and `.vajra-btn-secondary` classes had no rules defined in `UnifiedPortal.css`, causing the browser to render standard unstyled HTML buttons with grey beveled borders.
+3. **Root Cause of Orange Accent `#f97316`**: `#f97316` was saved in `business_links` as Nasta Ghar's guest-facing restaurant brand color. It was rendered as an uncontextualized input inside the business profile form, creating the false appearance that the Owner Panel itself had abandoned its VAJRA AI emerald palette.
 
-All form controls, buttons, aspect chips, and cards have been redesigned to strictly adhere to the VRAJA AI corporate design tokens (**Pure White `#FFFFFF`**, **Deep Emerald `#174D3A`**, **Warm Ivory `#F5F3EC`**, **Muted Gold `#C6A66B`**, and **Forest Charcoal `#26352D`**).
+All form controls, buttons, aspect chips, and cards have been redesigned to strictly adhere to the VAJRA AI corporate design tokens (**Pure White `#FFFFFF`**, **Deep Emerald `#174D3A`**, **Warm Ivory `#F5F3EC`**, **Muted Gold `#C6A66B`**, and **Forest Charcoal `#26352D`**).
 
 ---
 
@@ -40,10 +40,10 @@ textarea, input, select {
   transition: all 0.3s ease;
 }
 ```
-`ProductAReviewSetup.jsx` used `<input className="vraja-input" />` and `<select className="vraja-select" />`. However, `.vraja-input` was only defined in `AdminDesignSystem.css`, which is imported only by the super-admin console (`VrajaAdmin.jsx`). The Unified Client Portal (`UnifiedPortal.css`) did not import `AdminDesignSystem.css` and did not define `.vraja-input`. As a result, the browser cascaded down to the global `index.css` rule, turning every input dark blue-grey.
+`ProductAReviewSetup.jsx` used `<input className="vajra-input" />` and `<select className="vajra-select" />`. However, `.vajra-input` was only defined in `AdminDesignSystem.css`, which is imported only by the super-admin console (`VajraAdmin.jsx`). The Unified Client Portal (`UnifiedPortal.css`) did not import `AdminDesignSystem.css` and did not define `.vajra-input`. As a result, the browser cascaded down to the global `index.css` rule, turning every input dark blue-grey.
 
 ### 2.2. Why Were Buttons Rendering with Browser-Default Bevels?
-`ProductAReviewSetup.jsx` used `<AdminButton variant="primary">` and `<button className="vraja-btn ...">`. Because `.vraja-btn` had no rules inside `UnifiedPortal.css`, the user-agent stylesheet rendered default HTML buttons with grey gradients and standard bevels. Furthermore, emoji glyphs (`💾`, `🏢`, `↺`, `×`) were used directly in button labels.
+`ProductAReviewSetup.jsx` used `<AdminButton variant="primary">` and `<button className="vajra-btn ...">`. Because `.vajra-btn` had no rules inside `UnifiedPortal.css`, the user-agent stylesheet rendered default HTML buttons with grey gradients and standard bevels. Furthermore, emoji glyphs (`💾`, `🏢`, `↺`, `×`) were used directly in button labels.
 
 ### 2.3. The Origin of `#f97316` (Primary Accent Color)
 The database record for tenant `default_business` stores `"primary_accent": "#f97316"` because Nasta Ghar's restaurant brand identity uses a warm saffron/orange accent. The customer-facing review flow (`CustomerReview.jsx`) dynamically reads this value to theme review CTA buttons. In the previous Review Setup screen, this field was presented without explanation, creating the visual impression that the Owner Portal was adopting random orange styling.
@@ -52,15 +52,15 @@ The database record for tenant `default_business` stores `"primary_accent": "#f9
 
 ## 3. Strict Design Rules & CSS Rectifications
 
-In `UnifiedPortal.css`, a dedicated, scoped form and component design system was implemented under `.vraja-portal-shell`:
+In `UnifiedPortal.css`, a dedicated, scoped form and component design system was implemented under `.vajra-portal-shell`:
 
 ### 3.1. Form Control Rules
 ```css
-.vraja-portal-shell input,
-.vraja-portal-shell select,
-.vraja-portal-shell textarea,
-.vraja-input,
-.vraja-select {
+.vajra-portal-shell input,
+.vajra-portal-shell select,
+.vajra-portal-shell textarea,
+.vajra-input,
+.vajra-select {
   background-color: #FFFFFF !important;
   color: #26352D !important;
   border: 1px solid #D9E2DB !important;
@@ -71,37 +71,37 @@ In `UnifiedPortal.css`, a dedicated, scoped form and component design system was
   transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 
-.vraja-portal-shell input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
-.vraja-portal-shell select,
-.vraja-input,
-.vraja-select {
+.vajra-portal-shell input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.vajra-portal-shell select,
+.vajra-input,
+.vajra-select {
   height: 42px !important;
   padding: 0 14px !important;
 }
 
-.vraja-portal-shell input::placeholder,
-.vraja-portal-shell textarea::placeholder,
-.vraja-input::placeholder {
+.vajra-portal-shell input::placeholder,
+.vajra-portal-shell textarea::placeholder,
+.vajra-input::placeholder {
   color: #8A978F !important;
   opacity: 1 !important;
 }
 
-.vraja-portal-shell input:focus,
-.vraja-portal-shell select:focus,
-.vraja-portal-shell textarea:focus,
-.vraja-input:focus,
-.vraja-select:focus {
+.vajra-portal-shell input:focus,
+.vajra-portal-shell select:focus,
+.vajra-portal-shell textarea:focus,
+.vajra-input:focus,
+.vajra-select:focus {
   outline: none !important;
   border-color: #174D3A !important;
   box-shadow: 0 0 0 3px rgba(23, 77, 58, 0.15) !important;
   background-color: #FFFFFF !important;
 }
 
-.vraja-portal-shell input:disabled,
-.vraja-portal-shell select:disabled,
-.vraja-portal-shell textarea:disabled,
-.vraja-input:disabled,
-.vraja-select:disabled {
+.vajra-portal-shell input:disabled,
+.vajra-portal-shell select:disabled,
+.vajra-portal-shell textarea:disabled,
+.vajra-input:disabled,
+.vajra-select:disabled {
   background-color: #F5F7F5 !important;
   color: #718078 !important;
   border-color: #E3E8E3 !important;
@@ -112,7 +112,7 @@ In `UnifiedPortal.css`, a dedicated, scoped form and component design system was
 
 ### 3.2. Pure White Card System
 ```css
-.vraja-card {
+.vajra-card {
   background-color: #FFFFFF;
   border: 1px solid #E3E8E3;
   border-radius: 12px;
@@ -120,7 +120,7 @@ In `UnifiedPortal.css`, a dedicated, scoped form and component design system was
   overflow: hidden;
 }
 
-.vraja-card-header {
+.vajra-card-header {
   padding: 18px 24px;
   border-bottom: 1px solid #E3E8E3;
   display: flex;
@@ -128,7 +128,7 @@ In `UnifiedPortal.css`, a dedicated, scoped form and component design system was
   justify-content: space-between;
 }
 
-.vraja-card-title {
+.vajra-card-title {
   font-size: 16px;
   font-weight: 700;
   color: #26352D;
@@ -136,10 +136,10 @@ In `UnifiedPortal.css`, a dedicated, scoped form and component design system was
 ```
 
 ### 3.3. Button System
-- **Primary (`.vraja-btn-primary`)**: Deep Emerald `#174D3A` background, white text, 8px border-radius, hover `#10382A`.
-- **Secondary (`.vraja-btn-secondary`, `.vraja-btn-outline`)**: Pure White `#FFFFFF` background, Emerald `#174D3A` text, Light Sage `#D9E2DB` border, hover `#F5F3EC`.
-- **Tertiary (`.vraja-btn-tertiary`)**: Transparent background, Emerald `#174D3A` text, hover `#E8ECE6`.
-- **Sizes**: Standard 38px height (`.vraja-btn`), compact 32px (`.vraja-btn-sm`), prominent 44px (`.vraja-btn-lg`).
+- **Primary (`.vajra-btn-primary`)**: Deep Emerald `#174D3A` background, white text, 8px border-radius, hover `#10382A`.
+- **Secondary (`.vajra-btn-secondary`, `.vajra-btn-outline`)**: Pure White `#FFFFFF` background, Emerald `#174D3A` text, Light Sage `#D9E2DB` border, hover `#F5F3EC`.
+- **Tertiary (`.vajra-btn-tertiary`)**: Transparent background, Emerald `#174D3A` text, hover `#E8ECE6`.
+- **Sizes**: Standard 38px height (`.vajra-btn`), compact 32px (`.vajra-btn-sm`), prominent 44px (`.vajra-btn-lg`).
 - **Icons**: 100% SVG icons (`SaveIcon`, `PlusIcon`, `ResetIcon`, `ExternalLinkIcon`, `CheckIcon`), zero emoji glyphs.
 
 ---
@@ -176,8 +176,8 @@ In `UnifiedPortal.css`, a dedicated, scoped form and component design system was
 - **Add Topic Controls**: Input with `+ Add Topic` secondary button (`PlusIcon`).
 
 ### Card 5: Customer Review Experience Theme & Live Guest Preview
-- **Decoupled Branding**: Explains explicitly: *"Customize the primary accent color used in the customer-facing Google Review assistant (/review). The Owner Panel interface strictly retains the VRAJA AI emerald palette."*
-- **Theme Controls**: Color picker swatch, monospace hex input, preset swatches (VRAJA Emerald, Muted Gold, Restaurant Sunset, Deep Indigo, Crimson Wine, Classic Charcoal), and `[ ↺ ] Reset Default` button.
+- **Decoupled Branding**: Explains explicitly: *"Customize the primary accent color used in the customer-facing Google Review assistant (/review). The Owner Panel interface strictly retains the VAJRA AI emerald palette."*
+- **Theme Controls**: Color picker swatch, monospace hex input, preset swatches (VAJRA Emerald, Muted Gold, Restaurant Sunset, Deep Indigo, Crimson Wine, Classic Charcoal), and `[ ↺ ] Reset Default` button.
 - **Authentic Live Customer Preview**:
   - Miniature customer review card with restaurant name, 5 stars, sample review draft quote, and preview aspect chips.
   - Live CTA button rendered in the exact chosen accent color: `Publish on Google Reviews ↗`.
@@ -231,10 +231,10 @@ Command: `.venv/bin/pytest Project_Files/Tests/frontend/ -v`
 
 | Defect Reported | Root Cause | Solution Implemented |
 | :--- | :--- | :--- |
-| **Dark grey form fields** | Global `textarea, input, select` rule in `index.css` (`background: rgba(15, 23, 42, 0.6)`). | Scoped `.vraja-portal-shell input, select, textarea` with `#FFFFFF !important` background, `#26352D` text, `#D9E2DB` border, and 8px radius. |
-| **Browser-default buttons** | `.vraja-btn` had no CSS definition in `UnifiedPortal.css`. | Implemented full button system (`.vraja-btn-primary`, `.vraja-btn-secondary`, `.vraja-btn-outline`) with 8px radius, hover states, and SVG icons. |
+| **Dark grey form fields** | Global `textarea, input, select` rule in `index.css` (`background: rgba(15, 23, 42, 0.6)`). | Scoped `.vajra-portal-shell input, select, textarea` with `#FFFFFF !important` background, `#26352D` text, `#D9E2DB` border, and 8px radius. |
+| **Browser-default buttons** | `.vajra-btn` had no CSS definition in `UnifiedPortal.css`. | Implemented full button system (`.vajra-btn-primary`, `.vajra-btn-secondary`, `.vajra-btn-outline`) with 8px radius, hover states, and SVG icons. |
 | **Unrelated orange accent** | Saved restaurant brand color `#f97316` rendered without context. | Relocated to dedicated "Customer Review Experience Theme" card with explanation, preset swatches, reset button, and an authentic miniature live preview. |
 | **Unpolished aspect chips** | Unstyled `<span>` tags with unicode `×` characters. | Redesigned into pill-shaped tags (`9999px` radius) with subtle emerald tint (`#E8F5EE`), emerald border, and SVG `CloseIcon`. |
 | **Weak visual hierarchy** | Form fields floating loosely without containers. | Organized into 5 distinct white cards with soft shadows, descriptive headers, and a dedicated bottom save action bar. |
 
-The Review Setup page now strictly conforms to the VRAJA AI premium SaaS design standard.
+The Review Setup page now strictly conforms to the VAJRA AI premium SaaS design standard.

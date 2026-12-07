@@ -1,4 +1,4 @@
-# VRAJA AI — GitHub Security Controls & Branch Protection Specification
+# VAJRA AI — GitHub Security Controls & Branch Protection Specification
 **Document Version:** 1.0 (Phase A6.5 Release Readiness)  
 **Target Repository:** `tkacha467/Customer_Churn_Predection_NLP`
 
@@ -44,4 +44,4 @@ To ensure unverified code, unreviewed commits, or unisolated database operations
 
 ## 3. Emergency Alerts Routing
 All critical integrity breaches, schema tampering attempts, or container compromise events trigger alerts routed directly to:
-**`vajra.techworks@gmail.com`** via VRAJA AI Security Shield.
+**`vajra.techworks@gmail.com`** via VAJRA AI Security Shield.

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S node --experimental-websocket
 
 /**
- * End-to-End Acceptance Test for VRAJA AI Digital Card
+ * End-to-End Acceptance Test for VAJRA AI Digital Card
  * Dynamic Optional Actions, Multi-Tenant Data Isolation, and Security Boundaries
  */
 
@@ -18,7 +18,7 @@ const BACKEND_PORT = 8196;
 const FRONTEND_PORT = 5186;
 const CHROME_PORT = 9226;
 
-const AUDIT_DIR = join(os.tmpdir(), `vraja_acceptance_${Date.now()}`);
+const AUDIT_DIR = join(os.tmpdir(), `vajra_acceptance_${Date.now()}`);
 const AUDIT_DB = join(AUDIT_DIR, 'test_review.sqlite3');
 const AUDIT_DOCS = join(AUDIT_DIR, 'documents');
 const USER_DATA_DIR = join(AUDIT_DIR, 'chrome_profile');
@@ -151,7 +151,7 @@ function findChromePath() {
 
 async function main() {
   console.log('================================================================');
-  console.log(' VRAJA AI DIGITAL CARD — DYNAMIC UI & DATA ISOLATION AUDIT');
+  console.log(' VAJRA AI DIGITAL CARD — DYNAMIC UI & DATA ISOLATION AUDIT');
   console.log('================================================================\n');
 
   mkdirSync(AUDIT_DIR, { recursive: true });

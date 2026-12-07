@@ -23,7 +23,7 @@ import {
  * industry classification, business subcategories, touchpoint metadata,
  * and review topic keywords.
  * 
- * Strict VRAJA AI Design Standards:
+ * Strict VAJRA AI Design Standards:
  * - Pure White (#FFFFFF) form controls with Subtle Sage (#D9E2DB) borders.
  * - Deep Emerald (#174D3A) primary actions and active highlights.
  * - Zero browser-default button styles; zero emoji icons.
@@ -248,9 +248,9 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
 
   if (isLoading) {
     return (
-      <div className="vraja-portal-view-container">
+      <div className="vajra-portal-view-container">
         <div style={{ padding: '48px', textAlign: 'center', color: '#718078' }}>
-          <div className="vraja-portal-spinner" />
+          <div className="vajra-portal-spinner" />
           <p style={{ marginTop: '12px', fontSize: '14px', fontWeight: 500 }}>
             Loading Review Setup configuration…
           </p>
@@ -260,13 +260,13 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
   }
 
   return (
-    <div className="vraja-portal-view-container">
+    <div className="vajra-portal-view-container">
       {/* Page Header */}
-      <div className="vraja-view-header">
+      <div className="vajra-view-header">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px' }}>
           <div>
-            <h1 className="vraja-view-title">Review Setup & Topics</h1>
-            <p className="vraja-view-subtitle">
+            <h1 className="vajra-view-title">Review Setup & Topics</h1>
+            <p className="vajra-view-subtitle">
               Configure your Google Review destination URL, industry terminology, review aspect keywords, and customer experience styling.
             </p>
           </div>
@@ -290,7 +290,7 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
         
         {/* SECTION 1: Canonical Business Identity Card */}
         <div
-          className="vraja-card"
+          className="vajra-card"
           style={{
             backgroundColor: '#FFFFFF',
             border: '1px solid #D9E2DB',
@@ -452,12 +452,12 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
         >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '18px' }}>
             {/* Industry Classification Selector */}
-            <div className="vraja-form-group">
-              <label className="vraja-form-label" htmlFor="setup-industry">Industry Classification</label>
+            <div className="vajra-form-group">
+              <label className="vajra-form-label" htmlFor="setup-industry">Industry Classification</label>
               {canEdit ? (
                 <select
                   id="setup-industry"
-                  className="vraja-select"
+                  className="vajra-select"
                   value={industryId}
                   onChange={(e) => handleIndustryChange(e.target.value)}
                   disabled={!canEdit || isSaving}
@@ -474,23 +474,23 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
               ) : (
                 <input
                   type="text"
-                  className="vraja-input"
+                  className="vajra-input"
                   value={industryConfig?.industry_name || 'Business'}
                   disabled
                 />
               )}
-              <span className="vraja-form-hint">
+              <span className="vajra-form-hint">
                 Touchpoint: <strong>{terminology.touchpoint_noun}</strong> ({terminology.touchpoint_placeholder})
               </span>
             </div>
 
             {/* Business Subcategory */}
-            <div className="vraja-form-group">
-              <label className="vraja-form-label" htmlFor="setup-category">Business Subcategory</label>
+            <div className="vajra-form-group">
+              <label className="vajra-form-label" htmlFor="setup-category">Business Subcategory</label>
               <input
                 id="setup-category"
                 type="text"
-                className="vraja-input"
+                className="vajra-input"
                 list="subcategory-options"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
@@ -502,7 +502,7 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
                   <option key={sc} value={sc} />
                 ))}
               </datalist>
-              <span className="vraja-form-hint">
+              <span className="vajra-form-hint">
                 Customer noun: <strong>{terminology.customer_noun_plural}</strong>
               </span>
             </div>
@@ -540,12 +540,12 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
           {/* Chip Cloud */}
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '20px' }}>
             {topics.map((t, idx) => (
-              <span key={idx} className="vraja-aspect-tag selected">
+              <span key={idx} className="vajra-aspect-tag selected">
                 <span>{t}</span>
                 {canEdit && (
                   <button
                     type="button"
-                    className="vraja-aspect-remove-btn"
+                    className="vajra-aspect-remove-btn"
                     onClick={() => handleRemoveTopic(t)}
                     title={`Remove ${t}`}
                     aria-label={`Remove topic ${t}`}

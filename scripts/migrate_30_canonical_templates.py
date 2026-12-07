@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VRAJA AI — 30 Canonical Dynamic Templates & 6 Industries Database Migration
+VAJRA AI — 30 Canonical Dynamic Templates & 6 Industries Database Migration
 Seeds/migrates exactly 6 canonical industries and 30 canonical templates + versions into staging database.
 Idempotent, non-destructive, strictly isolated to staging.
 """

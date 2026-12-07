@@ -1,7 +1,7 @@
 #!/usr/bin/env -S node --experimental-websocket
 
 /**
- * VRAJA AI Digital Card — Final Manual Acceptance and Tenant Regression Audit
+ * VAJRA AI Digital Card — Final Manual Acceptance and Tenant Regression Audit
  * Tests the live application against the real NastaGhar configuration and multi-tenant security gates.
  */
 
@@ -17,7 +17,7 @@ const ARTIFACT_DIR = '/Users/tushi/.gemini/antigravity/brain/67134c41-8090-4984-
 const BACKEND_PORT = 8000;
 const FRONTEND_PORT = 5174;
 const CHROME_PORT = 9228;
-const USER_DATA_DIR = join(os.tmpdir(), `vraja_incognito_profile_${Date.now()}`);
+const USER_DATA_DIR = join(os.tmpdir(), `vajra_incognito_profile_${Date.now()}`);
 
 class CDPClient {
   constructor(wsUrl) {
@@ -137,7 +137,7 @@ function findChromePath() {
 
 async function main() {
   console.log('================================================================');
-  console.log(' VRAJA AI DIGITAL CARD — FINAL MANUAL ACCEPTANCE & REGRESSION');
+  console.log(' VAJRA AI DIGITAL CARD — FINAL MANUAL ACCEPTANCE & REGRESSION');
   console.log('================================================================\n');
 
   mkdirSync(USER_DATA_DIR, { recursive: true });
@@ -366,10 +366,10 @@ async function main() {
     await client.captureScreenshot('nastaghar_owner_editor.png');
     console.log('  [+] Nasta Ghar owner successfully authenticated into Card Studio.');
 
-    // Test illegal cross-tenant mutation: NastaGhar owner attempts to modify vraja_cafe
+    // Test illegal cross-tenant mutation: NastaGhar owner attempts to modify vajra_cafe
     const crossTenantAttack = await client.evaluate(`
       (async () => {
-        const res = await fetch('/api/businesses/vraja_cafe/profile', {
+        const res = await fetch('/api/businesses/vajra_cafe/profile', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ display_name: 'Stolen By NastaGhar Owner' })
@@ -377,7 +377,7 @@ async function main() {
         return { status: res.status };
       })()
     `);
-    console.log(`  Cross-tenant edit attempt on vraja_cafe HTTP status: ${crossTenantAttack.status}`);
+    console.log(`  Cross-tenant edit attempt on vajra_cafe HTTP status: ${crossTenantAttack.status}`);
     if (crossTenantAttack.status !== 403) {
       throw new Error(`SECURITY FAIL: Cross-tenant update was not rejected with 403 Forbidden! Status: ${crossTenantAttack.status}`);
     }

@@ -1,7 +1,7 @@
 # PRODUCT B — DIGITAL BUSINESS CARD
 ## Complete Product Audit, Feature Specification & Development Roadmap
 
-**Document Reference:** VRAJA-PROD-B-SPEC-2026-V1  
+**Document Reference:** VAJRA-PROD-B-SPEC-2026-V1  
 **Target Audience:** Development Team, Kaushik, ChatGPT Engineering Sessions, Antigravity AI  
 **Scope:** Product B (Digital Business Card), Card Studio Editor, Shared FastAPI Backend, Database Architecture, and Telemetry Engine  
 **Working Directory:** `/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Digital_Card/`  
@@ -22,7 +22,7 @@
 9. [Feature Specification 4: Custom Domain & Subdomain Mapping](#9-feature-specification-4-custom-domain--subdomain-mapping)
 10. [Feature Specification 5: NFC Card Provisioning & Hardware Workflow](#10-feature-specification-5-nfc-card-provisioning--hardware-workflow)
 11. [Feature Specification 6: Product A (Review Assistant) Cross-Product Integration](#11-feature-specification-6-product-a-review-assistant-cross-product-integration)
-12. [UI/UX & Design System Guidelines (VRAJA Blue Identity)](#12-uiux--design-system-guidelines-vraja-blue-identity)
+12. [UI/UX & Design System Guidelines (VAJRA Blue Identity)](#12-uiux--design-system-guidelines-vajra-blue-identity)
 13. [Backend, Database & Security Architecture Reference](#13-backend-database--security-architecture-reference)
 14. [Development Phases & Milestones](#14-development-phases--milestones)
 15. [Two-Developer Work Allocation & Integration Checkpoints](#15-two-developer-work-allocation--integration-checkpoints)
@@ -34,7 +34,7 @@
 
 ## 1. Executive Summary
 
-Product B is **VRAJA AI's Digital Business Card & Identity Platform**, engineered for hospitality venues, service professionals, corporate executives, and retail businesses. It transforms physical business cards and paper menus into an interactive, mobile-first web application.
+Product B is **VAJRA AI's Digital Business Card & Identity Platform**, engineered for hospitality venues, service professionals, corporate executives, and retail businesses. It transforms physical business cards and paper menus into an interactive, mobile-first web application.
 
 ```mermaid
 graph TD
@@ -100,7 +100,7 @@ Digital_Card/
 │   ├── package-lock.json                  # Deterministic dependency lock
 │   ├── vite.config.js                     # Local proxy to port 8000
 │   ├── public/
-│   │   ├── favicon.svg                    # VRAJA logo favicon
+│   │   ├── favicon.svg                    # VAJRA logo favicon
 │   │   ├── icons.svg                      # SVG icon sprite
 │   │   └── restaurant/                    # Demo imagery (darshan-host.png, scene-phone.webp)
 │   └── src/
@@ -168,7 +168,7 @@ Digital_Card/
 ### 4.3 Owner Card Studio Editor
 - **Session Verification**: Checks `GET /api/auth/session` on mount. Rejects unauthenticated users with an inline login form.
 - **Side-by-Side Live Preview**: Uses standard CSS grid on desktop (two columns). As the owner modifies colors, titles, or social links, the iPhone preview container re-renders instantly without making server requests.
-- **Appearance Presets**: 8 pre-designed backgrounds defined in [`appearancePresets.js`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Digital_Card/frontend/src/lib/appearancePresets.js). Presets use pure CSS linear and radial gradients (e.g. *VRAJA Midnight*, *Electric Cyber*, *Bistro & Gourmet*), eliminating external asset loading latency.
+- **Appearance Presets**: 8 pre-designed backgrounds defined in [`appearancePresets.js`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Digital_Card/frontend/src/lib/appearancePresets.js). Presets use pure CSS linear and radial gradients (e.g. *VAJRA Midnight*, *Electric Cyber*, *Bistro & Gourmet*), eliminating external asset loading latency.
 
 ---
 
@@ -438,7 +438,7 @@ CREATE INDEX IF NOT EXISTS idx_staff_tenant_slug ON staff_profiles(tenant_id, sl
 ## 9. Feature Specification 4: Custom Domain & Subdomain Mapping
 
 ### 9.1 Goal & User Story
-> *"As an enterprise client, I want my digital card to open on `card.myrestaurant.com` instead of `vraja.ai/b/myrestaurant/card`."*
+> *"As an enterprise client, I want my digital card to open on `card.myrestaurant.com` instead of `vajra.ai/b/myrestaurant/card`."*
 
 ### 9.2 Verification & Provisioning Flow
 ```mermaid
@@ -446,14 +446,14 @@ sequenceDiagram
     autonumber
     actor Owner as Business Owner
     participant Studio as Card Studio
-    participant API as VRAJA Backend
+    participant API as VAJRA Backend
     participant DNS as Cloudflare / Nginx
     participant CA as Let's Encrypt
 
     Owner->>Studio: Enter Custom Domain ("card.myrestaurant.com")
     Studio->>API: POST /businesses/:id/custom-domain
-    API->>API: Generate Verification Token ("vraja-verify-912a8f")
-    API-->>Studio: Return CNAME Target ("ingress.vraja.ai") & TXT Record
+    API->>API: Generate Verification Token ("vajra-verify-912a8f")
+    API-->>Studio: Return CNAME Target ("ingress.vajra.ai") & TXT Record
     Owner->>Owner: Add CNAME in GoDaddy / Cloudflare
     Owner->>Studio: Click "Verify DNS"
     Studio->>API: POST /businesses/:id/verify-domain
@@ -497,7 +497,7 @@ sequenceDiagram
 
 ### 10.3 NFC Tag Encoding Parameters
 - **Tag Type Recommended**: NTAG213 (144 bytes) or NTAG215 (504 bytes).
-- **Payload Format**: NDEF URI Record (`https://vraja.ai/b/:tenant/card` or short URL).
+- **Payload Format**: NDEF URI Record (`https://vajra.ai/b/:tenant/card` or short URL).
 - **Locking Policy**: Cards must remain **unlocked** (read-write) during initial provisioning so destinations can be reassigned if tenant IDs change.
 
 ---
@@ -524,10 +524,10 @@ flowchart LR
 
 ---
 
-## 12. UI/UX & Design System Guidelines (VRAJA Blue Identity)
+## 12. UI/UX & Design System Guidelines (VAJRA Blue Identity)
 
 ### 12.1 Color Palette
-- **Primary Brand Accent**: `#078BFF` (VRAJA Electric Blue)
+- **Primary Brand Accent**: `#078BFF` (VAJRA Electric Blue)
 - **Primary Hover**: `#0070D1`
 - **Background Dark Surface**: `#061329` (Midnight Obsidian)
 - **Surface Card**: `#0B1F43` (Deep Navy)

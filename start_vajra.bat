@@ -27,14 +27,14 @@ if exist "%ROOT_DIR%\.venv\Scripts\python.exe" (
 "%PY_CMD%" --version >nul 2>&1
 if errorlevel 1 (
     echo  [ERROR] Python executable not found.
-    pause
+    if not "%VAJRA_NO_PAUSE%"=="1" pause
     exit /b 1
 )
 
 call npm --version >nul 2>&1
 if errorlevel 1 (
     echo  [ERROR] Node.js / npm not found in PATH.
-    pause
+    if not "%VAJRA_NO_PAUSE%"=="1" pause
     exit /b 1
 )
 
@@ -76,14 +76,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "}"
 if errorlevel 10 (
     echo  Free conflicting ports and try again. VAJRA AI never terminates unrelated processes.
-    pause
+    if not "%VAJRA_NO_PAUSE%"=="1" pause
     exit /b 1
 )
 
 echo  [1/4] Checking Shared FastAPI Backend (port 8000)...
 "%PY_CMD%" -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)" >nul 2>&1
 if errorlevel 1 (
-    powershell -NoProfile -Command "$p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/k','title VAJRA AI Shared Backend ^& cd /d ""%ROOT_DIR%"" ^& set HF_HUB_OFFLINE=1 ^& set TRANSFORMERS_OFFLINE=1 ^& ""%PY_CMD%"" -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000' -PassThru; Set-Content -Path '%RUNTIME_DIR%\backend.pid' -Value $p.Id"
+    powershell -NoProfile -Command "$p = Start-Process -WindowStyle Hidden -FilePath 'cmd.exe' -ArgumentList '/c','title VAJRA AI Shared Backend & cd /d ""%ROOT_DIR%"" & set HF_HUB_OFFLINE=1 & set TRANSFORMERS_OFFLINE=1 & ""%PY_CMD%"" -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000' -PassThru; Set-Content -Path '%RUNTIME_DIR%\backend.pid' -Value $p.Id"
 ) else (
     echo   - Reusing already healthy VAJRA backend on port 8000.
 )
@@ -91,7 +91,7 @@ if errorlevel 1 (
 echo  [2/4] Checking Unified Portal ^& Master Admin (port 5173)...
 "%PY_CMD%" -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5173/@vite/client', timeout=2)" >nul 2>&1
 if errorlevel 1 (
-    powershell -NoProfile -Command "$p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/k','title VAJRA AI Unified Portal ^& cd /d ""%ROOT_DIR%\NastaGhar\frontend"" ^& set VITE_BACKEND_URL=http://127.0.0.1:8000 ^& set VITE_PRODUCT_B_BASE_URL=http://127.0.0.1:5174 ^& call npm run dev -- --host 127.0.0.1 --port 5173 --strictPort' -PassThru; Set-Content -Path '%RUNTIME_DIR%\product_a.pid' -Value $p.Id"
+    powershell -NoProfile -Command "$p = Start-Process -WindowStyle Hidden -FilePath 'cmd.exe' -ArgumentList '/c','title VAJRA AI Unified Portal & cd /d ""%ROOT_DIR%\NastaGhar\frontend"" & set VITE_BACKEND_URL=http://127.0.0.1:8000 & set VITE_PRODUCT_B_BASE_URL=http://127.0.0.1:5174 & call npm run dev -- --host 127.0.0.1 --port 5173 --strictPort' -PassThru; Set-Content -Path '%RUNTIME_DIR%\product_a.pid' -Value $p.Id"
 ) else (
     echo   - Reusing already healthy VAJRA Unified Portal on port 5173.
 )
@@ -99,7 +99,7 @@ if errorlevel 1 (
 echo  [3/4] Checking Product B Public Card (port 5174)...
 "%PY_CMD%" -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5174/@vite/client', timeout=2)" >nul 2>&1
 if errorlevel 1 (
-    powershell -NoProfile -Command "$p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/k','title VAJRA AI Public Card ^& cd /d ""%ROOT_DIR%\Digital_Card\frontend"" ^& set VITE_BACKEND_URL=http://127.0.0.1:8000 ^& set VITE_PRODUCT_A_BASE_URL=http://127.0.0.1:5173 ^& call npm run dev -- --host 127.0.0.1 --port 5174 --strictPort' -PassThru; Set-Content -Path '%RUNTIME_DIR%\product_b.pid' -Value $p.Id"
+    powershell -NoProfile -Command "$p = Start-Process -WindowStyle Hidden -FilePath 'cmd.exe' -ArgumentList '/c','title VAJRA AI Public Card & cd /d ""%ROOT_DIR%\Digital_Card\frontend"" & set VITE_BACKEND_URL=http://127.0.0.1:8000 & set VITE_PRODUCT_A_BASE_URL=http://127.0.0.1:5173 & call npm run dev -- --host 127.0.0.1 --port 5174 --strictPort' -PassThru; Set-Content -Path '%RUNTIME_DIR%\product_b.pid' -Value $p.Id"
 ) else (
     echo   - Reusing already healthy VAJRA Public Card on port 5174.
 )
@@ -107,16 +107,16 @@ if errorlevel 1 (
 echo  [4/4] Waiting for all three services to become healthy...
 set /a ATTEMPTS=0
 :wait_all
-timeout /t 2 /nobreak >nul
+ping -n 3 127.0.0.1 >nul
 set /a ATTEMPTS+=1
 "%PY_CMD%" -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2); urllib.request.urlopen('http://127.0.0.1:5173/@vite/client', timeout=2); urllib.request.urlopen('http://127.0.0.1:5174/@vite/client', timeout=2)" >nul 2>&1
 if errorlevel 1 (
     if %ATTEMPTS% lss 20 (
-        echo   - Waiting for services... (%ATTEMPTS%/20)
+        echo   - Waiting for services... [%ATTEMPTS%/20]
         goto :wait_all
     ) else (
         echo  [ERROR] One or more VAJRA AI services did not pass health checks.
-        pause
+        if not "%VAJRA_NO_PAUSE%"=="1" pause
         exit /b 1
     )
 )
@@ -134,5 +134,5 @@ echo.
 echo   Stop command          : stop_vajra.bat
 echo  ==============================================================
 echo.
-start "" "http://127.0.0.1:5173/owner"
-pause
+if not "%VAJRA_NO_PAUSE%"=="1" start "" "http://127.0.0.1:5173/owner"
+if not "%VAJRA_NO_PAUSE%"=="1" pause

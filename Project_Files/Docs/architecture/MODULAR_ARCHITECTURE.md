@@ -1,4 +1,4 @@
-# Vraja Modular Architecture — Backend + Independent Product Frontends
+# Vajra Modular Architecture — Backend + Independent Product Frontends
 
 ## 1. Executive Summary
 

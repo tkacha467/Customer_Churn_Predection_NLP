@@ -13,18 +13,18 @@ export function AdminButton({
   className = '',
   ...props
 }) {
-  const variantClass = `vraja-btn-${variant}`;
-  const sizeClass = size !== 'md' ? `vraja-btn-${size}` : '';
+  const variantClass = `vajra-btn-${variant}`;
+  const sizeClass = size !== 'md' ? `vajra-btn-${size}` : '';
 
   return (
     <button
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={`vraja-btn ${variantClass} ${sizeClass} ${className}`.trim()}
+      className={`vajra-btn ${variantClass} ${sizeClass} ${className}`.trim()}
       {...props}
     >
-      {icon && <span className="vraja-btn-icon">{icon}</span>}
+      {icon && <span className="vajra-btn-icon">{icon}</span>}
       {children}
     </button>
   );
@@ -45,9 +45,9 @@ export function AdminInput({
   ...props
 }) {
   return (
-    <div className={`vraja-form-group ${className}`.trim()}>
+    <div className={`vajra-form-group ${className}`.trim()}>
       {label && (
-        <label htmlFor={id} className="vraja-form-label">
+        <label htmlFor={id} className="vajra-form-label">
           {label}
         </label>
       )}
@@ -74,7 +74,7 @@ export function AdminInput({
           onChange={onChange}
           placeholder={placeholder}
           disabled={disabled}
-          className="vraja-input"
+          className="vajra-input"
           style={prefixIcon ? { paddingLeft: '36px' } : undefined}
           {...props}
         />
@@ -98,9 +98,9 @@ export function AdminSelect({
   ...props
 }) {
   return (
-    <div className={`vraja-form-group ${className}`.trim()}>
+    <div className={`vajra-form-group ${className}`.trim()}>
       {label && (
-        <label htmlFor={id} className="vraja-form-label">
+        <label htmlFor={id} className="vajra-form-label">
           {label}
         </label>
       )}
@@ -109,7 +109,7 @@ export function AdminSelect({
         value={value}
         onChange={onChange}
         disabled={disabled}
-        className="vraja-select"
+        className="vajra-select"
         {...props}
       >
         {options.map((opt) => (
@@ -129,7 +129,7 @@ export function AdminSegmentedControl({
   className = '',
 }) {
   return (
-    <div className={`vraja-segmented-control ${className}`.trim()} role="tablist">
+    <div className={`vajra-segmented-control ${className}`.trim()} role="tablist">
       {options.map((opt) => {
         const isActive = opt.value === value;
         return (
@@ -139,7 +139,7 @@ export function AdminSegmentedControl({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(opt.value)}
-            className={`vraja-segment-btn ${isActive ? 'active' : ''}`.trim()}
+            className={`vajra-segment-btn ${isActive ? 'active' : ''}`.trim()}
           >
             {opt.label}
           </button>

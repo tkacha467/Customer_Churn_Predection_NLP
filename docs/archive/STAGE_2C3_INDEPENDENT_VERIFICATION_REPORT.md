@@ -1,6 +1,6 @@
-# VRAJA AI — Stage 2C.3 Independent Remediation Verification Report
+# VAJRA AI — Stage 2C.3 Independent Remediation Verification Report
 
-**Project:** VRAJA AI Multi-Tenant SaaS Platform  
+**Project:** VAJRA AI Multi-Tenant SaaS Platform  
 **Stage:** 2C.3 — Independent Remediation Verification  
 **Audit Mode:** READ-ONLY VERIFICATION (NO CODE MODIFICATIONS)  
 **Main Platform Repository:** `/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP`  
@@ -28,7 +28,7 @@ The verification was conducted under strict audit invariants without modifying a
 
 1. **Static Code Inspection & AST Tracing:** Traced path parameter resolution, authorization dependency injection, and state propagation in FastAPI backend routers and React frontend components.
 2. **Deterministic Live-Execution Testing:** Executed isolated live verification probes against ephemeral SQLite test databases using realistic tenant structures (`default_business` / `nastaghar`, `stargym`, and `cross_tenant_probe`).
-3. **Dependency Regression Analysis:** Inspected all 18 occurrences of `require_tenant_access()` across the VRAJA AI backend to verify that adding `request.path_params.get("tenant_id")` caused no unintended side-effects.
+3. **Dependency Regression Analysis:** Inspected all 18 occurrences of `require_tenant_access()` across the VAJRA AI backend to verify that adding `request.path_params.get("tenant_id")` caused no unintended side-effects.
 4. **Bundle & Asset Inspection:** Analyzed Vite production build output for `Digital_Card` to confirm physical elimination of client-side QR generation libraries.
 5. **Git Workspace Cleanliness Verification:** Verified that the standalone Product C repository has zero uncommitted changes, untracked files, or modified commits.
 
@@ -83,7 +83,7 @@ Using an isolated test probe with verified cryptographic sessions:
 - **Cross-Tenant Manager Access:**
   Manager user `stargym_mgr@stargym.com` with role `manager` in `stargym` accessing `GET /api/tenants/default_business/qr` $\to$ **`HTTP 403 Forbidden`** (`{"detail": "Access denied: You do not have an authorized membership for business 'default_business'."}`).
 - **Platform Admin Access:**
-  Global admin `admin@vraja.ai` accessing `GET /api/tenants/default_business/qr` $\to$ **`HTTP 200 OK`** (Bypasses single-tenant restriction as designed).
+  Global admin `admin@vajra.ai` accessing `GET /api/tenants/default_business/qr` $\to$ **`HTTP 200 OK`** (Bypasses single-tenant restriction as designed).
 - **Query Parameter Filtering:**
   `GET /api/tenants/default_business/qr?status=active` $\to$ **`HTTP 200 OK`**, passing `status="active"` cleanly to Product C client.
 
@@ -210,9 +210,9 @@ All Stage 2C.2 remediation test assertions in `Project_Files/Tests/test_stage_2c
   ```
 
 ### 6.2 REL-01: Synchronous Tenant Suspension Deactivation
-- **Risk Characterization:** If Product C is unreachable when a tenant is suspended in VRAJA AI, the bulk deactivation call fails and deactivation state could be inconsistent.
+- **Risk Characterization:** If Product C is unreachable when a tenant is suspended in VAJRA AI, the bulk deactivation call fails and deactivation state could be inconsistent.
 - **Audit Assessment for Real-World Demonstration:** **ACCEPTABLE TEMPORARY RISK**.
-  *Rationale:* For demonstration purposes, both services run on the same controlled host/network. Furthermore, VRAJA AI enforces defense-in-depth: if a suspended tenant's QR code is scanned, VRAJA AI's review and card endpoints immediately return `HTTP 403 Tenant Suspended` regardless of Product C's gateway state.
+  *Rationale:* For demonstration purposes, both services run on the same controlled host/network. Furthermore, VAJRA AI enforces defense-in-depth: if a suspended tenant's QR code is scanned, VAJRA AI's review and card endpoints immediately return `HTTP 403 Tenant Suspended` regardless of Product C's gateway state.
 - **Production Roadmap Recommendation:**
   Implement a transactional Outbox pattern with exponential backoff retries for inter-service lifecycle events.
 

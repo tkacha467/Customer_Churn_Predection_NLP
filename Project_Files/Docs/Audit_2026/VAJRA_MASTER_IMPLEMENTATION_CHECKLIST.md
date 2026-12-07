@@ -1,4 +1,4 @@
-# VRAJA AI — Master Implementation Checklist
+# VAJRA AI — Master Implementation Checklist
 **Audit Date:** October 30, 2026  
 **Repository Branch:** `main` (commit `bfb8024`)
 
@@ -40,7 +40,7 @@
 - [x] VERIFIED COMPLETE — **Private Tickets & Manager Reply**: Severity tagging (`URGENT`/`MED`/`LOW`) and AI reply drafting.  
   *Evidence:* `GET /api/reviews/private-tickets` and `POST /api/reviews/manager-reply`.
 - [x] VERIFIED COMPLETE — **Platform Admin Multi-Tenant Onboarding**: Superadmin can create businesses and set entitlements.  
-  *Evidence:* [`VrajaAdmin.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VrajaAdmin.jsx); verified in `test_platform_admin_entitlements.py`.
+  *Evidence:* [`VajraAdmin.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VajraAdmin.jsx); verified in `test_platform_admin_entitlements.py`.
 - [!] PARTIALLY IMPLEMENTED — **Chrome Extension Auto-Paste**: Extension content scripts exist, but `CustomerReview.jsx` does not emit `postMessage` event.  
   *Evidence:* [`content_app.js#L5`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Project_Files/Chrome_Extension/content_app.js#L5) listens for `NASTA_GHAR_REVIEW_SELECTED`, but zero matching dispatch calls exist in frontend.
 - [ ] PENDING — **Google Business Profile (GMB) API Sync**: Live verification of whether the guest published the review on Google Maps.  

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VRAJA AI — Phase 2 Subpart 2B CLI Migration Runner
+VAJRA AI — Phase 2 Subpart 2B CLI Migration Runner
 Executes guarded column additions, tenant provisioning, reconciliation,
 and conflict auditing against an isolated or specified SQLite database.
 
@@ -59,7 +59,7 @@ def execute_migration_runner(
     temp_dir = None
 
     if isolated_copy:
-        temp_dir = tempfile.mkdtemp(prefix="vraja_phase2_migration_")
+        temp_dir = tempfile.mkdtemp(prefix="vajra_phase2_migration_")
         working_path = Path(temp_dir) / resolved_path.name
         shutil.copy2(resolved_path, working_path)
         # Also copy WAL/SHM if they exist
@@ -119,7 +119,7 @@ def execute_migration_runner(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="VRAJA AI Phase 2 Subpart 2B Migration Tool")
+    parser = argparse.ArgumentParser(description="VAJRA AI Phase 2 Subpart 2B Migration Tool")
     parser.add_argument("--db-path", type=Path, required=True, help="Path to target SQLite database")
     parser.add_argument("--dry-run", action="store_true", help="Simulate migration and roll back")
     parser.add_argument("--isolated-copy", action="store_true", help="Run on a temporary clone of the database")

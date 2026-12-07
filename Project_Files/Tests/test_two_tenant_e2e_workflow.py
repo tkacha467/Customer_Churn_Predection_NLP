@@ -83,13 +83,13 @@ def setup_two_tenant_environment():
     store.add_membership(owner1["id"], "default_business", role="owner")
 
 
-def _ensure_vraja_cafe():
-    """Helper to ensure Vraja Cafe tenant and owner exist for isolated tests."""
+def _ensure_vajra_cafe():
+    """Helper to ensure Vajra Cafe tenant and owner exist for isolated tests."""
     store = get_store()
     store.upsert_tenant({
-        "id": "vraja_cafe",
-        "business_name": "Vraja Artisanal Cafe",
-        "review_url": "https://g.page/r/vraja-cafe/review",
+        "id": "vajra_cafe",
+        "business_name": "Vajra Artisanal Cafe",
+        "review_url": "https://g.page/r/vajra-cafe/review",
         "category": "Cafe & Roastery",
         "branch": "Main Street",
         "description": "Specialty pour-overs and artisanal sourdough.",
@@ -98,16 +98,16 @@ def _ensure_vraja_cafe():
         "entitlements": ["review_manager", "digital_card"],
         "status": "active"
     })
-    owner2 = store.get_user_by_email("owner@vrajacafe.test")
+    owner2 = store.get_user_by_email("owner@vajracafe.test")
     if not owner2:
         owner2 = store.create_user(
-            email="owner@vrajacafe.test",
-            password_hash=hash_password("VrajaOwnerPassword123!"),
-            display_name="Vraja Patel",
+            email="owner@vajracafe.test",
+            password_hash=hash_password("VajraOwnerPassword123!"),
+            display_name="Vajra Patel",
             is_active=1,
             is_platform_admin=0
         )
-    store.add_membership(owner2["id"], "vraja_cafe", role="owner")
+    store.add_membership(owner2["id"], "vajra_cafe", role="owner")
     return owner2
 
 
@@ -134,18 +134,18 @@ def test_platform_admin_onboarding_workflow():
 
     # Clean up prior test run tenant if any
     with store._connect() as db:
-        db.execute("DELETE FROM tenant_memberships WHERE tenant_id = 'vraja_cafe'")
-        db.execute("DELETE FROM tenants WHERE id = 'vraja_cafe'")
-        db.execute("DELETE FROM users WHERE email = 'owner@vrajacafe.test'")
+        db.execute("DELETE FROM tenant_memberships WHERE tenant_id = 'vajra_cafe'")
+        db.execute("DELETE FROM tenants WHERE id = 'vajra_cafe'")
+        db.execute("DELETE FROM users WHERE email = 'owner@vajracafe.test'")
 
     onboard_payload = {
-        "tenant_id": "vraja_cafe",
-        "business_name": "Vraja Artisanal Cafe",
-        "owner_email": "owner@vrajacafe.test",
-        "owner_password": "VrajaOwnerPassword123!",
-        "owner_name": "Vraja Patel",
+        "tenant_id": "vajra_cafe",
+        "business_name": "Vajra Artisanal Cafe",
+        "owner_email": "owner@vajracafe.test",
+        "owner_password": "VajraOwnerPassword123!",
+        "owner_name": "Vajra Patel",
         "category": "Cafe & Roastery",
-        "review_url": "https://g.page/r/vraja-cafe/review",
+        "review_url": "https://g.page/r/vajra-cafe/review",
         "branch": "Main Street",
         "description": "Specialty pour-overs and artisanal sourdough.",
         "primary_accent": "#0ea5e9",
@@ -158,22 +158,22 @@ def test_platform_admin_onboarding_workflow():
     response = _req_with_cookies(client, 'post', "/api/platform/tenants", json=onboard_payload, cookies={OWNER_COOKIE: token}, headers={"Origin": "http://localhost:5173"})
     assert response.status_code == 201, response.text
     data = response.json()
-    assert data["tenant_id"] == "vraja_cafe"
-    assert data["business_name"] == "Vraja Artisanal Cafe"
-    assert data["owner_email"] == "owner@vrajacafe.test"
+    assert data["tenant_id"] == "vajra_cafe"
+    assert data["business_name"] == "Vajra Artisanal Cafe"
+    assert data["owner_email"] == "owner@vajracafe.test"
     assert data["status"] == "active"
     assert "review_manager" in data["entitlements"]
 
     # Verify database persistence
-    tenant = store.get_tenant("vraja_cafe")
+    tenant = store.get_tenant("vajra_cafe")
     assert tenant is not None
-    assert tenant["business_name"] == "Vraja Artisanal Cafe"
+    assert tenant["business_name"] == "Vajra Artisanal Cafe"
     assert tenant["primary_accent"] == "#0ea5e9"
 
     # Verify owner membership was created
-    owner_user = store.get_user_by_email("owner@vrajacafe.test")
+    owner_user = store.get_user_by_email("owner@vajracafe.test")
     assert owner_user is not None
-    membership = store.get_membership(owner_user["id"], "vraja_cafe")
+    membership = store.get_membership(owner_user["id"], "vajra_cafe")
     assert membership is not None
     assert membership["role"] == "owner"
 
@@ -215,7 +215,7 @@ def test_ordinary_owner_cannot_access_platform_onboarding():
 
 def test_two_tenant_independent_authentication_and_branding():
     """Verify that Owner 1 and Owner 2 log into their respective accounts and receive correct brand configs."""
-    _ensure_vraja_cafe()
+    _ensure_vajra_cafe()
     client = TestClient(app)
     store = get_store()
 
@@ -226,11 +226,11 @@ def test_two_tenant_independent_authentication_and_branding():
     assert d1["business_name"] == "Nasta Ghar"
     assert d1["primary_accent"] == "#f97316"
 
-    # 2. Public config resolution for Vraja Cafe
-    res2 = client.get("/api/businesses/vraja_cafe/review-link")
+    # 2. Public config resolution for Vajra Cafe
+    res2 = client.get("/api/businesses/vajra_cafe/review-link")
     assert res2.status_code == 200
     d2 = res2.json()
-    assert d2["business_name"] == "Vraja Artisanal Cafe"
+    assert d2["business_name"] == "Vajra Artisanal Cafe"
     assert d2["primary_accent"] == "#0ea5e9"
     assert "Artisan Coffee" in d2["topics"]
 
@@ -238,30 +238,30 @@ def test_two_tenant_independent_authentication_and_branding():
     login_res = client.post(
         "/api/auth/login",
         json={
-            "email": "owner@vrajacafe.test",
-            "password": "VrajaOwnerPassword123!",
-            "tenant_id": "vraja_cafe"
+            "email": "owner@vajracafe.test",
+            "password": "VajraOwnerPassword123!",
+            "tenant_id": "vajra_cafe"
         },
         headers={"Origin": "http://localhost:5173"}
     )
     assert login_res.status_code == 200
     auth_data = login_res.json()
     assert auth_data["authenticated"] is True
-    assert auth_data["user"]["email"] == "owner@vrajacafe.test"
-    assert auth_data["active_tenant"]["id"] == "vraja_cafe"
+    assert auth_data["user"]["email"] == "owner@vajracafe.test"
+    assert auth_data["active_tenant"]["id"] == "vajra_cafe"
     assert auth_data["active_tenant"]["role"] == "owner"
 
 
 def test_two_tenant_isolated_analytics_and_tickets():
     """Verify strict tenant isolation across analytics events and private customer tickets."""
-    _ensure_vraja_cafe()
+    _ensure_vajra_cafe()
     client = TestClient(app)
     store = get_store()
     owner1 = store.get_user_by_email("owner1@nastaghar.test")
-    owner2 = store.get_user_by_email("owner@vrajacafe.test")
+    owner2 = store.get_user_by_email("owner@vajracafe.test")
 
     token_owner1 = _create_session_for_user(owner1["id"], "default_business")
-    token_owner2 = _create_session_for_user(owner2["id"], "vraja_cafe")
+    token_owner2 = _create_session_for_user(owner2["id"], "vajra_cafe")
 
     # Customer 1 submits private feedback for Nasta Ghar
     res_ticket1 = client.post(
@@ -276,11 +276,11 @@ def test_two_tenant_isolated_analytics_and_tickets():
     )
     assert res_ticket1.status_code == 200
 
-    # Customer 2 submits private feedback for Vraja Cafe
+    # Customer 2 submits private feedback for Vajra Cafe
     res_ticket2 = client.post(
         "/api/reviews/private-feedback",
         json={
-            "business_id": "vraja_cafe",
+            "business_id": "vajra_cafe",
             "rating": 2,
             "diner_note": "Cold brew was too acidic today.",
             "aspects": ["Cold Brew"],
@@ -296,7 +296,7 @@ def test_two_tenant_isolated_analytics_and_tickets():
     assert any("Chai was a bit cold" in t.get("diner_note", "") for t in items1)
     assert not any("Cold brew was too acidic" in t.get("diner_note", "") for t in items1)
 
-    # Owner 2 fetches private tickets -> must only see ticket for Vraja Cafe
+    # Owner 2 fetches private tickets -> must only see ticket for Vajra Cafe
     tickets2 = _req_with_cookies(client, 'get', "/api/reviews/private-tickets", cookies={OWNER_COOKIE: token_owner2})
     assert tickets2.status_code == 200
     items2 = tickets2.json()
@@ -306,11 +306,11 @@ def test_two_tenant_isolated_analytics_and_tickets():
 
 def test_cross_tenant_tampering_blocked():
     """Verify that attempting to read or update another tenant's data via query/path parameters is blocked."""
-    _ensure_vraja_cafe()
+    _ensure_vajra_cafe()
     client = TestClient(app)
     store = get_store()
-    owner2 = store.get_user_by_email("owner@vrajacafe.test")
-    token_owner2 = _create_session_for_user(owner2["id"], "vraja_cafe")
+    owner2 = store.get_user_by_email("owner@vajracafe.test")
+    token_owner2 = _create_session_for_user(owner2["id"], "vajra_cafe")
 
     # 1. Owner 2 attempts to query analytics for default_business
     res_analytics = _req_with_cookies(client, 'get', "/api/reviews/analytics?business_id=default_business", cookies={OWNER_COOKIE: token_owner2})
@@ -330,31 +330,31 @@ def test_cross_tenant_tampering_blocked():
 
 def test_tenant_suspension_and_entitlement_enforcement():
     """Verify platform admin can suspend a tenant, immediately disabling review generation and owner operations."""
-    _ensure_vraja_cafe()
+    _ensure_vajra_cafe()
     client = TestClient(app)
     store = get_store()
     admin = store.get_user_by_email("superadmin@platform.test")
     token_admin = _create_session_for_user(admin["id"], "default_business")
 
-    owner2 = store.get_user_by_email("owner@vrajacafe.test")
-    token_owner2 = _create_session_for_user(owner2["id"], "vraja_cafe")
+    owner2 = store.get_user_by_email("owner@vajracafe.test")
+    token_owner2 = _create_session_for_user(owner2["id"], "vajra_cafe")
 
     # Step 1: Active tenant generates review ideas successfully
     res_ideas = client.post(
         "/api/reviews/ideas",
-        json={"business_id": "vraja_cafe", "rating": 5, "aspects": ["Artisan Coffee"]}
+        json={"business_id": "vajra_cafe", "rating": 5, "aspects": ["Artisan Coffee"]}
     )
     assert res_ideas.status_code == 200
 
-    # Step 2: Platform Admin suspends Vraja Cafe
-    res_suspend = _req_with_cookies(client, 'patch', "/api/platform/tenants/vraja_cafe/status", json={"status": "suspended"}, cookies={OWNER_COOKIE: token_admin}, headers={"Origin": "http://localhost:5173"})
+    # Step 2: Platform Admin suspends Vajra Cafe
+    res_suspend = _req_with_cookies(client, 'patch', "/api/platform/tenants/vajra_cafe/status", json={"status": "suspended"}, cookies={OWNER_COOKIE: token_admin}, headers={"Origin": "http://localhost:5173"})
     assert res_suspend.status_code == 200
     assert res_suspend.json()["status"] == "suspended"
 
     # Step 3: Customer generation attempt on suspended tenant returns 403 Forbidden
     res_ideas_suspended = client.post(
         "/api/reviews/ideas",
-        json={"business_id": "vraja_cafe", "rating": 5, "aspects": ["Artisan Coffee"]}
+        json={"business_id": "vajra_cafe", "rating": 5, "aspects": ["Artisan Coffee"]}
     )
     assert res_ideas_suspended.status_code == 403
     assert "not enabled" in res_ideas_suspended.json()["detail"].lower() or "suspended" in res_ideas_suspended.json()["detail"].lower()
@@ -364,14 +364,14 @@ def test_tenant_suspension_and_entitlement_enforcement():
     assert res_owner_analytics.status_code == 403
     assert "suspended" in res_owner_analytics.json()["detail"].lower()
 
-    # Step 5: Platform Admin reactivates Vraja Cafe
-    res_reactivate = _req_with_cookies(client, 'patch', "/api/platform/tenants/vraja_cafe/status", json={"status": "active"}, cookies={OWNER_COOKIE: token_admin}, headers={"Origin": "http://localhost:5173"})
+    # Step 5: Platform Admin reactivates Vajra Cafe
+    res_reactivate = _req_with_cookies(client, 'patch', "/api/platform/tenants/vajra_cafe/status", json={"status": "active"}, cookies={OWNER_COOKIE: token_admin}, headers={"Origin": "http://localhost:5173"})
     assert res_reactivate.status_code == 200
 
     # Step 6: Customer generation succeeds again
     res_ideas_reactivated = client.post(
         "/api/reviews/ideas",
-        json={"business_id": "vraja_cafe", "rating": 5, "aspects": ["Artisan Coffee"]}
+        json={"business_id": "vajra_cafe", "rating": 5, "aspects": ["Artisan Coffee"]}
     )
     assert res_ideas_reactivated.status_code == 200
 

@@ -1,1 +1,1 @@
-"""Shared backend application package for the Vraja product platform."""
+"""Shared backend application package for the Vajra product platform."""

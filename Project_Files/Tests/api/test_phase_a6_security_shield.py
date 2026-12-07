@@ -1,5 +1,5 @@
 """
-Phase A6 Test Suite: VRAJA AI Security Shield.
+Phase A6 Test Suite: VAJRA AI Security Shield.
 Validates:
 1. Event persistence across process restarts.
 2. Sensitive field redaction (passwords, tokens, cookies, PII, drafts).
@@ -283,7 +283,7 @@ def test_email_retry_and_backoff_handling(a6_env):
     out_id = store.queue_alert(
         incident_id="inc_test_123",
         recipient="vajra.techworks@gmail.com",
-        subject="[VRAJA AI SECURITY] Test Alert",
+        subject="[VAJRA AI SECURITY] Test Alert",
         body_text="Test alert body",
         body_html="<p>Test</p>",
         severity="HIGH"

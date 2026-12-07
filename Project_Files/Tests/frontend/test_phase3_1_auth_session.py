@@ -1,5 +1,5 @@
 """
-Focused Automated Test Suite for VRAJA AI Phase 3.1:
+Focused Automated Test Suite for VAJRA AI Phase 3.1:
 Unified Client Portal Session Initialization, Entitlement Resolution,
 Tenant Switching, and Auth Gate Contracts.
 """
@@ -109,7 +109,7 @@ def test_db(tmp_path, monkeypatch):
     # Provision Users:
     # Multi-tenant Owner: has membership in tenant-alpha (owner) and tenant-beta (manager)
     multi_user = store.create_user(
-        email="multi@vraja.ai",
+        email="multi@vajra.ai",
         password_hash=hash_password("Password123!"),
         display_name="Multi Owner"
     )
@@ -119,7 +119,7 @@ def test_db(tmp_path, monkeypatch):
 
     # Single Tenant Staff: member of tenant-dual (staff)
     staff_user = store.create_user(
-        email="staff@vraja.ai",
+        email="staff@vajra.ai",
         password_hash=hash_password("Password123!"),
         display_name="Dual Staff"
     )
@@ -168,7 +168,7 @@ def test_02_session_authenticated_returns_active_and_available_tenants(test_db):
     data = resp.json()
 
     assert data["authenticated"] is True
-    assert data["user"]["email"] == "multi@vraja.ai"
+    assert data["user"]["email"] == "multi@vajra.ai"
     assert data["active_tenant"]["id"] == "tenant-alpha"
     assert data["active_tenant"]["role"] == "owner"
     assert len(data["available_tenants"]) == 2

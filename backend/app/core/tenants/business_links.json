@@ -103,7 +103,7 @@
     "platform": "google",
     "category": "Cafe"
   },
-  "vraja_cafe": {
+  "vajra_cafe": {
     "platform": "google",
     "topics": [
       "Artisan Coffee",
@@ -112,9 +112,9 @@
       "Vibe",
       "Quick Service"
     ],
-    "google_review_url": "https://g.page/r/vraja-cafe/review",
+    "google_review_url": "https://g.page/r/vajra-cafe/review",
     "status": "active",
-    "business_name": "Vraja Artisanal Cafe",
+    "business_name": "Vajra Artisanal Cafe",
     "category": "Cafe & Roastery",
     "primary_accent": "#0ea5e9",
     "branch": "Main Street",
@@ -202,7 +202,7 @@
       "Bed Comfort"
     ],
     "google_review_url": "https://maps.google.com/hotel",
-    "business_name": "Vraja Hotels & Hospitality",
+    "business_name": "Vajra Hotels & Hospitality",
     "category": "Boutique Hotel",
     "industry_id": "hotel",
     "primary_accent": "#f97316"
@@ -215,7 +215,7 @@
       "Gym Cleanliness"
     ],
     "google_review_url": "https://maps.google.com/fitness",
-    "business_name": "Vraja Gyms & Fitness Centers",
+    "business_name": "Vajra Gyms & Fitness Centers",
     "category": "Strength & Conditioning Gym",
     "industry_id": "fitness",
     "primary_accent": "#f97316"
@@ -228,7 +228,7 @@
       "Relaxing Ambience"
     ],
     "google_review_url": "https://maps.google.com/salon",
-    "business_name": "Vraja Salons & Wellness Spas",
+    "business_name": "Vajra Salons & Wellness Spas",
     "category": "Hair & Beauty Salon",
     "industry_id": "salon",
     "primary_accent": "#f97316"
@@ -241,7 +241,7 @@
       "Store Cleanliness & Layout"
     ],
     "google_review_url": "https://maps.google.com/retail",
-    "business_name": "Vraja Retail Stores & Shopping",
+    "business_name": "Vajra Retail Stores & Shopping",
     "category": "Fashion & Apparel",
     "industry_id": "retail",
     "primary_accent": "#f97316"
@@ -254,7 +254,7 @@
       "Transparent Estimate & Billing"
     ],
     "google_review_url": "https://maps.google.com/automotive",
-    "business_name": "Vraja Automotive Sales & Service",
+    "business_name": "Vajra Automotive Sales & Service",
     "category": "Automotive Service Workshop",
     "industry_id": "automotive",
     "primary_accent": "#f97316"
@@ -267,7 +267,7 @@
       "Study Material Quality"
     ],
     "google_review_url": "https://maps.google.com/education",
-    "business_name": "Vraja Education & Coaching",
+    "business_name": "Vajra Education & Coaching",
     "category": "Competitive Exam Coaching",
     "industry_id": "education",
     "primary_accent": "#f97316"
@@ -280,7 +280,7 @@
       "Catering & Food Quality"
     ],
     "google_review_url": "https://maps.google.com/events",
-    "business_name": "Vraja Event Venues & Banquets",
+    "business_name": "Vajra Event Venues & Banquets",
     "category": "Banquet & Wedding Hall",
     "industry_id": "events",
     "primary_accent": "#f97316"
@@ -293,7 +293,7 @@
       "Vehicle & Transport Comfort"
     ],
     "google_review_url": "https://maps.google.com/travel",
-    "business_name": "Vraja Travel & Tourism",
+    "business_name": "Vajra Travel & Tourism",
     "category": "Holiday Tour Operator",
     "industry_id": "travel",
     "primary_accent": "#f97316"
@@ -306,7 +306,7 @@
       "Promptness & Timeliness"
     ],
     "google_review_url": "https://maps.google.com/unclassified",
-    "business_name": "Vraja Unclassified Business",
+    "business_name": "Vajra Unclassified Business",
     "category": "General Business",
     "industry_id": "unclassified",
     "primary_accent": "#f97316"
@@ -319,7 +319,7 @@
       "Service Speed"
     ],
     "google_review_url": "https://maps.google.com/restaurant",
-    "business_name": "Vraja Restaurants & Dining",
+    "business_name": "Vajra Restaurants & Dining",
     "category": "Breakfast & Snacks",
     "industry_id": "restaurant"
   }

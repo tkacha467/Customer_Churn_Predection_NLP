@@ -1,5 +1,5 @@
 """
-Focused Automated Test Suite for VRAJA AI Phase 3.2:
+Focused Automated Test Suite for VAJRA AI Phase 3.2:
 Unified Client Portal Visual Shell, Sidebar & Header Entitlements,
 Route Synchronization, and Responsive Navigation Contracts.
 """
@@ -25,12 +25,12 @@ def test_02_portal_css_contains_corporate_design_tokens():
     """Verify that UnifiedPortal.css includes all required corporate palette tokens."""
     css_content = Path("NastaGhar/frontend/src/components/portal/UnifiedPortal.css").read_text()
 
-    assert "--vraja-canvas: #F5F3EC" in css_content
-    assert "--vraja-deep-emerald: #174D3A" in css_content
-    assert "--vraja-muted-gold: #C6A66B" in css_content
-    assert "--vraja-forest-charcoal: #26352D" in css_content
-    assert "--vraja-pure-white: #FFFFFF" in css_content
-    assert "--vraja-soft-sage: #DCE5DD" in css_content
+    assert "--vajra-canvas: #F5F3EC" in css_content
+    assert "--vajra-deep-emerald: #174D3A" in css_content
+    assert "--vajra-muted-gold: #C6A66B" in css_content
+    assert "--vajra-forest-charcoal: #26352D" in css_content
+    assert "--vajra-pure-white: #FFFFFF" in css_content
+    assert "--vajra-soft-sage: #DCE5DD" in css_content
 
 
 def test_03_sidebar_enforces_entitlement_conditional_rendering():
@@ -67,8 +67,8 @@ def test_04_header_quick_previews_enforce_entitlements():
     assert "Preview Digital Card" in header_code
 
     # Header breadcrumbs and role badge
-    assert "vraja-portal-breadcrumbs" in header_code
-    assert "vraja-header-role-pill" in header_code
+    assert "vajra-portal-breadcrumbs" in header_code
+    assert "vajra-header-role-pill" in header_code
 
 
 def test_05_portal_shell_handles_route_synchronization_and_guards():
@@ -94,5 +94,5 @@ def test_06_responsive_css_breakpoints_present():
 
     assert "@media (max-width: 1024px)" in css_content
     assert "@media (max-width: 768px)" in css_content
-    assert ".vraja-portal-drawer-overlay" in css_content
+    assert ".vajra-portal-drawer-overlay" in css_content
     assert "overflow-x: hidden" in css_content

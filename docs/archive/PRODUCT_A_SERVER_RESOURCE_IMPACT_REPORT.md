@@ -1,5 +1,5 @@
 # PRODUCT A — SERVER RESOURCE IMPACT REPORT
-**System:** VRAJA AI / NastaGhar Customer Review Studio (Product A)  
+**System:** VAJRA AI / NastaGhar Customer Review Studio (Product A)  
 **Hosting Tier:** Limited / Free-tier environment  
 **Date:** November 4, 2026
 

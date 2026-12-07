@@ -77,7 +77,7 @@ def resolve_password(args: argparse.Namespace) -> str:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Secure bootstrap tool for Vraja tenant owners and platform administrators."
+        description="Secure bootstrap tool for Vajra tenant owners and platform administrators."
     )
     parser.add_argument("--email", required=True, help="User email address")
     parser.add_argument("--tenant", required=True, help="Target business/tenant ID")

@@ -1,4 +1,4 @@
-# VRAJA AI — PRODUCT A OWNER PANEL
+# VAJRA AI — PRODUCT A OWNER PANEL
 ## Phase 1A: Final Architecture, Feature Simplification & Redesign Planning
 
 **Document:** `PRODUCT_A_OWNER_PANEL_PHASE_1A_VERIFICATION.md`  
@@ -13,7 +13,7 @@
 ## 1. Executive Summary
 
 ### 1.1 Purpose & Problem Statement
-The VRAJA AI Product A Owner Panel is designed to empower local business owners (starting with restaurant operators) to monitor customer feedback, optimize review generation journeys, and manage customer sentiment. 
+The VAJRA AI Product A Owner Panel is designed to empower local business owners (starting with restaurant operators) to monitor customer feedback, optimize review generation journeys, and manage customer sentiment. 
 
 A thorough investigation of the existing UI and codebase demonstrates several key architectural and usability shortcomings:
 1. **Unfinished & Inconsistent Form Styling:** Varying input radii, mismatched font sizes, and unstyled raw HTML elements sitting alongside polished card primitives.
@@ -29,7 +29,7 @@ We adopt a **modern, minimal SaaS philosophy** focused strictly on business valu
 - **Consolidate on the Modular Unified Shell (`UnifiedClientPortal.jsx`)**: Retire the unimported legacy monolith `OwnerPortal.jsx` while cherry-picking its CSV export capability.
 - **Simplify Navigation to 6 Essential Destinations**: Dashboard, Review Setup, Analytics, Feedback Inbox, Business Profile, Account & Security.
 - **Enforce Clean Cross-Product Boundaries**: Product B placeholder routes are removed from the Product A navigation tree. Product B will be accessed via a clean header switcher or separate launcher when entitled.
-- **Preserve & Refine VRAJA AI Heritage Identity**: Maintain Warm Ivory (`#F5F3EC`), Deep Emerald (`#174D3A`), and Muted Gold (`#C6A66B`), replacing ad-hoc inline styles with a unified design token system.
+- **Preserve & Refine VAJRA AI Heritage Identity**: Maintain Warm Ivory (`#F5F3EC`), Deep Emerald (`#174D3A`), and Muted Gold (`#C6A66B`), replacing ad-hoc inline styles with a unified design token system.
 
 ---
 
@@ -60,7 +60,7 @@ We adopt a **modern, minimal SaaS philosophy** focused strictly on business valu
 |---|---|---|---|
 | `/owner` | `<UnifiedClientPortal />` | Primary client owner portal | **Preserve & Enhance as Canonical** |
 | `/owner/:tenant_id` | `<UnifiedClientPortal />` | Direct deep-link to tenant workspace | **Preserve** |
-| `/admin` | `<VrajaAdmin />` | Platform super-admin (tenants, billing) | **Preserve untouched** |
+| `/admin` | `<VajraAdmin />` | Platform super-admin (tenants, billing) | **Preserve untouched** |
 | `/b/:tenant/review` | `<CustomerReview />` | Diner-facing review assistant | **Preserve untouched** |
 | `/portal` | Unmounted in `App.jsx` (previously `OwnerPortal`) | Legacy single-restaurant route | **Redirect permanently to `/owner`** |
 
@@ -106,7 +106,7 @@ Inspection of `Project_Files/Tests/frontend/`:
 We eliminate sidebar clutter, remove unfinished placeholders, and collapse overlapping settings into **6 clear, high-value destinations**:
 
 ```
-VRAJA AI CLIENT PORTAL
+VAJRA AI CLIENT PORTAL
 ├── 1. Dashboard         (Internal ID: 'overview')
 │      └── Executive KPI summary, active review status, quick alerts, recent activity.
 ├── 2. Review Setup      (Internal ID: 'reviews-setup')
@@ -164,8 +164,8 @@ VRAJA AI CLIENT PORTAL
 
 ## 7. Existing Design System & Green Theme Assessment
 
-### 7.1 Evaluation of the VRAJA AI Color System
-The official VRAJA AI palette codified in `NastaGhar/frontend/src/components/admin/tokens.js` and `AdminDesignSystem.css` comprises:
+### 7.1 Evaluation of the VAJRA AI Color System
+The official VAJRA AI palette codified in `NastaGhar/frontend/src/components/admin/tokens.js` and `AdminDesignSystem.css` comprises:
 - **Warm Ivory (`#F5F3EC`):** Page background canvas. Warm, approachable, avoids harsh pure white glare.
 - **Deep Emerald (`#174D3A`):** Primary branding, active navigation, primary action buttons. Distinctive luxury heritage tone.
 - **Muted Gold (`#C6A66B`):** Accent badges, premium highlights, subtle borders.
@@ -175,12 +175,12 @@ The official VRAJA AI palette codified in `NastaGhar/frontend/src/components/adm
 
 ### 7.2 Theme Recommendation: Preserve and Refine
 **We strongly recommend PRESERVING the existing Green and Ivory identity.**  
-- **Reasoning:** The Deep Emerald and Warm Ivory combination gives VRAJA AI a refined, trustworthy, and premium aesthetic that stands out from generic blue enterprise SaaS dashboards.
+- **Reasoning:** The Deep Emerald and Warm Ivory combination gives VAJRA AI a refined, trustworthy, and premium aesthetic that stands out from generic blue enterprise SaaS dashboards.
 - **Required Refinement:** The problem in the current UI is *not* the color palette; it is the **inconsistent execution**:
   - Legacy components use ad-hoc Tailwind/hex colors (`#2d3748`, `#edf2f7`) instead of CSS variables.
   - Form inputs have inconsistent corner radii (some 8px, some 12px, some unrounded).
   - Cards have disparate drop-shadows.
-- **Action Plan:** Refactor all Product A views to strictly consume variables from `AdminDesignSystem.css` (`var(--vraja-emerald)`, `var(--vraja-ivory)`, `var(--vraja-border)`).
+- **Action Plan:** Refactor all Product A views to strictly consume variables from `AdminDesignSystem.css` (`var(--vajra-emerald)`, `var(--vajra-ivory)`, `var(--vajra-border)`).
 
 ---
 

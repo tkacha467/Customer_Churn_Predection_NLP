@@ -1,4 +1,4 @@
-# VRAJA AI — Stage 2C Product C QR System Integration
+# VAJRA AI — Stage 2C Product C QR System Integration
 ## Comprehensive Integration Completion Report & Demonstration Runbook
 
 **Document Version:** 1.0.0  
@@ -13,9 +13,9 @@
 
 ## 1. Executive Summary
 
-Stage 2C connects the main **VRAJA AI** platform to the standalone **Product C (QR System)** via a hardened Machine-to-Machine (M2M) integration layer. Rather than rebuilding or duplicating QR generation, this integration preserves Product C as the authoritative subsystem for pre-generated physical inventory, cryptographic redirection tokens, the high-throughput scanning gateway (`/q/{token}`), and scan telemetry.
+Stage 2C connects the main **VAJRA AI** platform to the standalone **Product C (QR System)** via a hardened Machine-to-Machine (M2M) integration layer. Rather than rebuilding or duplicating QR generation, this integration preserves Product C as the authoritative subsystem for pre-generated physical inventory, cryptographic redirection tokens, the high-throughput scanning gateway (`/q/{token}`), and scan telemetry.
 
-VRAJA AI acts as the tenant policy, entitlement, and integration layer, enforcing canonical tenant slug resolution and automatic zero-touch provisioning. Product B (Digital Card) now renders and exports high-resolution dynamic QR codes routing through the Product C gateway, while Product A maintains strict architectural boundaries adhering to the permanent 5-section standard.
+VAJRA AI acts as the tenant policy, entitlement, and integration layer, enforcing canonical tenant slug resolution and automatic zero-touch provisioning. Product B (Digital Card) now renders and exports high-resolution dynamic QR codes routing through the Product C gateway, while Product A maintains strict architectural boundaries adhering to the permanent 5-section standard.
 
 ### Key Milestones Achieved:
 1. **Zero QR Duplication:** Reused Product C's existing inventory, lifecycle, gateway, and asset generators without modifying Product C code during this stage.
@@ -43,9 +43,9 @@ VRAJA AI acts as the tenant policy, entitlement, and integration layer, enforcin
                                          | HTTP 302 Permanent Redirection
                                          v
                      +---------------------------------------+
-                     |          VRAJA AI Applications         |
-                     |  - {slug}.vrajaai.com/review?table=.. |
-                     |  - {slug}.vrajaai.com/card            |
+                     |          VAJRA AI Applications         |
+                     |  - {slug}.vajraai.com/review?table=.. |
+                     |  - {slug}.vajraai.com/card            |
                      +---------------------------------------+
                                          ^
                                          |
@@ -53,7 +53,7 @@ VRAJA AI acts as the tenant policy, entitlement, and integration layer, enforcin
                     X-Internal-Service-Key Authentication
                                          |
 +----------------------------------------+---------------------------------------+
-|  VRAJA AI Main Platform (Product A/B)  |   Product C QR System (Authority)     |
+|  VAJRA AI Main Platform (Product A/B)  |   Product C QR System (Authority)     |
 |                                        |                                       |
 |  - Tenant Policy & Entitlements        |   - Pre-generated QR Inventory        |
 |  - Canonical Slug Resolution           |   - QR Lifecycle State Machine        |
@@ -69,7 +69,7 @@ VRAJA AI acts as the tenant policy, entitlement, and integration layer, enforcin
 
 In accordance with the Stage 2B.2 security audit and SEC-01 invariants, Product C requires that the `{tenant_id}` path parameter matches the exact DNS subdomain label in the destination URL.
 
-VRAJA AI guarantees this via `QRServiceClient.resolve_canonical_slug()`:
+VAJRA AI guarantees this via `QRServiceClient.resolve_canonical_slug()`:
 - **Authoritative Source:** Always queried from the `tenants.slug` column in the database.
 - **Normalization:** Resolves legacy IDs (e.g., `default_business` -> `nastaghar`) and aliases (e.g., `nasta_ghar` -> `nastaghar`).
 - **Strict Validation:** Rejects any unassigned or non-RFC 1123 tenant with `QRValidationError`.
@@ -104,7 +104,7 @@ class QRServiceClient:
 ### Security & Protocol Headers:
 - `X-Internal-Service-Key: <QR_SERVICE_INTERNAL_KEY>`
 - `Accept: application/json` or `image/png`
-- `User-Agent: VrajaAI-Platform/2.0`
+- `User-Agent: VajraAI-Platform/2.0`
 
 ---
 
@@ -116,7 +116,7 @@ Product C's lifecycle state machine is fully preserved:
 - **`SUSPENDED` / `DEACTIVATED`:** Scanning gateway rejects with 404/410; redirect disabled.
 - **`RETIRED`:** Permanently destroyed or decommissioned.
 
-VRAJA AI never attempts to create QR codes directly in raw SQLite databases or manipulate Product C tables directly. All interactions flow strictly through Product C's RESTful M2M contracts.
+VAJRA AI never attempts to create QR codes directly in raw SQLite databases or manipulate Product C tables directly. All interactions flow strictly through Product C's RESTful M2M contracts.
 
 ---
 
@@ -140,7 +140,7 @@ In `Digital_Card/frontend/src/components/DigitalCardEditor.jsx`:
    - 4. Private Feedback Inbox
    - 5. Settings
 2. **Zero Client-Facing QR Controls:** Restaurant clients cannot create, configure, or edit QR codes.
-3. **Internal Operations Only:** VRAJA AI internal operations team allocates dining table standees and wall plaques using Product C's batch assignment capabilities.
+3. **Internal Operations Only:** VAJRA AI internal operations team allocates dining table standees and wall plaques using Product C's batch assignment capabilities.
 4. **Preserved Review URLs:** The customer review flow (`/review?table=Table+4` and `/b/:tenant/review`) remains the canonical target.
 
 ---
@@ -150,13 +150,13 @@ In `Digital_Card/frontend/src/components/DigitalCardEditor.jsx`:
 - **Authorization Guards:** Manager and platform admin roles are verified before listing, allocating, or deactivating tenant QR codes.
 - **Tenant Mismatch Prevention:** Cross-tenant access attempts return `HTTP 403 Forbidden`.
 - **Suspension Protection:** Inactive or suspended tenants return `HTTP 403 Forbidden` on asset and info requests.
-- **SSRF Prevention:** Destination URLs are strictly built from whitelisted platform domains (`vrajaai.com`, `lvh.me`) and single-label RFC 1123 subdomains.
+- **SSRF Prevention:** Destination URLs are strictly built from whitelisted platform domains (`vajraai.com`, `lvh.me`) and single-label RFC 1123 subdomains.
 
 ---
 
 ## 9. Resilient Auto-Provisioning & Error Translation Matrix
 
-| Product C Status / Error | VRAJA AI Client Behavior | HTTP Client Exposure |
+| Product C Status / Error | VAJRA AI Client Behavior | HTTP Client Exposure |
 | :--- | :--- | :--- |
 | `404 Not Found` (Card Asset) | Auto-allocates from Product C inventory and returns asset | `200 OK` (Seamless zero-touch) |
 | `401 / 403 Forbidden` | Raises `QRAuthenticationError`, logs alert | `500 Internal Server Error` (Masked) |
@@ -238,7 +238,7 @@ With the demonstration target in 2 days, the system is fully operational and dem
    source venv/bin/activate
    uvicorn app.main:app --host 0.0.0.0 --port 8001
    ```
-2. **Start VRAJA AI Main Platform:**
+2. **Start VAJRA AI Main Platform:**
    ```bash
    cd "/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP"
    source .venv/bin/activate
@@ -295,8 +295,8 @@ With the demonstration target in 2 days, the system is fully operational and dem
 ## 16. Recommendations & Next Steps
 
 1. **Pre-Demo Dry Run:** Execute the demonstration runbook with live mobile devices scanning printed QR standees pointing to `http://nastaghar.lvh.me:8001/q/{token}`.
-2. **Production DNS & Wildcard SSL Provisioning:** Before commercial rollout, configure DNS wildcard records (`*.vrajaai.com`) and deploy Let's Encrypt wildcard certificates.
-3. **Internal QR Operations CLI / Dashboard:** For internal VRAJA AI operations staff, continue utilizing Product C's standalone admin interface to batch-print physical QR acrylic standees.
+2. **Production DNS & Wildcard SSL Provisioning:** Before commercial rollout, configure DNS wildcard records (`*.vajraai.com`) and deploy Let's Encrypt wildcard certificates.
+3. **Internal QR Operations CLI / Dashboard:** For internal VAJRA AI operations staff, continue utilizing Product C's standalone admin interface to batch-print physical QR acrylic standees.
 
 ---
 **Verdict: STAGE 2C COMPLETE — APPROVED FOR LIVE RESTAURANT DEMONSTRATION**

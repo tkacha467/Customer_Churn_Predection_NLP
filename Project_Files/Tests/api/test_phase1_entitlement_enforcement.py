@@ -1,5 +1,5 @@
 """
-VRAJA AI — Phase 1 Entitlement & Authorization Foundation Tests.
+VAJRA AI — Phase 1 Entitlement & Authorization Foundation Tests.
 
 Validates:
 1. Product A-only tenants (['review_manager']) can access Product A APIs, but are blocked from Product B APIs.
@@ -69,7 +69,7 @@ def phase1_setup(tmp_path, monkeypatch):
         return raw_token
 
     # 1. Platform Admin
-    admin_token = make_user_and_session("superadmin@vraja.ai", "default_business", role="owner", is_admin=1)
+    admin_token = make_user_and_session("superadmin@vajra.ai", "default_business", role="owner", is_admin=1)
 
     # 2. Combination 1: Product A Only ('review_manager')
     store.upsert_tenant({

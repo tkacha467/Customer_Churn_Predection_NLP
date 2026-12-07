@@ -1,7 +1,7 @@
-# VRAJA AI — PHASE 2B TASK 1 COMPLETION REPORT
+# VAJRA AI — PHASE 2B TASK 1 COMPLETION REPORT
 ## Product A Owner Portal Dashboard Overview Redesign & Final Defect Correction
 
-**Project:** VRAJA AI Multi-Tenant SaaS  
+**Project:** VAJRA AI Multi-Tenant SaaS  
 **Product:** Product A — AI Review Management  
 **Phase:** Phase 2B — Task 1: Dashboard Overview UX Simplification & Modern Redesign  
 **Date:** 2026-11-27  
@@ -28,9 +28,9 @@ In 30-day and All-Time reporting views, the Daily Review Activity card exhibited
 
 ### 2.2 The Root Cause Chain
 1. **CSS Grid `min-content` Sizing:**
-   In `UnifiedPortal.css`, `.vraja-dashboard-split` was defined as:
+   In `UnifiedPortal.css`, `.vajra-dashboard-split` was defined as:
    ```css
-   .vraja-dashboard-split {
+   .vajra-dashboard-split {
      display: grid;
      grid-template-columns: 3fr 2fr;
      gap: 20px;
@@ -38,7 +38,7 @@ In 30-day and All-Time reporting views, the Daily Review Activity card exhibited
    ```
    In the CSS Grid specification, `3fr` computes to `minmax(auto, 3fr)`. The default track minimum is `min-content` (the intrinsic width of its child contents).
 2. **Hidden Bar Label Intrinsic Width:**
-   In `ProductADashboardOverview.jsx`, all 30 daily columns in `.vraja-trend-bars` rendered `<span className="vraja-trend-bar-label">{bar.label}</span>`. Even when styled with `visibility: hidden; height: 0`, the elements remained in the DOM and occupied ~35px of horizontal flex space each. 30 columns × 35px = **1050px minimum width**!
+   In `ProductADashboardOverview.jsx`, all 30 daily columns in `.vajra-trend-bars` rendered `<span className="vajra-trend-bar-label">{bar.label}</span>`. Even when styled with `visibility: hidden; height: 0`, the elements remained in the DOM and occupied ~35px of horizontal flex space each. 30 columns × 35px = **1050px minimum width**!
 3. **Container Blowout:**
    The desktop portal canvas provides **1088px** total width. Because Column 1 (`3fr`) demanded an intrinsic minimum width of **1203px**, it overflowed the container. Column 2 (`2fr`) was severely squeezed down to only **163px** (119px usable content width).
 4. **Feed Item Text Wrapping & Ballooning:**
@@ -49,15 +49,15 @@ In 30-day and All-Time reporting views, the Daily Review Activity card exhibited
 ### 2.3 The Architectural Fix
 1. **Prevent Grid Column Blowout:** Updated grid template columns to use `minmax(0, ...)`:
    ```css
-   .vraja-dashboard-split {
+   .vajra-dashboard-split {
      display: grid;
      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
      gap: 20px;
      align-items: stretch;
    }
    ```
-2. **Zero Width for Hidden Labels:** Replaced `visibility: hidden` spans with conditional rendering: non-displayed labels render `<span className="vraja-trend-bar-spacer" aria-hidden="true" style={{ height: 16 }} />`, occupying 0px width.
-3. **Chart Layout & Plot Sizing:** Added `flex: 1` and `justify-content: flex-end` to `.vraja-trend-chart-wrap`, with `padding: 8px 10px 0; gap: 2px;` on `.vraja-trend-bars`, ensuring `scrollWidth == clientWidth` with exact 0px horizontal overflow across all 30 days.
+2. **Zero Width for Hidden Labels:** Replaced `visibility: hidden` spans with conditional rendering: non-displayed labels render `<span className="vajra-trend-bar-spacer" aria-hidden="true" style={{ height: 16 }} />`, occupying 0px width.
+3. **Chart Layout & Plot Sizing:** Added `flex: 1` and `justify-content: flex-end` to `.vajra-trend-chart-wrap`, with `padding: 8px 10px 0; gap: 2px;` on `.vajra-trend-bars`, ensuring `scrollWidth == clientWidth` with exact 0px horizontal overflow across all 30 days.
 4. **Rhythm Balancing:** Sliced `recentActivities` to top 5 items with compact 7px padding.
 5. **Verified Result:**
    - **7-Day:** `trend_card: 641px × 297px`, `feed_card: 427px × 297px` (perfectly balanced).
@@ -124,14 +124,14 @@ Full-page screenshots captured via automated headless Chromium Playwright:
 
 1. `NastaGhar/frontend/src/components/portal/product_a/ProductADashboardOverview.jsx`:
    - Dynamic conversion/volume metric semantics (`Draft-to-Link Conversion` vs `Google Clicks / Drafts`).
-   - Conditional bar label rendering with `<span className="vraja-trend-bar-spacer" />` to prevent horizontal width inflation.
+   - Conditional bar label rendering with `<span className="vajra-trend-bar-spacer" />` to prevent horizontal width inflation.
    - Sliced `recentActivities` to top 5 items for visual balance.
 2. `NastaGhar/frontend/src/components/portal/UnifiedPortal.css`:
-   - Updated `.vraja-dashboard-split` to `minmax(0, 3fr) minmax(0, 2fr); align-items: stretch;`.
-   - Updated `.vraja-trend-chart-wrap` to `flex: 1; justify-content: flex-end; min-height: 160px;`.
-   - Updated `.vraja-trend-bars` to `height: 150px; gap: 2px; padding: 8px 10px 0;`.
-   - Updated `.vraja-trend-bar-col` to `flex: 1 1 0%; min-width: 0;`.
-   - Updated `.vraja-activity-feed` and `.vraja-activity-item` to compact padding (`7px 10px`).
+   - Updated `.vajra-dashboard-split` to `minmax(0, 3fr) minmax(0, 2fr); align-items: stretch;`.
+   - Updated `.vajra-trend-chart-wrap` to `flex: 1; justify-content: flex-end; min-height: 160px;`.
+   - Updated `.vajra-trend-bars` to `height: 150px; gap: 2px; padding: 8px 10px 0;`.
+   - Updated `.vajra-trend-bar-col` to `flex: 1 1 0%; min-width: 0;`.
+   - Updated `.vajra-activity-feed` and `.vajra-activity-item` to compact padding (`7px 10px`).
 3. `Project_Files/Tests/frontend/test_phase2b_dashboard_overview.py`:
    - Added `test_dashboard_conversion_and_volume_semantics` (testing verified vs incomplete tracking semantics).
    - Added `test_dashboard_chart_layout_and_balanced_grid` (testing `minmax(0, ...)` and balanced split).

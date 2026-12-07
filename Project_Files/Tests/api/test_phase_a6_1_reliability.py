@@ -371,7 +371,7 @@ def test_alert_dispatcher_worker_lifecycle_and_dispatch(a6_1_env):
     store.queue_alert(
         incident_id="inc_worker_test",
         recipient="vajra.techworks@gmail.com",
-        subject="[VRAJA AI SECURITY] Worker Test",
+        subject="[VAJRA AI SECURITY] Worker Test",
         body_text="Worker body",
         body_html="<p>Worker</p>",
         severity="HIGH"
@@ -402,7 +402,7 @@ def test_outbox_retry_backoff_and_dead_lettering(a6_1_env):
     out_id = store.queue_alert(
         incident_id="inc_fail_test",
         recipient="vajra.techworks@gmail.com",
-        subject="[VRAJA AI SECURITY] Fail Test",
+        subject="[VAJRA AI SECURITY] Fail Test",
         body_text="Fail body",
         body_html="<p>Fail</p>",
         severity="HIGH"

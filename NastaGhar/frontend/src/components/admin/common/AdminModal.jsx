@@ -32,19 +32,19 @@ export function AdminModal({
 
   return (
     <div
-      className="vraja-modal-overlay"
+      className="vajra-modal-overlay"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
       role="dialog"
       aria-modal="true"
     >
-      <div className="vraja-modal-card" style={{ maxWidth }}>
-        <div className="vraja-modal-header">
-          <h2 className="vraja-modal-title">{title}</h2>
+      <div className="vajra-modal-card" style={{ maxWidth }}>
+        <div className="vajra-modal-header">
+          <h2 className="vajra-modal-title">{title}</h2>
           <button
             type="button"
-            className="vraja-modal-close-btn"
+            className="vajra-modal-close-btn"
             onClick={onClose}
             aria-label="Close dialog"
           >
@@ -52,9 +52,9 @@ export function AdminModal({
           </button>
         </div>
 
-        <div className="vraja-modal-body">{children}</div>
+        <div className="vajra-modal-body">{children}</div>
 
-        {footer && <div className="vraja-modal-footer">{footer}</div>}
+        {footer && <div className="vajra-modal-footer">{footer}</div>}
       </div>
     </div>
   );
@@ -77,9 +77,9 @@ export function AdminConfirmDialog({
   if (!isOpen) return null;
 
   return (
-    <div className="vraja-modal-overlay" role="alertdialog" aria-modal="true">
-      <div className="vraja-modal-card vraja-confirm-dialog">
-        <div className="vraja-confirm-icon-wrap">
+    <div className="vajra-modal-overlay" role="alertdialog" aria-modal="true">
+      <div className="vajra-modal-card vajra-confirm-dialog">
+        <div className="vajra-confirm-icon-wrap">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
             <line x1="12" y1="9" x2="12" y2="13" />
@@ -87,10 +87,10 @@ export function AdminConfirmDialog({
           </svg>
         </div>
 
-        <h3 className="vraja-confirm-title">{title}</h3>
-        <p className="vraja-confirm-desc">{description}</p>
+        <h3 className="vajra-confirm-title">{title}</h3>
+        <p className="vajra-confirm-desc">{description}</p>
 
-        <div className="vraja-confirm-actions">
+        <div className="vajra-confirm-actions">
           <AdminButton
             variant="outline"
             onClick={onClose}

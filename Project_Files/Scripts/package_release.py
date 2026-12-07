@@ -57,16 +57,16 @@ def copy_tree(src: Path, dst: Path) -> None:
 
 def build_release_package(output_tar: Path | None = None) -> Path:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    target_tar = (output_tar or OUTPUT_DIR / f"vraja-{VERSION}.tar.gz").resolve()
+    target_tar = (output_tar or OUTPUT_DIR / f"vajra-{VERSION}.tar.gz").resolve()
     if target_tar.exists() or target_tar.with_name(target_tar.name + ".sha256").exists():
         raise FileExistsError(f"Refusing to overwrite an existing release artifact: {target_tar}")
 
     for product in PRODUCTS[:2]:
         build_frontend(product)
 
-    release_name = f"vraja-{VERSION}"
+    release_name = f"vajra-{VERSION}"
     timestamp_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    with tempfile.TemporaryDirectory(prefix="vraja_pkg_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="vajra_pkg_") as tmp:
         stage = Path(tmp) / release_name
         stage.mkdir()
         backend_dir = ROOT_DIR / "backend" if (ROOT_DIR / "backend").exists() else ROOT_DIR / "Backend"
@@ -92,7 +92,7 @@ def build_release_package(output_tar: Path | None = None) -> Path:
             files.append({"path": relative, "size_bytes": path.stat().st_size, "sha256": compute_sha256(path)})
 
         manifest = {
-            "name": "vraja",
+            "name": "vajra",
             "version": VERSION,
             "created_at_iso": timestamp_iso,
             "runtime": {"python": ">=3.11", "node": ">=20.0"},
@@ -104,7 +104,7 @@ def build_release_package(output_tar: Path | None = None) -> Path:
             "files": files,
         }
         (stage / "RELEASE_MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        lines = [f"# Vraja Release Artifact — {VERSION}", "", f"Created: `{timestamp_iso}`", "", "## Start the shared backend", "", "```bash", "python -m venv .venv && source .venv/bin/activate", "pip install -r requirements.txt", "uvicorn backend.app.main:app --host 127.0.0.1 --port 8000", "```", "", "## Product frontends", "", "Build and run each Vite app from its product `frontend/` directory. Both use the shared backend and same-origin `/api` paths by default.", "", "## File checksums", "", "| Path | Bytes | SHA-256 |", "|---|---:|---|"]
+        lines = [f"# Vajra Release Artifact — {VERSION}", "", f"Created: `{timestamp_iso}`", "", "## Start the shared backend", "", "```bash", "python -m venv .venv && source .venv/bin/activate", "pip install -r requirements.txt", "uvicorn backend.app.main:app --host 127.0.0.1 --port 8000", "```", "", "## Product frontends", "", "Build and run each Vite app from its product `frontend/` directory. Both use the shared backend and same-origin `/api` paths by default.", "", "## File checksums", "", "| Path | Bytes | SHA-256 |", "|---|---:|---|"]
         lines.extend(f"| `{item['path']}` | {item['size_bytes']} | `{item['sha256']}` |" for item in files)
         (stage / "RELEASE_MANIFEST.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -122,7 +122,7 @@ def verify_release_package(tar_path: Path) -> bool:
     checksum_file = tar_path.with_name(tar_path.name + ".sha256")
     if not checksum_file.is_file() or checksum_file.read_text(encoding="utf-8").strip() != f"{compute_sha256(tar_path)}  {tar_path.name}":
         return False
-    with tempfile.TemporaryDirectory(prefix="vraja_verify_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="vajra_verify_") as tmp:
         with tarfile.open(tar_path, "r:gz") as archive:
             members = archive.getmembers()
             for member in members:

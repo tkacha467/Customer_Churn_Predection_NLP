@@ -33,12 +33,12 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
 
   if (isLoading) {
     return (
-      <div className="vraja-portal-loading-gate" role="status" aria-live="polite">
-        <div className="vraja-portal-loading-card">
-          <div className="vraja-portal-loading-emblem">✨</div>
-          <div className="vraja-portal-spinner" />
-          <h2 className="vraja-portal-loading-title">VRAJA AI</h2>
-          <p className="vraja-portal-loading-sub">Verifying secure portal session...</p>
+      <div className="vajra-portal-loading-gate" role="status" aria-live="polite">
+        <div className="vajra-portal-loading-card">
+          <div className="vajra-portal-loading-emblem">✨</div>
+          <div className="vajra-portal-spinner" />
+          <h2 className="vajra-portal-loading-title">VAJRA AI</h2>
+          <p className="vajra-portal-loading-sub">Verifying secure portal session...</p>
         </div>
       </div>
     );
@@ -46,28 +46,28 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
 
   if (!isAuthenticated) {
     return (
-      <div className="vraja-portal-login-viewport">
-        <div className="vraja-portal-login-card">
-          <div className="vraja-portal-brand-badge">
-            <span className="vraja-brand-icon">✨</span>
-            <span className="vraja-brand-name">VRAJA AI</span>
-            <span className="vraja-brand-pill">Client Portal</span>
+      <div className="vajra-portal-login-viewport">
+        <div className="vajra-portal-login-card">
+          <div className="vajra-portal-brand-badge">
+            <span className="vajra-brand-icon">✨</span>
+            <span className="vajra-brand-name">VAJRA AI</span>
+            <span className="vajra-brand-pill">Client Portal</span>
           </div>
 
-          <h1 className="vraja-portal-login-heading">Business Sign In</h1>
-          <p className="vraja-portal-login-desc">
+          <h1 className="vajra-portal-login-heading">Business Sign In</h1>
+          <p className="vajra-portal-login-desc">
             Access your unified client dashboard for Google Review Manager and Digital Business Card.
           </p>
 
           {authError && (
-            <div className="vraja-portal-login-alert" role="alert">
+            <div className="vajra-portal-login-alert" role="alert">
               <span className="alert-icon">⚠️</span>
               <span className="alert-text">{authError}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="vraja-portal-login-form">
-            <div className="vraja-portal-field">
+          <form onSubmit={handleSubmit} className="vajra-portal-login-form">
+            <div className="vajra-portal-field">
               <label htmlFor="portal-email">Account Email</label>
               <input
                 id="portal-email"
@@ -84,7 +84,7 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
               </span>
             </div>
 
-            <div className="vraja-portal-field">
+            <div className="vajra-portal-field">
               <label htmlFor="portal-password">Password</label>
               <input
                 id="portal-password"
@@ -99,7 +99,7 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
               />
             </div>
 
-            <div className="vraja-portal-advanced-toggle">
+            <div className="vajra-portal-advanced-toggle">
               <button
                 type="button"
                 className="advanced-toggle-btn"
@@ -110,7 +110,7 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
             </div>
 
             {showAdvanced && (
-              <div className="vraja-portal-field">
+              <div className="vajra-portal-field">
                 <label htmlFor="portal-tenant-id">Business / Branch Identifier</label>
                 <input
                   id="portal-tenant-id"
@@ -126,7 +126,7 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
 
             <button
               type="submit"
-              className="vraja-portal-submit-btn"
+              className="vajra-portal-submit-btn"
               disabled={isSigningIn}
             >
               {isSigningIn ? (
@@ -140,7 +140,7 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
             </button>
           </form>
 
-          <div className="vraja-portal-security-footer">
+          <div className="vajra-portal-security-footer">
             <span>🔒 256-Bit TLS • Role Guarded • Factual Analytics</span>
           </div>
         </div>

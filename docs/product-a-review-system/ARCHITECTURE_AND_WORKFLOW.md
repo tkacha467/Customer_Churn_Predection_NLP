@@ -9,7 +9,7 @@ flowchart TB
     subgraph ClientTier["Client Tier (React + Vite SPA)"]
         CR["Customer Review Experience<br/>(CustomerReview.jsx)"]
         OP["Owner Portal<br/>(OwnerPortal.jsx)"]
-        VA["Platform Admin Console<br/>(VrajaAdmin.jsx)"]
+        VA["Platform Admin Console<br/>(VajraAdmin.jsx)"]
         TM["Dynamic Template Manager<br/>(TemplateManager.jsx)"]
     end
 
@@ -317,7 +317,7 @@ stateDiagram-v2
 sequenceDiagram
     autonumber
     actor Admin as Admin / Tenant Owner
-    participant Web as OwnerPortal / VrajaAdmin
+    participant Web as OwnerPortal / VajraAdmin
     participant AuthAPI as Auth Controller (/api/auth)
     participant AuthMgr as Auth Security Manager
     participant DB as SQLite DB
@@ -331,7 +331,7 @@ sequenceDiagram
         AuthAPI->>DB: Query user & verify password_hash (PBKDF2)
         DB-->>AuthAPI: User record (is_platform_admin, active_tenant_id)
         AuthAPI->>DB: Create session token & store in sessions table
-        AuthAPI-->>Web: Set HTTP-only Cookie (`vraja_session_token`) & Return User DTO
+        AuthAPI-->>Web: Set HTTP-only Cookie (`vajra_session_token`) & Return User DTO
     end
 
     Admin->>Web: Navigate to Protected Dashboard

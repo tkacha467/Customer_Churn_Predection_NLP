@@ -1,4 +1,4 @@
-name: VRAJA AI Enterprise CI & Security Validation
+name: VAJRA AI Enterprise CI & Security Validation
 
 'on':
   push:
@@ -62,7 +62,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install --no-deps --no-build-isolation -e .
-          python -c "import site, pathlib; (pathlib.Path(site.getsitepackages()[0]) / 'vraja_backend_alias.pth').write_text('import backend._compat; backend._compat.install_backend_alias()\n', encoding='utf-8')"
+          python -c "import site, pathlib; (pathlib.Path(site.getsitepackages()[0]) / 'vajra_backend_alias.pth').write_text('import backend._compat; backend._compat.install_backend_alias()\n', encoding='utf-8')"
           pip install pytest pytest-cov httpx playwright
           python -m playwright install --with-deps chromium
 
@@ -147,7 +147,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install --no-deps --no-build-isolation -e .
-          python -c "import site, pathlib; (pathlib.Path(site.getsitepackages()[0]) / 'vraja_backend_alias.pth').write_text('import backend._compat; backend._compat.install_backend_alias()\n', encoding='utf-8')"
+          python -c "import site, pathlib; (pathlib.Path(site.getsitepackages()[0]) / 'vajra_backend_alias.pth').write_text('import backend._compat; backend._compat.install_backend_alias()\n', encoding='utf-8')"
           pip install pytest pytest-cov httpx playwright
           python -m playwright install --with-deps chromium
 

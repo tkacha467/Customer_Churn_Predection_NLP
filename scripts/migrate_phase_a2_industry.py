@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VRAJA AI — Phase A2 Additive Industry Migration Script
+VAJRA AI — Phase A2 Additive Industry Migration Script
 Adds optional `industry_id` column to `tenants` table idempotently.
 
 SAFETY DIRECTIVE:

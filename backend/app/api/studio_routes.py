@@ -1,6 +1,6 @@
 """
 FastAPI Routes for Product A Dynamic Multi-Industry Review UI Studio (INTERNAL PLATFORM ADMIN ONLY).
-Exclusively accessible to authorized Vraja AI super administrators (`require_platform_admin`).
+Exclusively accessible to authorized Vajra AI super administrators (`require_platform_admin`).
 Allows internal administrators to browse the 15+ category / 45+ template catalog,
 select a client business profile, upload/replace/remove logo & cover photographs (with crop/position),
 customize branding & layout, preview live, save drafts, restore defaults, and publish.

@@ -1,5 +1,5 @@
 """
-Hostile Security & Boundary Verification Suite for ChurnLens / Vraja SaaS Architecture.
+Hostile Security & Boundary Verification Suite for ChurnLens / Vajra SaaS Architecture.
 Simulates attack scenarios:
 - Ordinary owner arbitrary tenant creation attempts.
 - Cross-tenant read, update, and deletion attacks.

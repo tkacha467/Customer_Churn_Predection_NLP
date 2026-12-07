@@ -68,7 +68,7 @@ def client(tmp_path, monkeypatch):
     u_owner = store.create_user("owner@testcafe.com", hash_password("Password123!"), display_name="Cafe Owner")
     store.add_membership(u_owner["id"], "tenant_cafe", role="owner")
     
-    u_admin = store.create_user("admin@vraja.ai", hash_password("AdminPass123!"), display_name="Vraja Admin", is_platform_admin=True)
+    u_admin = store.create_user("admin@vajra.ai", hash_password("AdminPass123!"), display_name="Vajra Admin", is_platform_admin=True)
     
     with TestClient(app) as test_client:
         test_client.u_owner = u_owner

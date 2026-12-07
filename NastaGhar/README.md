@@ -1,6 +1,6 @@
 # NastaGhar Frontend & Review System (Product A)
 
-This directory contains the customer-facing Review Assistant experience, restaurant ambience presentation, and restaurant owner portal for **VRAJA AI / NastaGhar**.
+This directory contains the customer-facing Review Assistant experience, restaurant ambience presentation, and restaurant owner portal for **VAJRA AI / NastaGhar**.
 
 ## Key Features (Product A Customer Experience)
 

@@ -1,5 +1,5 @@
 """
-Automated Test Suite for VRAJA AI Phase A2: Multi-Industry Registry and API Integration.
+Automated Test Suite for VAJRA AI Phase A2: Multi-Industry Registry and API Integration.
 
 Verifies:
 1. Canonical Industry Registry integrity (9 active industries + unclassified + restricted healthcare).

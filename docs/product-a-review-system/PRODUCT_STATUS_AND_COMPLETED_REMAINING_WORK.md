@@ -55,7 +55,7 @@ The following capabilities are 100% implemented, integrated end-to-end, and veri
 
 ### 2.2 Owner Portal & Analytics Control Plane
 - **RBAC Authentication & Rate Limiting:**
-  - Cookie-based authentication (`vraja_session_token`) enforcing tenant ownership. In-memory login rate limiter (5 attempts/min) protects against brute-force attacks.
+  - Cookie-based authentication (`vajra_session_token`) enforcing tenant ownership. In-memory login rate limiter (5 attempts/min) protects against brute-force attacks.
   - *Evidence:* `Backend/app/core/auth/auth.py`.
 - **NPS & Telemetry Funnel Dashboard:**
   - Real-time KPI cards: Average Star Rating, Net Promoter Score (NPS), Positive vs Negative Sentiment ratio, and Conversion Funnel (Views -> Ratings -> Copies -> Google Clicks).
@@ -70,7 +70,7 @@ The following capabilities are 100% implemented, integrated end-to-end, and veri
 ### 2.3 Platform Administration & Template Management
 - **Multi-Tenant Administration:**
   - Platform directory to register new businesses, toggle active/suspended status, and manage module entitlements.
-  - *Evidence:* `Backend/app/api/routes.py`, `NastaGhar/frontend/src/components/VrajaAdmin.jsx`.
+  - *Evidence:* `Backend/app/api/routes.py`, `NastaGhar/frontend/src/components/VajraAdmin.jsx`.
 - **Dynamic Template Catalog:**
   - 4 platform industries (Restaurant, Hotel, Salon, Clinic) with 12 seeded templates, including the 4 approved modern restaurant presets (`Classic Bistro`, `Modern Urban`, `Luxury Dining`, `Café & Playful`).
   - *Evidence:* `Backend/app/core/database/template_storage.py`.

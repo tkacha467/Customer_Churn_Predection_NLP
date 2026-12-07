@@ -1,4 +1,4 @@
-# VRAJA AI — Existing Git Changes & Codebase Transition Report
+# VAJRA AI — Existing Git Changes & Codebase Transition Report
 **Audit Date:** October 30, 2026  
 **Repository Branch:** `main`  
 **Current Head Commit:** `bfb8024` (*feat: restructure modular architecture, add Digital Card product, launchers, and tests*)
@@ -45,7 +45,7 @@ The repository underwent a fundamental architectural overhaul transitioning from
 | [`Digital_Card/frontend/src/components/DigitalCard.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Digital_Card/frontend/src/components/DigitalCard.jsx) | Public Digital Business Card UI, vCard generator, PDF viewer | **Complete** |
 | [`Digital_Card/frontend/src/components/DigitalCardEditor.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Digital_Card/frontend/src/components/DigitalCardEditor.jsx) | Split-screen visual editor with live phone preview and document manager | **Complete** |
 | [`Digital_Card/frontend/src/lib/appearancePresets.js`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Digital_Card/frontend/src/lib/appearancePresets.js) | Pre-designed background styling themes | **Complete** |
-| [`NastaGhar/frontend/src/components/VrajaAdmin.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VrajaAdmin.jsx) | Superadmin console for tenant creation and entitlement management | **Complete** |
+| [`NastaGhar/frontend/src/components/VajraAdmin.jsx`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VajraAdmin.jsx) | Superadmin console for tenant creation and entitlement management | **Complete** |
 | [`Backend/app/api/document_storage.py`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Backend/app/api/document_storage.py) | Tenant-isolated disk storage engine with PDF signature validation | **Complete** |
 | [`Backend/app/core/database/storage.py`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/Backend/app/core/database/storage.py) | Complete relational SQLite engine (8 tables, WAL mode, migrations) | **Complete** |
 | [`start_digital_card.bat`](file:///Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP/start_digital_card.bat) | Windows launcher for Digital Card frontend + API | **Complete** |
@@ -68,7 +68,7 @@ The repository underwent a fundamental architectural overhaul transitioning from
 ### 4.2 Retired / Deleted Legacy Files
 - `api/README.md`, `api/review_assistant/__init__.py`, `api/review_assistant/routes.py`, `api/review_assistant/storage.py`: Safely retired in favor of authoritative `Backend/app/` structure.
 - `scripts/create_tenant_owner.py`: Replaced by authoritative `Project_Files/Scripts/create_tenant_owner.py`.
-- Duplicate root PDF: `VRAJA_AI_Credentials_and_URL_Directory.pdf` was removed from the root to eliminate duplication with `Project_Files/Docs/`.
+- Duplicate root PDF: `VAJRA_AI_Credentials_and_URL_Directory.pdf` was removed from the root to eliminate duplication with `Project_Files/Docs/`.
 
 ---
 

@@ -1,5 +1,5 @@
 """
-VRAJA AI — Product A CSTO Session Lifecycle & Security Test Suite
+VAJRA AI — Product A CSTO Session Lifecycle & Security Test Suite
 Phase 1.1 Complete Architecture & Implementation Verification
 
 Covers:
@@ -97,7 +97,7 @@ def test_csto_public_config_does_not_issue_session_or_cookie():
     data = res.json()
     assert data.get("customer_session") is None
     # No customer cookie issued
-    assert "vraja_customer_session" not in res.cookies
+    assert "vajra_customer_session" not in res.cookies
 
 def test_csto_authoritative_session_issuance_without_cookies():
     """Authoritative issuance exclusively at POST /api/reviews/session with header token transport."""
@@ -108,7 +108,7 @@ def test_csto_authoritative_session_issuance_without_cookies():
     assert 235 <= data["expires_in"] <= 240
     assert data["customer_session_token"] is not None
     # Zero customer cookie transport
-    assert "vraja_customer_session" not in res.cookies
+    assert "vajra_customer_session" not in res.cookies
 
 def test_csto_multi_tab_isolation_with_dedicated_header(monkeypatch):
     """

@@ -1,5 +1,5 @@
 """
-VRAJA AI — SEC-04 Distributed Login Security Test Suite
+VAJRA AI — SEC-04 Distributed Login Security Test Suite
 Adversarial verification of centralized Valkey/Redis shared security state:
 - Multi-worker atomic rate limiting and composite pair cooldowns
 - Distributed brute-force risk tracking across dynamic IP pools

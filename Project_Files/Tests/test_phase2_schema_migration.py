@@ -2,7 +2,7 @@
 Comprehensive Automated Test Suite for Phase 2 Subpart 2B
 Schema Migration, Data Reconciliation, Conflict Auditing, and Transaction Invariants.
 
-Fulfills all 15 test scenarios specified in VRAJA AI Phase 2 Specification Revision 2.7.
+Fulfills all 15 test scenarios specified in VAJRA AI Phase 2 Specification Revision 2.7.
 All tests operate strictly against temporary isolated SQLite databases.
 """
 
@@ -312,18 +312,18 @@ def test_04_whitespace_equivalence_and_normalization(fresh_synthetic_db):
     # Insert tenant with leading/trailing whitespace and NULL description
     con.execute("""
         INSERT INTO tenants (id, business_name, category, branch, description, created_at, updated_at)
-        VALUES ('ws_test', '  VRAJA AI  ', '   ', 'Downtown', NULL, ?, ?);
+        VALUES ('ws_test', '  VAJRA AI  ', '   ', 'Downtown', NULL, ?, ?);
     """, (now, now))
 
     # Insert pre-migration profile with trimmed name and empty category
     con.execute("""
         INSERT INTO business_profiles (tenant_id, display_name, category, created_at, updated_at)
-        VALUES ('ws_test', 'VRAJA AI', '', ?, ?);
+        VALUES ('ws_test', 'VAJRA AI', '', ?, ?);
     """, (now, now))
 
     run_subpart_2b_migration(con)
 
-    # Assert 0 conflicts created between "  VRAJA AI  " and "VRAJA AI", or whitespace and empty
+    # Assert 0 conflicts created between "  VAJRA AI  " and "VAJRA AI", or whitespace and empty
     conflicts = con.execute("SELECT * FROM migration_conflicts WHERE tenant_id = 'ws_test';").fetchall()
     assert len(conflicts) == 0, f"Expected 0 conflicts for whitespace-equivalent records, got: {conflicts}"
 

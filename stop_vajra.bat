@@ -70,4 +70,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
 echo.
 echo  All VAJRA AI unified services stopped.
 echo.
-pause
+if not "%VAJRA_NO_PAUSE%"=="1" pause

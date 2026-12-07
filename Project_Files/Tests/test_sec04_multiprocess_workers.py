@@ -1,5 +1,5 @@
 """
-VRAJA AI — SEC-04 Genuine Multi-Process Shared Security State Verification.
+VAJRA AI — SEC-04 Genuine Multi-Process Shared Security State Verification.
 
 Adversarial test suite executing across independent operating-system processes:
 - Spawns true OS processes using multiprocessing.get_context("spawn")

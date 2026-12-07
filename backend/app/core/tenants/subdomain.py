@@ -1,5 +1,5 @@
 """
-Subdomain Resolution & Product Readiness Module for VRAJA AI.
+Subdomain Resolution & Product Readiness Module for VAJRA AI.
 Implements RFC 1123 compliant tenant slug extraction, host header security filtering,
 trusted proxy handling, and multi-tenant product readiness verification.
 """
@@ -41,7 +41,7 @@ RESERVED_SUBDOMAINS: Set[str] = {
 }
 
 DEFAULT_PLATFORM_DOMAINS: Set[str] = {
-    "vrajaai.com",
+    "vajraai.com",
     "lvh.me",
     "localhost",
 }
@@ -153,7 +153,7 @@ def extract_tenant_slug_from_host(
     for pd in domains:
         pd = pd.lower()
         if hostname == pd:
-            # Apex platform domain (e.g. vrajaai.com or lvh.me) -> not a tenant subdomain
+            # Apex platform domain (e.g. vajraai.com or lvh.me) -> not a tenant subdomain
             return None
         if hostname.endswith("." + pd):
             prefix = hostname[: -len("." + pd)]

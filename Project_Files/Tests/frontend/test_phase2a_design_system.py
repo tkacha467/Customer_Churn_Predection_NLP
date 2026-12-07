@@ -74,7 +74,7 @@ def test_phase2a_02_sidebar_destinations_and_svg_integration():
     assert "handleTabClick('reviews-setup')" not in content
 
     # No duplicate visible Product B button
-    assert 'button type="button" className="vraja-nav-item" onClick={() => handleTabClick(\'card-editor\')}' not in content
+    assert 'button type="button" className="vajra-nav-item" onClick={() => handleTabClick(\'card-editor\')}' not in content
     # Entitlement guard container preserved
     assert 'data-product="DIGITAL BUSINESS CARD"' in content
 
@@ -86,8 +86,8 @@ def test_phase2a_03_header_actions_and_studio_launcher():
     content = header_file.read_text(encoding="utf-8")
 
     assert "EyeIcon" in content
-    assert "vraja-portal-breadcrumbs" in content
-    assert "vraja-header-role-pill" in content
+    assert "vajra-portal-breadcrumbs" in content
+    assert "vajra-header-role-pill" in content
     assert "Card Studio ↗" not in content
     assert "Preview Review Flow" in content
     assert "Preview Digital Card" in content
@@ -100,17 +100,17 @@ def test_phase2a_04_css_tokens_and_focus_visible():
     content = css_file.read_text(encoding="utf-8")
 
     # Brand tokens
-    assert "--vraja-canvas: #F5F3EC" in content
-    assert "--vraja-deep-emerald: #174D3A" in content
-    assert "--vraja-muted-gold: #C6A66B" in content
-    assert "--vraja-forest-charcoal: #26352D" in content
-    assert "--vraja-pure-white: #FFFFFF" in content
-    assert "--vraja-soft-sage: #DCE5DD" in content
+    assert "--vajra-canvas: #F5F3EC" in content
+    assert "--vajra-deep-emerald: #174D3A" in content
+    assert "--vajra-muted-gold: #C6A66B" in content
+    assert "--vajra-forest-charcoal: #26352D" in content
+    assert "--vajra-pure-white: #FFFFFF" in content
+    assert "--vajra-soft-sage: #DCE5DD" in content
 
     # Accessibility & focus states
     assert ".sr-only" in content
     assert ":focus-visible" in content
-    assert "--vraja-focus-ring" in content
+    assert "--vajra-focus-ring" in content
 
     # Responsive breakpoints
     assert "@media (max-width: 1024px)" in content

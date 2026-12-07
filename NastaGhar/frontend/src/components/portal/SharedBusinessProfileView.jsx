@@ -201,23 +201,23 @@ export function SharedBusinessProfileView() {
   const activeLogoEndpoint = `/api/businesses/${encodeURIComponent(businessId)}/shared-profile/logo?t=${logoTimestamp}`;
 
   return (
-    <div className="vraja-portal-view-container">
+    <div className="vajra-portal-view-container">
       {/* Top Header & Save Actions */}
-      <div className="vraja-view-header-with-actions">
+      <div className="vajra-view-header-with-actions">
         <div className="header-info">
-          <h1 className="vraja-view-title">Shared Business Profile</h1>
-          <p className="vraja-view-subtitle">
+          <h1 className="vajra-view-title">Shared Business Profile</h1>
+          <p className="vajra-view-subtitle">
             Authoritative common business identity across Google Review Manager and Digital Business Card.
           </p>
         </div>
 
         <div className="header-actions">
-          {isDirty && <span className="vraja-dirty-pill">● Unsaved Changes</span>}
+          {isDirty && <span className="vajra-dirty-pill">● Unsaved Changes</span>}
 
           {!isReadOnly && (
             <button
               type="button"
-              className="vraja-save-profile-btn"
+              className="vajra-save-profile-btn"
               onClick={handleSaveProfile}
               disabled={isSaving || !isDirty}
             >
@@ -236,7 +236,7 @@ export function SharedBusinessProfileView() {
 
       {/* Read-Only Mode Banner */}
       {isReadOnly && (
-        <div className="vraja-readonly-notice" role="alert">
+        <div className="vajra-readonly-notice" role="alert">
           <span className="notice-icon">🔒</span>
           <div className="notice-content">
             <strong>Read-Only Mode:</strong> Signed in as <em>{activeTenant?.role?.toUpperCase()}</em>.
@@ -247,21 +247,21 @@ export function SharedBusinessProfileView() {
 
       {/* Alerts */}
       {saveSuccess && (
-        <div className="vraja-portal-alert success" role="status">
+        <div className="vajra-portal-alert success" role="status">
           ✓ {saveSuccess}
         </div>
       )}
       {saveError && (
-        <div className="vraja-portal-alert error" role="alert">
+        <div className="vajra-portal-alert error" role="alert">
           ⚠️ {saveError}
         </div>
       )}
 
-      <form onSubmit={handleSaveProfile} className="vraja-profile-grid-form">
+      <form onSubmit={handleSaveProfile} className="vajra-profile-grid-form">
         {/* -------------------------------------------------------------
          * Section 1: Shared Logo Management
          * ----------------------------------------------------------- */}
-        <div className="vraja-profile-section-card logo-card">
+        <div className="vajra-profile-section-card logo-card">
           <div className="section-header">
             <span className="section-icon">🖼️</span>
             <div>
@@ -303,7 +303,7 @@ export function SharedBusinessProfileView() {
               {!isReadOnly && (
                 <button
                   type="button"
-                  className="vraja-upload-logo-btn"
+                  className="vajra-upload-logo-btn"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploadingLogo}
                 >
@@ -331,7 +331,7 @@ export function SharedBusinessProfileView() {
         {/* -------------------------------------------------------------
          * Section 2: Business Core Identity
          * ----------------------------------------------------------- */}
-        <div className="vraja-profile-section-card">
+        <div className="vajra-profile-section-card">
           <div className="section-header">
             <span className="section-icon">🏢</span>
             <div>
@@ -414,7 +414,7 @@ export function SharedBusinessProfileView() {
         {/* -------------------------------------------------------------
          * Section 3: Contact Coordinates
          * ----------------------------------------------------------- */}
-        <div className="vraja-profile-section-card">
+        <div className="vajra-profile-section-card">
           <div className="section-header">
             <span className="section-icon">📞</span>
             <div>
@@ -468,7 +468,7 @@ export function SharedBusinessProfileView() {
         {/* -------------------------------------------------------------
          * Section 4: Location & Operating Hours
          * ----------------------------------------------------------- */}
-        <div className="vraja-profile-section-card">
+        <div className="vajra-profile-section-card">
           <div className="section-header">
             <span className="section-icon">📍</span>
             <div>
@@ -522,7 +522,7 @@ export function SharedBusinessProfileView() {
         {/* -------------------------------------------------------------
          * Section 5: Operational Timezone
          * ----------------------------------------------------------- */}
-        <div className="vraja-profile-section-card">
+        <div className="vajra-profile-section-card">
           <div className="section-header">
             <span className="section-icon">🕒</span>
             <div>

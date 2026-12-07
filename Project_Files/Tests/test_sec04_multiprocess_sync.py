@@ -205,6 +205,8 @@ def run_worker_process(target_func, args, timeout: float = 10.0) -> dict:
 @pytest.fixture(autouse=True)
 def clean_valkey_keys():
     """Flushes Valkey authentication keys before and after every test."""
+    prev_redis_url = os.environ.get("REDIS_URL")
+    prev_hmac_secret = os.environ.get("SECURITY_HMAC_SECRET")
     os.environ["REDIS_URL"] = TEST_REDIS_URL
     os.environ["SECURITY_HMAC_SECRET"] = TEST_HMAC_SECRET
     reset_redis_client()
@@ -217,15 +219,25 @@ def clean_valkey_keys():
         loop.run_until_complete(close_redis_client())
         loop.close()
 
-    yield
-
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
     try:
-        loop.run_until_complete(SecurityStore.clear_all_security_keys())
+        yield
     finally:
-        loop.run_until_complete(close_redis_client())
-        loop.close()
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            loop.run_until_complete(SecurityStore.clear_all_security_keys())
+        finally:
+            loop.run_until_complete(close_redis_client())
+            loop.close()
+        if prev_redis_url is None:
+            os.environ.pop("REDIS_URL", None)
+        else:
+            os.environ["REDIS_URL"] = prev_redis_url
+        if prev_hmac_secret is None:
+            os.environ.pop("SECURITY_HMAC_SECRET", None)
+        else:
+            os.environ["SECURITY_HMAC_SECRET"] = prev_hmac_secret
+        reset_redis_client()
 
 
 # ==============================================================================

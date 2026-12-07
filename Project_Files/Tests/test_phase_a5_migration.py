@@ -1,5 +1,5 @@
 """
-Automated Test Suite for VRAJA AI Phase A5: Explicit review_sessions Database Migration.
+Automated Test Suite for VAJRA AI Phase A5: Explicit review_sessions Database Migration.
 
 Validates:
 1. Migration on a temporary database creates table and indexes.

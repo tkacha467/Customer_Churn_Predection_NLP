@@ -1,5 +1,5 @@
 """
-VRAJA AI — Security Shield Platform API Endpoints.
+VAJRA AI — Security Shield Platform API Endpoints.
 Provides platform administrators with real-time security telemetry, incident management,
 audit event inspection, outbox controls, synthetic test alert verification, and database integrity checks.
 All endpoints strictly require active platform administrator authorization.

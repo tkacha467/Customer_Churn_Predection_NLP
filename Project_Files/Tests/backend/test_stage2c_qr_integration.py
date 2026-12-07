@@ -1,11 +1,11 @@
 """
-Stage 2C Integration Test Suite: Product C (QR System) Integration into VRAJA AI.
+Stage 2C Integration Test Suite: Product C (QR System) Integration into VAJRA AI.
 Tests:
 1. QRServiceClient canonical slug resolution and strict validation.
 2. QRServiceClient destination URL builder (RFC 1123, product paths, dev/prod schemes).
 3. M2M client operations (allocate, list, deactivate, reassign, asset streaming).
 4. Error translation (401/403, 404, 422, 503 inventory, network timeout).
-5. VRAJA AI API endpoints (/api/tenants/{tenant_id}/qr/...).
+5. VAJRA AI API endpoints (/api/tenants/{tenant_id}/qr/...).
 6. Auto-provisioning on first demand for Digital Card and Review QR.
 7. Cross-tenant isolation and security enforcement.
 8. Tenant suspension and entitlement revocation deactivation hooks.
@@ -92,29 +92,29 @@ class TestSlugResolutionAndUrlBuilder:
         url = QRServiceClient.build_destination_url(
             tenant_slug="nastaghar",
             product_type="review_manager",
-            platform_domain="vrajaai.com",
+            platform_domain="vajraai.com",
             force_https=True,
         )
-        assert url == "https://nastaghar.vrajaai.com/review"
+        assert url == "https://nastaghar.vajraai.com/review"
 
     def test_build_destination_url_review_manager_with_table(self):
         url = QRServiceClient.build_destination_url(
             tenant_slug="nastaghar",
             product_type="review_manager",
             table_number="Table 12",
-            platform_domain="vrajaai.com",
+            platform_domain="vajraai.com",
             force_https=True,
         )
-        assert url == "https://nastaghar.vrajaai.com/review?table=Table+12"
+        assert url == "https://nastaghar.vajraai.com/review?table=Table+12"
 
     def test_build_destination_url_digital_card(self):
         url = QRServiceClient.build_destination_url(
             tenant_slug="nastaghar",
             product_type="digital_card",
-            platform_domain="vrajaai.com",
+            platform_domain="vajraai.com",
             force_https=True,
         )
-        assert url == "https://nastaghar.vrajaai.com/card"
+        assert url == "https://nastaghar.vajraai.com/card"
 
     def test_build_destination_url_dev_scheme_default(self):
         url = QRServiceClient.build_destination_url(
@@ -151,7 +151,7 @@ class TestQRServiceClientOperations:
             "qr_id": "QR-0001",
             "token": "tok_abc123",
             "redirect_url": "http://mock-qr:8001/q/tok_abc123",
-            "destination_url": "https://nastaghar.vrajaai.com/review",
+            "destination_url": "https://nastaghar.vajraai.com/review",
             "business_name": "Nasta Ghar",
             "tenant_id": "nastaghar",
             "product_type": "review_manager",
@@ -168,7 +168,7 @@ class TestQRServiceClientOperations:
             res = await client.allocate_qr_async(
                 tenant_slug="nastaghar",
                 business_name="Nasta Ghar",
-                destination_url="https://nastaghar.vrajaai.com/review",
+                destination_url="https://nastaghar.vajraai.com/review",
                 product_type="review_manager",
             )
             assert res["qr_id"] == "QR-0001"
@@ -233,7 +233,7 @@ class TestQRServiceClientOperations:
                 await client.allocate_qr_async(
                     tenant_slug="nastaghar",
                     business_name="Nasta Ghar",
-                    destination_url="https://nastaghar.vrajaai.com/review",
+                    destination_url="https://nastaghar.vajraai.com/review",
                     product_type="review_manager",
                 )
 
@@ -264,7 +264,7 @@ class TestQRServiceClientOperations:
                 await client.allocate_qr_async(
                     tenant_slug="nastaghar",
                     business_name="Nasta Ghar",
-                    destination_url="https://nastaghar.vrajaai.com/review",
+                    destination_url="https://nastaghar.vajraai.com/review",
                     product_type="review_manager",
                 )
 
@@ -282,7 +282,7 @@ class TestQRServiceClientOperations:
                 await client.allocate_qr_async(
                     tenant_slug="nastaghar",
                     business_name="Nasta Ghar",
-                    destination_url="https://nastaghar.vrajaai.com/review",
+                    destination_url="https://nastaghar.vajraai.com/review",
                     product_type="review_manager",
                 )
 
@@ -294,15 +294,15 @@ class TestQRServiceClientOperations:
                 await client.allocate_qr_async(
                     tenant_slug="nastaghar",
                     business_name="Nasta Ghar",
-                    destination_url="https://nastaghar.vrajaai.com/review",
+                    destination_url="https://nastaghar.vajraai.com/review",
                     product_type="review_manager",
                 )
 
 
 # ==============================================================================
-# 3. VRAJA AI API ENDPOINTS INTEGRATION TESTS
+# 3. VAJRA AI API ENDPOINTS INTEGRATION TESTS
 # ==============================================================================
-class TestVrajaAIQREndpoints:
+class TestVajraAIQREndpoints:
 
     def test_get_card_qr_asset_success(self, client):
         fake_png = b"\x89PNG\r\n\x1a\nfake_image_bytes"
@@ -338,7 +338,7 @@ class TestVrajaAIQREndpoints:
             "qr_id": "QR-0010",
             "token": "tok_card_001",
             "redirect_url": "http://qr.local/q/tok_card_001",
-            "destination_url": "https://nastaghar.vrajaai.com/card",
+            "destination_url": "https://nastaghar.vajraai.com/card",
             "status": "active",
         }
 
@@ -433,7 +433,7 @@ class TestVrajaAIQREndpoints:
     def test_list_tenant_qrs_platform_admin_access(self, client, test_db_path):
         """Verifies platform admin can list any tenant's QR codes."""
         store, _ = test_db_path
-        u_admin = store.create_user("admin@vrajaai.com", hash_password("pass"), "Platform Admin", is_platform_admin=1)
+        u_admin = store.create_user("admin@vajraai.com", hash_password("pass"), "Platform Admin", is_platform_admin=1)
         sess_admin = make_session(u_admin["id"], "default_business")
 
         store.upsert_tenant({"id": "tenant_c", "slug": "tenantc", "business_name": "Tenant C", "status": "active"})
@@ -458,7 +458,7 @@ class TestVrajaAIQREndpoints:
             "qr_id": "QR-0088",
             "token": "tok_alloc_88",
             "redirect_url": "http://qr/q/tok_alloc_88",
-            "destination_url": "https://nastaghar.vrajaai.com/review?table=Table+7",
+            "destination_url": "https://nastaghar.vajraai.com/review?table=Table+7",
             "business_name": "Nasta Ghar",
             "tenant_id": "nastaghar",
             "product_type": "review_manager",

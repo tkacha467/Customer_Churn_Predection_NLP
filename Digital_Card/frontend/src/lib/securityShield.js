@@ -1,5 +1,5 @@
 /**
- * VRAJA AI — Product B Client-Side Security Shield
+ * VAJRA AI — Product B Client-Side Security Shield
  * Enterprise client-hardening against unauthorized DevTools inspection,
  * DOM tampering, source viewing, frame hijacking, and console snooping.
  */

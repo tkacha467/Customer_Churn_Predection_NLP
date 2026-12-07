@@ -1,4 +1,4 @@
-# VRAJA AI — Stage 2C.1 Independent Integration Audit
+# VAJRA AI — Stage 2C.1 Independent Integration Audit
 ## Forensic Security, Architectural Integrity & Demonstration Readiness Report
 
 **Document Version:** 1.0.0  
@@ -27,7 +27,7 @@
 | **Frontend Production Builds** | **ZERO ERRORS** | **ZERO ERRORS** |
 
 ### Summary Statement
-The core integration between VRAJA AI and Product C successfully accomplishes its primary objective: **dynamic QR generation, gateway token resolution (`/q/{token}`), temporary 302 redirection, and scan event telemetry without duplicating the QR engine.** 
+The core integration between VAJRA AI and Product C successfully accomplishes its primary objective: **dynamic QR generation, gateway token resolution (`/q/{token}`), temporary 302 redirection, and scan event telemetry without duplicating the QR engine.** 
 
 The system is **fully functional and approved for the upcoming 2-day live restaurant demonstration** under the condition that Product C is actively running as an upstream service. However, commercial production deployment is **gated** by three specific security and architectural findings documented below (variable shadowing in `/qr/list`, silent client-side fallback to direct URLs in Product B, and unauthenticated inventory auto-allocation on GET `/review-asset`).
 
@@ -36,7 +36,7 @@ The system is **fully functional and approved for the upcoming 2-day live restau
 ## 2. Audit Scope
 
 The audit was conducted strictly in read-only mode across both repositories:
-1. **VRAJA AI Main Platform:**
+1. **VAJRA AI Main Platform:**
    - M2M Client: `backend/app/core/qr/qr_client.py`
    - QR API Routes: `backend/app/api/qr_routes.py`
    - Tenant Lifecycle & Storage: `backend/app/core/database/storage.py`, `backend/app/api/routes.py`
@@ -74,9 +74,9 @@ The audit was conducted strictly in read-only mode across both repositories:
    - Empty/Whitespace tenant ID: Fails closed with `QRValidationError` (VERIFIED).
 4. **Destination URL Binding:**
    - Destination URLs generated via `build_destination_url()` strictly conform to RFC 1123 hostname standards:
-     - Review Manager: `https://nastaghar.vrajaai.com/review` (or `http://nastaghar.lvh.me/review` in dev).
-     - Dining Standee: `https://nastaghar.vrajaai.com/review?table=Table+5`.
-     - Digital Card: `https://stargym.vrajaai.com/card`.
+     - Review Manager: `https://nastaghar.vajraai.com/review` (or `http://nastaghar.lvh.me/review` in dev).
+     - Dining Standee: `https://nastaghar.vajraai.com/review?table=Table+5`.
+     - Digital Card: `https://stargym.vajraai.com/card`.
    - Multi-level subdomains (e.g. `nastaghar.evil.com`) and invalid products fail closed with `QRValidationError`.
 
 ---
@@ -146,7 +146,7 @@ The audit was conducted strictly in read-only mode across both repositories:
 1. **Suspension Trigger:** When `upsert_tenant()` or `PATCH /platform/tenants/{business_id}/status` sets `status="inactive"`, `QRServiceClient.deactivate_qrs(tenant_slug)` is immediately invoked.
 2. **Product C Transition:** Product C sets `QRCode.status = QRStatus.DISABLED`.
 3. **Gateway Protection:** Product C's scanning gateway (`/q/{token}`) checks `qr.status`. When `DISABLED`, it serves `DISABLED_HTML` (HTTP 200 with notice "This QR code has been disabled") and **strictly terminates redirection**.
-4. **Platform Direct Access Protection:** Direct access to `https://{slug}.vrajaai.com/review` or `/card` throws `TenantInactiveError` (HTTP 403 Forbidden). Both paths fail closed.
+4. **Platform Direct Access Protection:** Direct access to `https://{slug}.vajraai.com/review` or `/card` throws `TenantInactiveError` (HTTP 403 Forbidden). Both paths fail closed.
 5. **Entitlement Revocation:** When an entitlement (e.g. `digital_card`) is removed from a tenant via `PATCH /platform/tenants/{business_id}/entitlements`, product-filtered deactivation (`product_type="digital_card"`) is triggered.
 6. **No Blind Reactivation:** Re-enabling a tenant (`status="active"`) does **not** blindly reactivate previously deactivated QRs. They remain disabled until explicitly reassigned or allocated.
 7. **Resilience Gap (FINDING REL-01):** If Product C is unreachable during tenant suspension, the exception is logged to logger (`logger.warning`), but there is no outbox table or background retry queue to replay the deactivation when Product C recovers.
@@ -216,7 +216,7 @@ The audit was conducted strictly in read-only mode across both repositories:
 1. **Redirection Status:** Product C uses `RedirectResponse(url=qr.current_destination, status_code=302)`. HTTP 302 (Found) is mathematically required for dynamic QR redirection so mobile browsers do not permanently cache targets.
 2. **Scan Telemetry:** Product C writes an immutable `QRScanEvent` record containing `qr_code_id`, `result_type`, `user_agent`, and `ip_address` prior to emitting the 302 response.
 3. **Dev vs Prod Destination Matching:**
-   - Production whitelists enforce `HTTPS` and `*.vrajaai.com`.
+   - Production whitelists enforce `HTTPS` and `*.vajraai.com`.
    - Development whitelists allow `HTTP` for `lvh.me` and `localhost`.
    - Direct IP addresses (e.g. `127.0.0.1` or raw cloud IPs) are rejected by `destination_validator.py`.
 
@@ -283,7 +283,7 @@ The demonstration runbook is confirmed:
    source venv/bin/activate
    uvicorn app.main:app --port 8001
    ```
-2. **Prerequisite:** Start VRAJA AI Main Platform on port 8000:
+2. **Prerequisite:** Start VAJRA AI Main Platform on port 8000:
    ```bash
    cd "/Volumes/D-Drive/Developer/Customer_Churn_Predection_NLP"
    source .venv/bin/activate

@@ -1,5 +1,5 @@
 """
-VRAJA AI Security Shield — Code & Release Integrity Monitor (Phase A6.5).
+VAJRA AI Security Shield — Code & Release Integrity Monitor (Phase A6.5).
 Provides cryptographic integrity verification for application source, static build
 artifacts, and database schema without confusing legitimate customer database row
 modifications with code tampering.

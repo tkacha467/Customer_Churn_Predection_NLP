@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VRAJA AI — Phase A5 Database Migration Script: review_sessions Table
+VAJRA AI — Phase A5 Database Migration Script: review_sessions Table
 Creates the persistent review_sessions table and composite indexes with
 strict safety invariants:
 1. Requires explicit absolute database path (rejects relative paths and missing targets).
@@ -106,8 +106,14 @@ def create_backup(
             created_by_us = True
 
         # Perform hot online SQLite backup (WAL-safe)
-        with sqlite3.connect(str(target_path)) as src, sqlite3.connect(str(backup_file)) as dst:
-            src.backup(dst)
+        src = sqlite3.connect(str(target_path))
+        dst = sqlite3.connect(str(backup_file))
+        try:
+            with src, dst:
+                src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
 
         # Verify and enforce restrictive file permissions on POSIX systems
         if os.name == "posix":
@@ -121,10 +127,14 @@ def create_backup(
                     )
 
         # Verify backup database integrity
-        with sqlite3.connect(str(backup_file)) as chk:
-            integrity = chk.execute("PRAGMA integrity_check").fetchone()[0]
-            if integrity != "ok":
-                raise RuntimeError(f"Backup integrity check failed: {integrity}")
+        chk = sqlite3.connect(str(backup_file))
+        try:
+            with chk:
+                integrity = chk.execute("PRAGMA integrity_check").fetchone()[0]
+                if integrity != "ok":
+                    raise RuntimeError(f"Backup integrity check failed: {integrity}")
+        finally:
+            chk.close()
 
     except Exception as exc:
         if created_by_us and backup_file.exists():
@@ -354,7 +364,7 @@ def run_a5_migration(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="VRAJA AI — Phase A5 review_sessions Database Migration Runner"
+        description="VAJRA AI — Phase A5 review_sessions Database Migration Runner"
     )
     parser.add_argument(
         "--database",

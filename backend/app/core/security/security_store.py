@@ -1,5 +1,5 @@
 """
-VRAJA AI Security Shield — Durable Security Store (Phase A6.1).
+VAJRA AI Security Shield — Durable Security Store (Phase A6.1).
 Isolated SQLite persistence layer for enterprise security audit logs, incidents,
 alert queues, and server-authorized preview sessions.
 

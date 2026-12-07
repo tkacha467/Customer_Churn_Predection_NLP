@@ -1,5 +1,5 @@
 """
-VRAJA AI Security Shield — Core Module (Phase A6).
+VAJRA AI Security Shield — Core Module (Phase A6).
 Enterprise-grade structured security audit event logger, incident manager,
 and alert dispatcher.
 
@@ -103,7 +103,7 @@ class SecurityShield:
 
     def __new__(cls):
         with cls._lock:
-            global_inst = getattr(sys, "_vraja_security_shield_singleton", None)
+            global_inst = getattr(sys, "_vajra_security_shield_singleton", None)
             if global_inst is not None:
                 return global_inst
             if cls._instance is None:
@@ -114,7 +114,7 @@ class SecurityShield:
                 cls._instance._admin_email = "vajra.techworks@gmail.com"
                 cls._instance._store = SecurityStore()
                 cls._instance._mailer = alert_mailer
-            sys._vraja_security_shield_singleton = cls._instance
+            sys._vajra_security_shield_singleton = cls._instance
             return cls._instance
 
     @property

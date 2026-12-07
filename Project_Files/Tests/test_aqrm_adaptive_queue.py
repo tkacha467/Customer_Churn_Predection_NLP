@@ -1,5 +1,5 @@
 """
-VRAJA AI — Product A AQRM (Adaptive Queue & Resource Management) Test Suite.
+VAJRA AI — Product A AQRM (Adaptive Queue & Resource Management) Test Suite.
 
 Covers all Section 24 verification areas:
   1. Centralized ResourceMonitor (CPU/RAM sampling, cgroup v1 & v2, stale/failure conservative fallback, single thread).

@@ -62,12 +62,12 @@ The root `start_app.command` (macOS) and `start_app.bat` (Windows) start the sha
 (cd nastaghar/frontend && npm run lint && npm run build)
 (cd product-b/frontend && npm run lint && npm run build)
 node --experimental-websocket scripts/run_staging_browser_acceptance.mjs
-.venv/bin/python scripts/package_release.py --output /private/tmp/vraja-phase9-release.tar.gz
+.venv/bin/python scripts/package_release.py --output /private/tmp/vajra-phase9-release.tar.gz
 ```
 
 Browser acceptance uses temporary rehearsal data and local services. The release packager refuses to overwrite an existing archive and excludes databases, backups, secrets, customer uploads, and local caches.
 
-## Product A (NastaGhar / Vraja Review Studio) Customer Experience
+## Product A (NastaGhar / Vajra Review Studio) Customer Experience
 
 Product A provides an optimized QR customer review flow:
 - **Automatic Browser Language Detection:** Automatically detects Gujarati (`gu`), Hindi (`hi`), or English (`en`) via `navigator.languages` with English fallback and localized UI strings (zero manual language picker friction).

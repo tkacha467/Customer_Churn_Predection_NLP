@@ -32,12 +32,12 @@ export function PortalHeader({
   const currentTitle = TAB_TITLES[activeTab] || 'Client Portal';
 
   return (
-    <header className="vraja-portal-header">
-      <div className="vraja-header-left-col">
+    <header className="vajra-portal-header">
+      <div className="vajra-header-left-col">
         {/* Mobile menu trigger */}
         <button
           type="button"
-          className="vraja-mobile-nav-toggle"
+          className="vajra-mobile-nav-toggle"
           onClick={onOpenMobileNav}
           aria-label="Open portal navigation"
           data-testid="header-mobile-menu-btn"
@@ -48,7 +48,7 @@ export function PortalHeader({
         </button>
 
         {/* Dynamic Breadcrumbs */}
-        <nav className="vraja-portal-breadcrumbs" aria-label="Breadcrumb">
+        <nav className="vajra-portal-breadcrumbs" aria-label="Breadcrumb">
           <span className="breadcrumb-root">VAJRA AI</span>
           <span className="breadcrumb-sep">/</span>
           <span className="breadcrumb-tenant">
@@ -60,19 +60,19 @@ export function PortalHeader({
         </nav>
       </div>
 
-      <div className="vraja-header-right-col">
+      <div className="vajra-header-right-col">
         {/* Role Badge */}
-        <div className={`vraja-header-role-pill role-${userRole.toLowerCase()}`}>
+        <div className={`vajra-header-role-pill role-${userRole.toLowerCase()}`}>
           <span className="role-dot" />
           <span className="role-text">{userRole}</span>
         </div>
 
         {/* Quick Preview Actions (Rendered strictly for entitled products) */}
-        <div className="vraja-header-quick-actions">
+        <div className="vajra-header-quick-actions">
           {hasEntitlement('review_manager') && (
             <button
               type="button"
-              className="vraja-header-preview-btn btn-review"
+              className="vajra-header-preview-btn btn-review"
               onClick={() => onPreviewReview?.(activeTenant?.id)}
               title="Launch Public Review Experience"
             >
@@ -86,7 +86,7 @@ export function PortalHeader({
           {hasEntitlement('digital_card') && (
             <button
               type="button"
-              className="vraja-header-preview-btn btn-card"
+              className="vajra-header-preview-btn btn-card"
               onClick={() => onPreviewCard?.(activeTenant?.id)}
               title="Launch Public Digital Business Card"
             >

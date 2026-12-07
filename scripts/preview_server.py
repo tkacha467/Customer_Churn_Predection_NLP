@@ -1,5 +1,5 @@
 """
-Standalone preview server for capturing VRAJA AI Client Portal screenshots.
+Standalone preview server for capturing VAJRA AI Client Portal screenshots.
 Serves NastaGhar/frontend/dist and mocks authenticated session & shared-profile endpoints.
 """
 

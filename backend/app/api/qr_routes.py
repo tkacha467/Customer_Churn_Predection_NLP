@@ -1,5 +1,5 @@
 """
-VRAJA AI — QR Integration API Routes.
+VAJRA AI — QR Integration API Routes.
 Exposes tenant QR asset streaming, allocation, inventory query, and lifecycle integration
 by delegating to the standalone Product C (QR System) M2M endpoints.
 
@@ -100,7 +100,7 @@ async def get_digital_card_qr_asset(
                 destination_url=dest_url,
                 product_type="digital_card",
                 idempotency_key=f"auto_card_{canonical_slug}",
-                notes="Auto-allocated via VRAJA AI Digital Card asset request",
+                notes="Auto-allocated via VAJRA AI Digital Card asset request",
             )
             png_bytes = await client.get_card_qr_asset_async(canonical_slug, size=size)
         except QRInventoryExhaustedError:
@@ -162,7 +162,7 @@ async def get_digital_card_qr_info(
                 destination_url=dest_url,
                 product_type="digital_card",
                 idempotency_key=f"auto_card_{canonical_slug}",
-                notes="Auto-allocated via VRAJA AI Digital Card info request",
+                notes="Auto-allocated via VAJRA AI Digital Card info request",
             )
             return {
                 "tenant_id": tenant["id"],

@@ -61,7 +61,7 @@
 
 - **`AdminDesignSystem.css` & `OwnerPortal.jsx`:**
   - Audit showed `OwnerPortal.jsx` uses 0 `.admin-*` selectors, **but** `AdminDesignSystem.css` defines `.tm-*` and `.template-manager-root` classes used by `TemplateManager.jsx` via the global CSS bundle. Therefore `AdminDesignSystem.css` was **preserved** and must not be deleted in Stage 5 without moving its import into `TemplateManager.jsx`.
-- **Large Components (`CustomerReview.jsx`, `OwnerPortal.jsx`, `VrajaAdmin.jsx`, `DigitalCardEditor.jsx`):**
+- **Large Components (`CustomerReview.jsx`, `OwnerPortal.jsx`, `VajraAdmin.jsx`, `DigitalCardEditor.jsx`):**
   - Reviewed responsibilities; preserved existing component boundaries to avoid unnecessary churn in stable Product A/B flows.
 - **Confirmed Unused Files (Deferred to Stage 5 per instructions):**
   - `NastaGhar/frontend/src/components/admin/AdminDesignSystemPrototype.jsx`

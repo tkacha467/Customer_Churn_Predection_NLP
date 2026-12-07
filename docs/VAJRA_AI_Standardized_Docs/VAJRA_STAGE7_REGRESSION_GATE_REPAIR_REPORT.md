@@ -26,7 +26,7 @@
 ## 2. Files Changed and Why
 
 - **`backend/app/core/tenants/business_links.json`** (restored to clean `HEAD` via `git checkout -- backend/app/core/tenants/business_links.json`)
-  - Removed pre-Stage-1 dirty `"status": "removed"` mutations on `test_clinic`, `artisan_coffee`, `cuore_bistro`, `test_cafe`, `vraja_cafe`, etc.
+  - Removed pre-Stage-1 dirty `"status": "removed"` mutations on `test_clinic`, `artisan_coffee`, `cuore_bistro`, `test_cafe`, `vajra_cafe`, etc.
 - **`Project_Files/Tests/api/test_phase_a6_5_1_reconciliation.py`** & **`Project_Files/Tests/api/test_phase_a6_5_2_final_authorization_gate.py`**
   - Added an exact allowlist entry `approved_stage5_deletions = ("D Digital_Card/frontend/src/components/DigitalCardRedesign.css",)` so only the verified Stage 5 deletion (`D`) of that exact file is permitted while preserving all other Product B git-cleanliness checks.
 - **`Project_Files/Tests/test_review_assistant.py`**

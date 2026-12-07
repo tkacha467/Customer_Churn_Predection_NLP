@@ -79,8 +79,8 @@ DEBUG=true
 REVIEW_DB_PATH=Project_Files/Data/nasta-ghar/reviews.sqlite3
 
 # Security & Sessions
-SECRET_KEY=dev_insecure_vraja_review_secret_key_change_in_prod_123456
-SESSION_COOKIE_NAME=vraja_session_token
+SECRET_KEY=dev_insecure_vajra_review_secret_key_change_in_prod_123456
+SESSION_COOKIE_NAME=vajra_session_token
 SESSION_MAX_AGE_SECONDS=604800
 
 # Optional: Google Gemini API Key (If omitted, uses built-in rule generator)
@@ -122,9 +122,9 @@ npm run dev
 - **Tenant Owner Portal:**  
   Toggle "Owner Portal" in header or login at `/owner` (Credentials: `owner@nastaghar.com` / `Owner123!`)
 - **Platform Admin Control Plane:**  
-  Toggle "Vraja Admin" in header (Credentials: `owner@nastaghar.com` / `Owner123!`)
+  Toggle "Vajra Admin" in header (Credentials: `owner@nastaghar.com` / `Owner123!`)
 - **Template Manager:**  
-  Accessible via Vraja Admin -> "Templates" tab.
+  Accessible via Vajra Admin -> "Templates" tab.
 
 ---
 
@@ -183,7 +183,7 @@ python -m pytest Project_Files/Tests/test_review_assistant.py -v
 | `Backend/app/core/auth/auth.py` | Cookie session auth, password hashing, and in-memory rate limiting (5 attempts/min). |
 | `NastaGhar/frontend/src/components/CustomerReview.jsx` | Primary customer review experience: ratings, topic chips, AI generator, Google handoff, private feedback modal. |
 | `NastaGhar/frontend/src/components/OwnerPortal.jsx` | Store owner analytics, telemetry funnels, private feedback tickets, and QR code downloads. |
-| `NastaGhar/frontend/src/components/VrajaAdmin.jsx` | Superadmin console: tenant management, platform metrics, and system controls. |
+| `NastaGhar/frontend/src/components/VajraAdmin.jsx` | Superadmin console: tenant management, platform metrics, and system controls. |
 | `NastaGhar/frontend/src/components/admin/TemplateManager.jsx` | Administrative UI for template library, live interactive preview, and tenant version pinning. |
 
 ---

@@ -115,7 +115,7 @@ def test_outbox_lease_expiry_and_recovery(a6_2_env):
     out_id = store.queue_alert(
         incident_id="inc_lease_test",
         recipient="vajra.techworks@gmail.com",
-        subject="[VRAJA AI SECURITY] Lease Recovery Test",
+        subject="[VAJRA AI SECURITY] Lease Recovery Test",
         body_text="Test body",
         body_html="<p>Test</p>",
         severity="HIGH"

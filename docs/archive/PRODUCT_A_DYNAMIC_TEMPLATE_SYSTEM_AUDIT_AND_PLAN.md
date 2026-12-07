@@ -1,6 +1,6 @@
 # PRODUCT A — DYNAMIC INDUSTRY TEMPLATE MANAGEMENT SYSTEM
 ## PHASE 1: SOURCE AUDIT & ARCHITECTURAL IMPLEMENTATION PLAN
-**Project:** VRAJA AI / NastaGhar (Product A)  
+**Project:** VAJRA AI / NastaGhar (Product A)  
 **Date:** November 13, 2026  
 **Auditor:** Senior Software Architect & Product Reliability Specialist  
 **Repository Branch:** `main` (Working tree clean)
@@ -14,7 +14,7 @@ In strict compliance with the **Absolute Project Protection Rules**:
   - `Digital_Card/` frontend will not be modified or refactored.
   - Shared backend routes for Product B (`/api/business-profile/...`, `/api/documents/...`, `/api/businesses/{id}/card/qr-info`) and database tables (`business_profiles`, `tenant_documents`) will remain completely untouched.
   - Product B automated tests (`Project_Files/Tests/test_profile_and_document_apis.py`) pass 100% and will be rerun as regression safety gates.
-- **Product A (NastaGhar / VRAJA Review Studio)** will receive a database-driven, multi-tenant Dynamic Industry Template Management System.
+- **Product A (NastaGhar / VAJRA Review Studio)** will receive a database-driven, multi-tenant Dynamic Industry Template Management System.
 - **Phase 1 Execution Only:** This audit documents existing capabilities, identified gaps, schema design, API contracts, frontend architecture, and verification plans. **No implementation code has been written.** Implementation will commence only upon explicit user approval.
 
 ---
@@ -26,7 +26,7 @@ In strict compliance with the **Absolute Project Protection Rules**:
 | Area | Current Path | Status & Role |
 |---|---|---|
 | **Product A Customer Frontend** | `NastaGhar/frontend/src/components/CustomerReview.jsx` | Active single-business review UI. Currently toggles between hardcoded NastaGhar branding (`<RestaurantWorld />`) and a minimal emoji card. |
-| **Product A Admin Console** | `NastaGhar/frontend/src/components/VrajaAdmin.jsx` | Platform admin dashboard managing tenants, onboarding, packages, and entitlements. Currently lacks a Template Management section. |
+| **Product A Admin Console** | `NastaGhar/frontend/src/components/VajraAdmin.jsx` | Platform admin dashboard managing tenants, onboarding, packages, and entitlements. Currently lacks a Template Management section. |
 | **Product A Admin Design System** | `NastaGhar/frontend/src/components/admin/` | Contains `AdminHeader`, `AdminSidebar`, `AdminTable`, `AdminModal`, `AdminCard`, `tokens.js`. Reusable for Template Library. |
 | **Product B Frontend (Protected)** | `Digital_Card/frontend/` | **READ-ONLY.** Independent React application on port 5174 for Digital Business Cards. |
 | **Shared FastAPI Backend** | `Backend/app/` | Single entry point `Backend.app.main:app`. Hosts all API routers, database managers, and LLM services. |
@@ -76,7 +76,7 @@ The Product A customer review journey has seven verified features that will be p
 
 ```
                          ┌──────────────────────────────────────────────┐
-                         │              VRAJA Admin UI                  │
+                         │              VAJRA Admin UI                  │
                          │  (Template Library, Versioning, Assignment)  │
                          └──────────────────────┬───────────────────────┘
                                                 │
@@ -319,7 +319,7 @@ Inside `NastaGhar/frontend/src/`:
     - `clinic`: Clean wellness hero.
   - Feeds dynamic industry topics into topic chips while preserving all 7 customer experience features.
 - **`components/admin/TemplateManager.jsx` (New Modular Component):**
-  - Integrated into `VrajaAdmin.jsx`.
+  - Integrated into `VajraAdmin.jsx`.
   - Provides:
     1. **Industry Filter Bar:** Restaurant, Hotel, Salon, Clinic.
     2. **Template Grid:** Cards showing template status, version, and preview trigger.
@@ -337,10 +337,10 @@ Inside `NastaGhar/frontend/src/`:
 4. **API Endpoints:** Implement admin endpoints in `Backend/app/api/template_routes.py` and public endpoint `/api/public/businesses/{business_id}/config` in `Backend/app/api/routes.py`.
 5. **Safety Tests:** Run backend unit tests and Product B regression tests.
 
-### Phase 3: VRAJA Admin Template Management
+### Phase 3: VAJRA Admin Template Management
 1. **Admin UI Component:** Create `NastaGhar/frontend/src/components/admin/TemplateManager.jsx` reusing the existing admin design system (`AdminTable`, `AdminModal`, `AdminBadge`, `AdminHeader`, `AdminSidebar`).
-2. **Tab Integration:** Integrate Template Manager into `VrajaAdmin.jsx` with industry filtering, template library grid, version badge, and interactive preview modal.
-3. **Onboarding Extension:** Extend tenant onboarding and editing in `VrajaAdmin.jsx` to assign an approved industry template during business activation.
+2. **Tab Integration:** Integrate Template Manager into `VajraAdmin.jsx` with industry filtering, template library grid, version badge, and interactive preview modal.
+3. **Onboarding Extension:** Extend tenant onboarding and editing in `VajraAdmin.jsx` to assign an approved industry template during business activation.
 
 ### Phase 4: Product A Customer Frontend Template Renderer
 1. **Dynamic Config Loading:** Adapt `CustomerReview.jsx` to load resolved template config from `GET /api/public/businesses/{business_id}/config`.
@@ -372,7 +372,7 @@ Inside `NastaGhar/frontend/src/`:
 1. `Backend/app/core/database/storage.py` — Register new template tables in `_init_db` (additive, non-destructive).
 2. `Backend/app/api/routes.py` — Add `GET /api/public/businesses/{business_id}/config` and mount template router.
 3. `NastaGhar/frontend/src/components/CustomerReview.jsx` — Connect to dynamic template renderer while preserving 7 core features.
-4. `NastaGhar/frontend/src/components/VrajaAdmin.jsx` — Integrate Template Management tab.
+4. `NastaGhar/frontend/src/components/VajraAdmin.jsx` — Integrate Template Management tab.
 
 ### Files Explicitly Left Untouched:
 - **ALL Product B files:** `Digital_Card/**` (Frontend, clients, configs).

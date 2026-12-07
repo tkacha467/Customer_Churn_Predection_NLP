@@ -302,7 +302,7 @@ def validate_environment_config(env: str | None = None) -> None:
             os.getenv("PRODUCT_A_CUSTOMER_SESSION_SECRET", "").strip()
             or os.getenv("CUSTOMER_SESSION_SECRET", "").strip()
         )
-        if len(customer_secret) < 32 or "dev_" in customer_secret.lower() or "vraja_product_a_customer_session_dev" in customer_secret:
+        if len(customer_secret) < 32 or "dev_" in customer_secret.lower() or "vajra_product_a_customer_session_dev" in customer_secret:
             raise RuntimeError(
                 f"PRODUCT_A_CUSTOMER_SESSION_SECRET must contain at least 32 characters in '{_env}'"
             )

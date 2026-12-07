@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import './index.css';
 import CustomerReview from './components/CustomerReview';
-import VrajaAdmin from './components/VrajaAdmin';
+import VajraAdmin from './components/VajraAdmin';
 import { PortalSessionProvider } from './components/portal/PortalSessionContext';
 import { PortalAuthGate } from './components/portal/PortalAuthGate';
 import { UnifiedClientPortal } from './components/portal/UnifiedClientPortal';
@@ -49,15 +49,15 @@ function App() {
       return pathParts[1].trim();
     }
 
-    // Subdomain resolution (e.g. nastaghar.lvh.me, nastaghar.vrajaai.com)
+    // Subdomain resolution (e.g. nastaghar.lvh.me, nastaghar.vajraai.com)
     const hostname = window.location.hostname.toLowerCase();
     const isIp = /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname === '[::1]';
     if (!isIp && hostname !== 'localhost') {
       const parts = hostname.split('.');
       if (parts.length >= 2) {
         const isLvh = hostname.endsWith('.lvh.me') && parts.length >= 3;
-        const isVraja = hostname.endsWith('.vrajaai.com') && parts.length >= 3;
-        const isSubdomain = isLvh || isVraja || parts.length > 2;
+        const isVajra = hostname.endsWith('.vajraai.com') && parts.length >= 3;
+        const isSubdomain = isLvh || isVajra || parts.length > 2;
 
         if (isSubdomain) {
           const candidate = parts[0].trim().toLowerCase();
@@ -145,7 +145,7 @@ function App() {
   // ─── 0. INTERNAL PLATFORM ADMIN (/admin) ────────────────────────────────────
   if (activeView === 'admin') {
     return (
-      <VrajaAdmin
+      <VajraAdmin
         onNavigateToOwner={(tid) => {
           setBusinessId(tid);
           navigateToView('owner');

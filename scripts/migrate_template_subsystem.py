@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-VRAJA AI — Product A: Dynamic Industry Template Subsystem Database Migration Runner
+VAJRA AI — Product A: Dynamic Industry Template Subsystem Database Migration Runner
 Creates dynamic industry template subsystem tables and seeds default templates idempotently with
 strict safety invariants:
 1. Requires explicit absolute database path (rejects relative paths and missing targets).
@@ -99,8 +99,14 @@ def create_backup(
             backup_file.touch(exist_ok=False)
             created_by_us = True
 
-        with sqlite3.connect(str(target_path)) as src, sqlite3.connect(str(backup_file)) as dst:
-            src.backup(dst)
+        src = sqlite3.connect(str(target_path))
+        dst = sqlite3.connect(str(backup_file))
+        try:
+            with src, dst:
+                src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
 
         if os.name == "posix":
             mode = stat.S_IMODE(os.stat(backup_file).st_mode)
@@ -112,10 +118,14 @@ def create_backup(
                         f"Insecure backup file permissions ({oct(mode)}). Expected 0600."
                     )
 
-        with sqlite3.connect(str(backup_file)) as chk:
-            integrity = chk.execute("PRAGMA integrity_check").fetchone()[0]
-            if integrity != "ok":
-                raise RuntimeError(f"Backup integrity check failed: {integrity}")
+        chk = sqlite3.connect(str(backup_file))
+        try:
+            with chk:
+                integrity = chk.execute("PRAGMA integrity_check").fetchone()[0]
+                if integrity != "ok":
+                    raise RuntimeError(f"Backup integrity check failed: {integrity}")
+        finally:
+            chk.close()
 
     except Exception as exc:
         if created_by_us and backup_file.exists():
@@ -296,7 +306,7 @@ def run_template_migration(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="VRAJA AI — Product A Dynamic Industry Template Database Migration Runner"
+        description="VAJRA AI — Product A Dynamic Industry Template Database Migration Runner"
     )
     parser.add_argument(
         "--database",

@@ -1,5 +1,5 @@
 """
-VRAJA AI Security Shield Package (Phase A6).
+VAJRA AI Security Shield Package (Phase A6).
 Enterprise structured security event logging, incident response,
 and notification pipeline.
 """

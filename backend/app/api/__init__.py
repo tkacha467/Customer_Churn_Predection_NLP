@@ -1,5 +1,5 @@
 """
-Vraja Platform API Package.
+Vajra Platform API Package.
 """
 
 from backend.app.api.routes import router as review_router

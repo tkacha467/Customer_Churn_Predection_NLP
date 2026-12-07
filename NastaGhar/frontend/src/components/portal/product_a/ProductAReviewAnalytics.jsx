@@ -183,12 +183,12 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
   }, [analytics.hourly_distribution]);
 
   return (
-    <div className="vraja-portal-view-container">
-      <div className="vraja-view-header">
+    <div className="vajra-portal-view-container">
+      <div className="vajra-view-header">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h1 className="vraja-view-title">Review Activity & Analytics</h1>
-            <p className="vraja-view-subtitle">
+            <h1 className="vajra-view-title">Review Activity & Analytics</h1>
+            <p className="vajra-view-subtitle">
               Timezone-accurate interaction metrics, engagement patterns, and rating breakdowns.
             </p>
           </div>
@@ -309,7 +309,7 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
                   setStartDateInput(e.target.value);
                   setDateValidationError('');
                 }}
-                className="vraja-input"
+                className="vajra-input"
                 style={{ padding: '6px 10px', fontSize: '13px', borderRadius: '6px', border: '1px solid #D1D5DB' }}
               />
             </div>
@@ -326,7 +326,7 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
                   setEndDateInput(e.target.value);
                   setDateValidationError('');
                 }}
-                className="vraja-input"
+                className="vajra-input"
                 style={{ padding: '6px 10px', fontSize: '13px', borderRadius: '6px', border: '1px solid #D1D5DB' }}
               />
             </div>
@@ -392,7 +392,7 @@ export function ProductAReviewAnalytics({ businessId: propBusinessId, startDate,
         {/* Core Metrics Overview (hidden when API fails to avoid displaying false zeros) */}
         {!errorMsg && (
           <>
-        <div className="vraja-kpi-grid">
+        <div className="vajra-kpi-grid">
           <AdminKpi
             label="QR Sessions Scanned"
             value={analytics.qr_scans || 0}

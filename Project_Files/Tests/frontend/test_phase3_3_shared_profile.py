@@ -1,5 +1,5 @@
 """
-Focused Automated Test Suite for VRAJA AI Phase 3.3:
+Focused Automated Test Suite for VAJRA AI Phase 3.3:
 Shared Business Profile View, Canonical Identity Synchronization,
 Shared Logo Management, and Role-Based Authorization Enforcement.
 """
@@ -130,7 +130,7 @@ def test_env(tmp_path, monkeypatch):
 
     # Platform Admin
     superadmin_user = store.create_user(
-        email="admin@vraja.internal",
+        email="admin@vajra.internal",
         password_hash=hash_password("AdminPass123!"),
         display_name="Platform Superadmin",
         is_active=1,

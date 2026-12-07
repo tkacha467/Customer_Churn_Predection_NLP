@@ -1,4 +1,4 @@
-# VRAJA AI — PRODUCT A (REVIEW STUDIO)
+# VAJRA AI — PRODUCT A (REVIEW STUDIO)
 # RESTAURANT DYNAMIC TEMPLATES: ARCHITECTURAL DESIGN SPECIFICATION
 **Document Version:** 1.0.0 (Design Planning Phase)  
 **Status:** **DESIGN SPECIFICATION ONLY — NO CODE MODIFICATIONS APPLIED**  
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Protection Guarantee
 
-This document defines the architectural and visual composition specifications for **four distinct Restaurant presentation templates** within VRAJA AI Product A (Review Studio / NastaGhar):
+This document defines the architectural and visual composition specifications for **four distinct Restaurant presentation templates** within VAJRA AI Product A (Review Studio / NastaGhar):
 
 - **R01 — Classic Bistro** (Elegant, warm, traditional, trustworthy)
 - **R02 — Modern Urban** (Bold, energetic, compact, high-efficiency)
@@ -440,7 +440,7 @@ NastaGhar/frontend/src/
    - Private ticket submission (`/api/reviews/private-ticket`)
 2. **Pure Presentation Wrappers:** The template wrappers receive normalized callbacks and state props (`onRate`, `onToggleTopic`, `onSelectIdea`, `onHandoff`). No template wrapper contains independent backend API logic or review state machines.
 3. **Zero Arbitrary Code Execution:** Database configurations store strictly typed JSON schemas (color HEX codes, font keys, layout flags). No raw CSS, JavaScript strings, or executable HTML are stored or evaluated from the database.
-4. **Central VRAJA Administration:** Platform administrators assign templates via `POST /api/platform/businesses/:id/assign-template`. Restaurant owners configure their content, topics, and accent color overrides via the existing Owner Portal without touching template layout code.
+4. **Central VAJRA Administration:** Platform administrators assign templates via `POST /api/platform/businesses/:id/assign-template`. Restaurant owners configure their content, topics, and accent color overrides via the existing Owner Portal without touching template layout code.
 
 ---
 
@@ -452,7 +452,7 @@ Before entering any future implementation phase, the following three architectur
    - *Option A (Recommended):* Self-host the web fonts (`Playfair Display`, `Space Grotesk`, `Cormorant Garamond`, `Nunito`, `Noto Sans Gujarati`, `Noto Sans Devanagari`) directly within `NastaGhar/frontend/public/fonts/` for 0ms font swap, offline reliability, and zero third-party dependency.
    - *Option B:* Load via Google Fonts `<link>` in `index.html`.
 2. **Template Switcher Preview in Admin Console:**
-   - Confirm whether VRAJA administrators should have an interactive dropdown inside the existing `TemplateManager.jsx` live preview modal to switch between all 4 restaurant templates in real-time.
+   - Confirm whether VAJRA administrators should have an interactive dropdown inside the existing `TemplateManager.jsx` live preview modal to switch between all 4 restaurant templates in real-time.
 3. **Default Assignment for Existing Restaurant Tenants:**
    - Confirm that `default_business` (Nasta Ghar) remains assigned to **R01 — Classic Bistro / Gujarati World**, while newly onboarded cafes and bistros can be designated R02, R03, or R04 upon creation.
 
@@ -480,7 +480,7 @@ Inspection of the active codebase confirms the following concrete architectural 
 ### A. Component & File Paths (Verified On-Disk)
 - **Product A Customer UI Entry Point:** [`NastaGhar/frontend/src/components/CustomerReview.jsx`](file:///d:/Review/Review%20AI/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/CustomerReview.jsx) (1,591 lines).
 - **Animated Gujarati Diner Scene:** [`NastaGhar/frontend/src/components/RestaurantWorld.jsx`](file:///d:/Review/Review%20AI/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/RestaurantWorld.jsx) (189 lines) & [`RestaurantWorld.css`](file:///d:/Review/Review%20AI/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/RestaurantWorld.css).
-- **VRAJA Platform Admin Console:** [`NastaGhar/frontend/src/components/VrajaAdmin.jsx`](file:///d:/Review/Review%20AI/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VrajaAdmin.jsx) (1,150 lines).
+- **VAJRA Platform Admin Console:** [`NastaGhar/frontend/src/components/VajraAdmin.jsx`](file:///d:/Review/Review%20AI/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VajraAdmin.jsx) (1,150 lines).
 - **Existing Admin Template Manager Component:** [`NastaGhar/frontend/src/components/admin/TemplateManager.jsx`](file:///d:/Review/Review%20AI/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/admin/TemplateManager.jsx) (444 lines).
 - **Admin Design System & Modal Styles:** [`NastaGhar/frontend/src/components/admin/AdminDesignSystem.css`](file:///d:/Review/Review%20AI/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/admin/AdminDesignSystem.css).
 - **Shared FastAPI Application Entry:** [`Backend/app/main.py`](file:///d:/Review/Review%20AI/Customer_Churn_Predection_NLP/Backend/app/main.py).
@@ -532,7 +532,7 @@ To avoid bloating mobile bundle size, fonts **must NOT all be loaded upfront**:
   - 📱 Mobile (`width: 420px`)
   - 📱 Tablet (`width: 768px`)
   - 💻 Desktop (`width: 980px`)
-- Access is restricted to platform administrators via `authSession?.user?.is_platform_admin === 1` in [`VrajaAdmin.jsx`](file:///d:/Review/Review%20AI/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VrajaAdmin.jsx).
+- Access is restricted to platform administrators via `authSession?.user?.is_platform_admin === 1` in [`VajraAdmin.jsx`](file:///d:/Review/Review%20AI/Customer_Churn_Predection_NLP/NastaGhar/frontend/src/components/VajraAdmin.jsx).
 
 ### B. Recommended Interactive Preview Enhancements (Future Phase)
 1. **Template Switcher Dropdown inside Modal:**

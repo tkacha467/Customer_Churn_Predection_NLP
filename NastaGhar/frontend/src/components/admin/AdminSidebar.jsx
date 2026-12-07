@@ -1,5 +1,5 @@
 /**
- * VRAJA AI Super Admin Left Sidebar
+ * VAJRA AI Super Admin Left Sidebar
  * Built with Deep Emerald (#174D3A), Warm Ivory accents, and Muted Gold insignia.
  */
 
@@ -101,32 +101,32 @@ export function AdminSidebar({
       {/* Mobile Drawer Backdrop */}
       {isMobileOpen && (
         <div
-          className="vraja-modal-overlay"
+          className="vajra-modal-overlay"
           style={{ zIndex: 99 }}
           onClick={onCloseMobile}
         />
       )}
 
       <aside
-        className={`vraja-admin-sidebar ${isCollapsed ? 'collapsed' : ''} ${isMobileOpen ? 'mobile-open' : ''}`}
+        className={`vajra-admin-sidebar ${isCollapsed ? 'collapsed' : ''} ${isMobileOpen ? 'mobile-open' : ''}`}
       >
         {/* Brand Header */}
-        <div className="vraja-sidebar-brand">
-          <div className="vraja-brand-content">
-            <div className="vraja-brand-logo-mark">
-              <span className="vraja-brand-gold-emblem">V</span>
+        <div className="vajra-sidebar-brand">
+          <div className="vajra-brand-content">
+            <div className="vajra-brand-logo-mark">
+              <span className="vajra-brand-gold-emblem">V</span>
             </div>
             {!isCollapsed && (
-              <div className="vraja-brand-text">
-                <span className="vraja-brand-title">VRAJA AI</span>
-                <span className="vraja-brand-subtitle">Super Admin Console</span>
+              <div className="vajra-brand-text">
+                <span className="vajra-brand-title">VAJRA AI</span>
+                <span className="vajra-brand-subtitle">Super Admin Console</span>
               </div>
             )}
           </div>
 
           <button
             type="button"
-            className="vraja-sidebar-collapse-btn"
+            className="vajra-sidebar-collapse-btn"
             onClick={onToggleCollapse}
             title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label="Toggle sidebar collapse"
@@ -142,9 +142,9 @@ export function AdminSidebar({
         </div>
 
         {/* Navigation Items */}
-        <nav className="vraja-sidebar-nav">
+        <nav className="vajra-sidebar-nav">
           {!isCollapsed && (
-            <div className="vraja-nav-section-label">Platform Core</div>
+            <div className="vajra-nav-section-label">Platform Core</div>
           )}
 
           {navItems.map((item) => {
@@ -153,36 +153,36 @@ export function AdminSidebar({
               <button
                 key={item.id}
                 type="button"
-                className={`vraja-nav-item ${isActive ? 'active' : ''}`}
+                className={`vajra-nav-item ${isActive ? 'active' : ''}`}
                 onClick={() => {
                   onSelectTab(item.id);
                   if (onCloseMobile) onCloseMobile();
                 }}
                 title={isCollapsed ? item.label : undefined}
               >
-                <span className="vraja-nav-icon">{item.icon}</span>
-                {!isCollapsed && <span className="vraja-nav-label">{item.label}</span>}
+                <span className="vajra-nav-icon">{item.icon}</span>
+                {!isCollapsed && <span className="vajra-nav-label">{item.label}</span>}
               </button>
             );
           })}
         </nav>
 
         {/* Administrator Profile Footer */}
-        <div className="vraja-sidebar-footer">
+        <div className="vajra-sidebar-footer">
           <div
-            className="vraja-admin-user-pill"
+            className="vajra-admin-user-pill"
             title={adminUser?.email || 'Platform Administrator'}
             onClick={() => onSelectTab('settings')}
           >
-            <div className="vraja-admin-avatar">
+            <div className="vajra-admin-avatar">
               {(adminUser?.display_name || adminUser?.email || 'SA')[0].toUpperCase()}
             </div>
             {!isCollapsed && (
-              <div className="vraja-admin-info">
-                <span className="vraja-admin-name">
+              <div className="vajra-admin-info">
+                <span className="vajra-admin-name">
                   {adminUser?.display_name || 'Super Admin'}
                 </span>
-                <span className="vraja-admin-role">
+                <span className="vajra-admin-role">
                   <span style={{ color: '#C6A66B' }}>●</span> Platform Admin
                 </span>
               </div>

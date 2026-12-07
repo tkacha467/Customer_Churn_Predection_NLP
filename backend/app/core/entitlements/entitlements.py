@@ -1,5 +1,5 @@
 """
-Tenant Feature Entitlements Engine for ChurnLens / Vraja Hospitality Platform.
+Tenant Feature Entitlements Engine for ChurnLens / Vajra Hospitality Platform.
 Decouples tenant-level product module access (Review Manager, Digital Business Card)
 from user authentication and role-based authorization.
 """

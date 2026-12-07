@@ -2407,7 +2407,7 @@ export default function CustomerReview({
           : indSlug === 'retail' ? 'Retail & Store'
           : indSlug === 'automotive' ? 'Auto Care'
           : indSlug === 'clinic' ? 'Healthcare Care'
-          : 'Vraja Experience'
+          : 'Vajra Experience'
         );
         const icon = templateData?.industry?.icon || (
           indSlug === 'hotel' ? '🏨'

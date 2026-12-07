@@ -86,13 +86,13 @@ export function ProductBDashboardOverview({
     : 0;
 
   return (
-    <div className="vraja-portal-view-container vraja-dashboard-overview" data-testid="product-b-overview">
-      <div className="vraja-overview-header">
-        <div className="vraja-overview-welcome">
-          <h1 className="vraja-overview-title">
+    <div className="vajra-portal-view-container vajra-dashboard-overview" data-testid="product-b-overview">
+      <div className="vajra-overview-header">
+        <div className="vajra-overview-welcome">
+          <h1 className="vajra-overview-title">
             Welcome back, {businessName}
           </h1>
-          <p className="vraja-overview-subtitle">
+          <p className="vajra-overview-subtitle">
             {branchName ? `${branchName} • ` : ''}
             Manage your Digital Business Card, links, and published PDF documents from one place.
           </p>
@@ -101,7 +101,7 @@ export function ProductBDashboardOverview({
           href={canonicalCardUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="vraja-header-preview-btn btn-card"
+          className="vajra-header-preview-btn btn-card"
           style={{ textDecoration: 'none' }}
         >
           <EyeIcon size={14} />
@@ -111,13 +111,13 @@ export function ProductBDashboardOverview({
       </div>
 
       {isLoading ? (
-        <div className="vraja-loading-state">Loading Digital Business Card overview...</div>
+        <div className="vajra-loading-state">Loading Digital Business Card overview...</div>
       ) : errorMsg ? (
-        <div className="vraja-notification error" role="alert" style={{ marginBottom: '24px' }}>
+        <div className="vajra-notification error" role="alert" style={{ marginBottom: '24px' }}>
           <span>{errorMsg}</span>
           <button
             type="button"
-            className="vraja-btn-secondary"
+            className="vajra-btn-secondary"
             style={{ marginLeft: 12, padding: '4px 10px', fontSize: 12 }}
             onClick={loadSummary}
           >
@@ -125,123 +125,123 @@ export function ProductBDashboardOverview({
           </button>
         </div>
       ) : (
-        <div className="vraja-kpi-grid" style={{ marginBottom: '24px' }}>
-          <div className="vraja-kpi-card">
-            <div className="vraja-kpi-label">Card Visibility</div>
-            <div className="vraja-kpi-value" style={{ fontSize: '22px' }}>
+        <div className="vajra-kpi-grid" style={{ marginBottom: '24px' }}>
+          <div className="vajra-kpi-card">
+            <div className="vajra-kpi-label">Card Visibility</div>
+            <div className="vajra-kpi-value" style={{ fontSize: '22px' }}>
               {profile?.is_published ? 'Published Live' : 'Private Draft'}
             </div>
-            <div className="vraja-kpi-subtext">
+            <div className="vajra-kpi-subtext">
               Controlled from Documents &amp; Card Publish
             </div>
           </div>
 
-          <div className="vraja-kpi-card">
-            <div className="vraja-kpi-label">Published PDFs</div>
-            <div className="vraja-kpi-value">{docsCount}</div>
-            <div className="vraja-kpi-subtext">Menus, catalogs, or brochures live on card</div>
+          <div className="vajra-kpi-card">
+            <div className="vajra-kpi-label">Published PDFs</div>
+            <div className="vajra-kpi-value">{docsCount}</div>
+            <div className="vajra-kpi-subtext">Menus, catalogs, or brochures live on card</div>
           </div>
 
-          <div className="vraja-kpi-card">
-            <div className="vraja-kpi-label">Active Channels &amp; Links</div>
-            <div className="vraja-kpi-value">{activeSocialCount}</div>
-            <div className="vraja-kpi-subtext">WhatsApp, social profiles &amp; featured links</div>
+          <div className="vajra-kpi-card">
+            <div className="vajra-kpi-label">Active Channels &amp; Links</div>
+            <div className="vajra-kpi-value">{activeSocialCount}</div>
+            <div className="vajra-kpi-subtext">WhatsApp, social profiles &amp; featured links</div>
           </div>
         </div>
       )}
 
-      <div className="vraja-quick-actions-grid" data-testid="product-b-quick-actions">
+      <div className="vajra-quick-actions-grid" data-testid="product-b-quick-actions">
         <button
           type="button"
-          className="vraja-action-card"
+          className="vajra-action-card"
           onClick={() => onNavigateTab?.('card-editor')}
         >
-          <div className="vraja-action-card-header">
-            <div className="vraja-action-icon-wrap" aria-hidden="true">
+          <div className="vajra-action-card-header">
+            <div className="vajra-action-icon-wrap" aria-hidden="true">
               <CardStudioIcon size={18} />
             </div>
-            <span className="vraja-action-title">Card Details &amp; Contact</span>
+            <span className="vajra-action-title">Card Details &amp; Contact</span>
           </div>
-          <p className="vraja-action-desc">
+          <p className="vajra-action-desc">
             Update welcome greeting, opening hours, phone, email, and directions.
           </p>
-          <span className="vraja-action-link">
+          <span className="vajra-action-link">
             Edit Details <ArrowRightIcon size={14} />
           </span>
         </button>
 
         <button
           type="button"
-          className="vraja-action-card"
+          className="vajra-action-card"
           onClick={() => onNavigateTab?.('card-links')}
         >
-          <div className="vraja-action-card-header">
-            <div className="vraja-action-icon-wrap" aria-hidden="true">
+          <div className="vajra-action-card-header">
+            <div className="vajra-action-icon-wrap" aria-hidden="true">
               <ExternalLinkIcon size={18} />
             </div>
-            <span className="vraja-action-title">Links &amp; Social Channels</span>
+            <span className="vajra-action-title">Links &amp; Social Channels</span>
           </div>
-          <p className="vraja-action-desc">
+          <p className="vajra-action-desc">
             Manage WhatsApp chat, community group invite, social profiles, and custom links.
           </p>
-          <span className="vraja-action-link">
+          <span className="vajra-action-link">
             Manage Links <ArrowRightIcon size={14} />
           </span>
         </button>
 
         <button
           type="button"
-          className="vraja-action-card"
+          className="vajra-action-card"
           onClick={() => onNavigateTab?.('card-publish')}
         >
-          <div className="vraja-action-card-header">
-            <div className="vraja-action-icon-wrap" aria-hidden="true">
+          <div className="vajra-action-card-header">
+            <div className="vajra-action-icon-wrap" aria-hidden="true">
               <QrCodeIcon size={18} />
             </div>
-            <span className="vraja-action-title">Documents &amp; Card Publish</span>
+            <span className="vajra-action-title">Documents &amp; Card Publish</span>
           </div>
-          <p className="vraja-action-desc">
+          <p className="vajra-action-desc">
             Upload PDF menus, publish your card live, and download your Card QR.
           </p>
-          <span className="vraja-action-link">
+          <span className="vajra-action-link">
             Manage Publishing <ArrowRightIcon size={14} />
           </span>
         </button>
 
         <button
           type="button"
-          className="vraja-action-card"
+          className="vajra-action-card"
           onClick={() => onNavigateTab?.('profile')}
         >
-          <div className="vraja-action-card-header">
-            <div className="vraja-action-icon-wrap" aria-hidden="true">
+          <div className="vajra-action-card-header">
+            <div className="vajra-action-icon-wrap" aria-hidden="true">
               <ProfileIcon size={18} />
             </div>
-            <span className="vraja-action-title">Business Profile</span>
+            <span className="vajra-action-title">Business Profile</span>
           </div>
-          <p className="vraja-action-desc">
+          <p className="vajra-action-desc">
             Update canonical business name, category, branch, and logo.
           </p>
-          <span className="vraja-action-link">
+          <span className="vajra-action-link">
             Edit Profile <ArrowRightIcon size={14} />
           </span>
         </button>
 
         <button
           type="button"
-          className="vraja-action-card"
+          className="vajra-action-card"
           onClick={() => onNavigateTab?.('settings')}
         >
-          <div className="vraja-action-card-header">
-            <div className="vraja-action-icon-wrap" aria-hidden="true">
+          <div className="vajra-action-card-header">
+            <div className="vajra-action-icon-wrap" aria-hidden="true">
               <SecurityIcon size={18} />
             </div>
-            <span className="vraja-action-title">Settings &amp; Security</span>
+            <span className="vajra-action-title">Settings &amp; Security</span>
           </div>
-          <p className="vraja-action-desc">
+          <p className="vajra-action-desc">
             Manage account credentials and tenant security settings.
           </p>
-          <span className="vraja-action-link">
+          <span className="vajra-action-link">
             Manage Settings <ArrowRightIcon size={14} />
           </span>
         </button>

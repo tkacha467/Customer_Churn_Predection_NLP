@@ -35,8 +35,31 @@ def _reset_auth_rate_limits_per_test():
     except Exception:
         pass
     try:
+        import time
         from backend.app.core.inference.resource_guard import inference_guard
+        from backend.app.core.inference.resource_monitor import ResourceSnapshot
+        from backend.app.core.inference.pressure_controller import PressureState
+
         inference_guard.start()
+        inference_guard.monitor.set_simulated_snapshot(
+            ResourceSnapshot(
+                sampled_at_monotonic=time.monotonic(),
+                sampled_at_epoch=time.time(),
+                host_cpu_percent=20.0,
+                effective_cpu_percent=20.0,
+                cpu_quota_cores=None,
+                host_ram_percent=40.0,
+                effective_ram_percent=40.0,
+                available_ram_mb=4096.0,
+                total_effective_ram_mb=8192.0,
+                process_rss_mb=120.0,
+                is_simulated=True,
+            )
+        )
+        with inference_guard.pressure_controller._lock:
+            inference_guard.pressure_controller._state = PressureState.NORMAL
+            inference_guard.pressure_controller._cpu_high_since = None
+            inference_guard.pressure_controller._recovery_since = None
         inference_guard.hybrid_controller.reset_for_tests()
     except Exception:
         pass
@@ -58,8 +81,31 @@ def _reset_auth_rate_limits_per_test():
     except Exception:
         pass
     try:
+        import time
         from backend.app.core.inference.resource_guard import inference_guard
+        from backend.app.core.inference.resource_monitor import ResourceSnapshot
+        from backend.app.core.inference.pressure_controller import PressureState
+
         inference_guard.start()
+        inference_guard.monitor.set_simulated_snapshot(
+            ResourceSnapshot(
+                sampled_at_monotonic=time.monotonic(),
+                sampled_at_epoch=time.time(),
+                host_cpu_percent=20.0,
+                effective_cpu_percent=20.0,
+                cpu_quota_cores=None,
+                host_ram_percent=40.0,
+                effective_ram_percent=40.0,
+                available_ram_mb=4096.0,
+                total_effective_ram_mb=8192.0,
+                process_rss_mb=120.0,
+                is_simulated=True,
+            )
+        )
+        with inference_guard.pressure_controller._lock:
+            inference_guard.pressure_controller._state = PressureState.NORMAL
+            inference_guard.pressure_controller._cpu_high_since = None
+            inference_guard.pressure_controller._recovery_since = None
         inference_guard.hybrid_controller.reset_for_tests()
     except Exception:
         pass

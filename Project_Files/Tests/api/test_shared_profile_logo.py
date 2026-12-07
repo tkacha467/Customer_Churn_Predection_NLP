@@ -115,7 +115,7 @@ def logo_setup(tmp_path, monkeypatch):
 
     # 1. Platform Admin
     admin_user = store.create_user(
-        email="superadmin@vraja.test",
+        email="superadmin@vajra.test",
         password_hash=hash_password("SuperSecretAdmin123!"),
         display_name="Platform Superadmin",
         is_active=1,

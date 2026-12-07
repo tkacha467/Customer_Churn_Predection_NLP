@@ -1,5 +1,5 @@
 """
-Automated Test Suite for Vraja Phase 8.3:
+Automated Test Suite for Vajra Phase 8.3:
 Digital Business Card Frontend Flows, Endpoints, Entitlements,
 Asset Build Verification, and Review System Regression Behavior.
 """
@@ -559,7 +559,7 @@ def test_public_card_supports_extended_links_presets_and_branding(test_env):
     assert "https://facebook.com" not in card_jsx
     assert "https://youtube.com" not in card_jsx
     assert "Powered by <strong>Vajra Tech</strong>" in card_jsx
-    assert "Powered by <strong>VRAJA AI</strong>" not in card_jsx
+    assert "Powered by <strong>VAJRA AI</strong>" not in card_jsx
 
     # CSS rules for new components & accent variables
     assert ".vcard-custom-links-list" in card_css

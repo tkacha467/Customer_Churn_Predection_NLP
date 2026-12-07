@@ -101,7 +101,7 @@ def a6_5_2_env(tmp_path, monkeypatch):
         # Admin user
         db.execute("""
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
-            VALUES ('usr_adm_gate', 'admin@platform.vraja', ?, 'Platform Admin Gate', 1, 1, ?, ?)
+            VALUES ('usr_adm_gate', 'admin@platform.vajra', ?, 'Platform Admin Gate', 1, 1, ?, ?)
         """, (hash_password("AdminGatePass123!"), now, now))
         token_admin = "token_adm_gate"
         db.execute("""
@@ -273,11 +273,11 @@ def test_task4_worker_recovery_of_pending_synthetic_tests(a6_5_2_env):
     store.record_synthetic_test(
         test_id=test_id,
         recipient="vajra.techworks@gmail.com",
-        subject="[VRAJA AI STAGING TEST] Recovery Test",
+        subject="[VAJRA AI STAGING TEST] Recovery Test",
         body_text="Recovery test body",
         body_html="<p>Recovery test</p>",
         status="queued",
-        initiated_by="admin@platform.vraja"
+        initiated_by="admin@platform.vajra"
     )
 
     worker = AlertDispatcherWorker(store=store, mailer=mailer, poll_interval=0.1)
@@ -294,11 +294,11 @@ def test_task4_worker_recovery_of_pending_synthetic_tests(a6_5_2_env):
     store.record_synthetic_test(
         test_id=test_id_revoked,
         recipient="vajra.techworks@gmail.com",
-        subject="[VRAJA AI STAGING TEST] Revocation Test",
+        subject="[VAJRA AI STAGING TEST] Revocation Test",
         body_text="Revocation test body",
         body_html="<p>Revocation test</p>",
         status="queued",
-        initiated_by="admin@platform.vraja"
+        initiated_by="admin@platform.vajra"
     )
 
     with pytest.MonkeyPatch.context() as mp:
@@ -320,7 +320,7 @@ def test_task4_worker_recovery_of_pending_synthetic_tests(a6_5_2_env):
             INSERT OR REPLACE INTO security_synthetic_tests (
                 test_id, recipient, subject, body_text, body_html, status,
                 initiated_by, is_synthetic, attempts, created_at, completed_at, last_error
-            ) VALUES (?, 'vajra.techworks@gmail.com', 'Stale', 'body', 'html', 'queued', 'admin@platform.vraja', 1, 0, ?, NULL, NULL)
+            ) VALUES (?, 'vajra.techworks@gmail.com', 'Stale', 'body', 'html', 'queued', 'admin@platform.vajra', 1, 0, ?, NULL, NULL)
         """, (test_id_stale, time.time() - 3600.0))  # Created 1 hour ago
 
     # Processing expired test

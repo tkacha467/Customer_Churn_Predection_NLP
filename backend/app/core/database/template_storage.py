@@ -1,5 +1,5 @@
 """
-Dynamic Industry Template Storage Engine for Product A (Vraja Review Studio).
+Dynamic Industry Template Storage Engine for Product A (Vajra Review Studio).
 Additive, non-destructive database tables, migrations, version management, and CRUD helpers.
 """
 import json

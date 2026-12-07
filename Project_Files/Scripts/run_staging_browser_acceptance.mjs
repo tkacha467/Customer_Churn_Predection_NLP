@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node --experimental-websocket
 /**
- * Vraja Phase 8.6: Local Staging Rehearsal & Browser Acceptance Testing Suite
+ * Vajra Phase 8.6: Local Staging Rehearsal & Browser Acceptance Testing Suite
  * Drives headless Google Chrome via Chrome DevTools Protocol (CDP).
  *
  * Verifies all 10 core staging user journeys against real running frontend and backend:
@@ -26,7 +26,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = resolve(__dirname, '../..');
 const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const CDP_PORT = 9445;
-const REHEARSAL_DIR = `/tmp/vraja_rehearsal_${Date.now()}`;
+const REHEARSAL_DIR = `/tmp/vajra_rehearsal_${Date.now()}`;
 const REHEARSAL_DB = `${REHEARSAL_DIR}/reviews.sqlite3`;
 const REHEARSAL_DOCS = `${REHEARSAL_DIR}/documents`;
 const USER_DATA_DIR = `${REHEARSAL_DIR}/chrome_user_data`;
@@ -177,7 +177,7 @@ async function assertPortFree(port) {
 
 async function main() {
   console.log('================================================================');
-  console.log('   VRAJA PHASE 9.0: LOCAL STAGING BROWSER ACCEPTANCE SUITE      ');
+  console.log('   VAJRA PHASE 9.0: LOCAL STAGING BROWSER ACCEPTANCE SUITE      ');
   console.log('================================================================');
 
   let backendProc = null;
@@ -214,7 +214,7 @@ async function main() {
   const execPy = (cmd) => execSync(`./.venv/bin/python ${ROOT_DIR}/Project_Files/Scripts/create_tenant_owner.py ${cmd}`, { cwd: ROOT_DIR, env: pyEnv, stdio: 'pipe' });
 
   // A. Superadmin
-  execPy(`--email admin@vraja.staging --tenant default_business --role owner --name "Super Admin" --password "SuperPass12345!" --platform-admin --auto-create-tenant`);
+  execPy(`--email admin@vajra.staging --tenant default_business --role owner --name "Super Admin" --password "SuperPass12345!" --platform-admin --auto-create-tenant`);
 
   // B. Combined Tenant (Card + Reviews)
   execPy(`--email owner@grandhotel.staging --tenant grand_hotel --role owner --name "Grand Owner" --password "GrandPass12345!" --auto-create-tenant`);
@@ -617,7 +617,7 @@ db.close()
     // Sign in as platform superadmin
     await tabAdmin.evaluate(setInputScript);
     await tabAdmin.evaluate(`
-      setReactInput('input[type="email"]', 'admin@vraja.staging');
+      setReactInput('input[type="email"]', 'admin@vajra.staging');
       setReactInput('input[type="password"]', 'SuperPass12345!');
       document.querySelector('button[type="submit"]')?.click();
     `);

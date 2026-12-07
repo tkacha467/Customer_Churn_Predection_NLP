@@ -1,5 +1,5 @@
 """
-VRAJA AI — Product B Digital Card Studio Catalog & Configuration Helpers.
+VAJRA AI — Product B Digital Card Studio Catalog & Configuration Helpers.
 Defines the 4 distinct Digital Card design templates, 6 curated color palettes,
 typography/header/layout/button options, and 12 configurable card sections.
 """

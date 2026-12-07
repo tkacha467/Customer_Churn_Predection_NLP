@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Browser Acceptance Testing Suite for NastaGhar / Vraja Multi-Tenant Platform.
+ * Browser Acceptance Testing Suite for NastaGhar / Vajra Multi-Tenant Platform.
  * Controls headless Google Chrome via Chrome DevTools Protocol (CDP).
  * Validates:
  *   1. NastaGhar Owner Login & Dashboard
- *   2. Second Tenant Owner (Vraja Cafe) Login & Dashboard in isolated browser context
+ *   2. Second Tenant Owner (Vajra Cafe) Login & Dashboard in isolated browser context
  *   3. Distinct Dynamic Branding, Titles, and Review Destinations
  *   4. Strict Tenant Isolation across Analytics & Private Feedback
  *   5. Cross-Tenant Tampering & API Manipulation Prevention (HTTP 403)
@@ -150,7 +150,7 @@ async function createTab(browserClient, contextId = null) {
 
 async function runAcceptanceTests() {
   console.log('================================================================');
-  console.log('   NASTAGHAR / VRAJA SAAS BROWSER ACCEPTANCE TEST SUITE        ');
+  console.log('   NASTAGHAR / VAJRA SAAS BROWSER ACCEPTANCE TEST SUITE        ');
   console.log('================================================================');
 
   const { chromeProc, browserWsUrl } = await startChrome();
@@ -219,14 +219,14 @@ async function runAcceptanceTests() {
     assert(roleBadgeA.toLowerCase().includes('owner'), `Role badge displays '${roleBadgeA}'`);
 
     // -------------------------------------------------------------
-    // Scenario 2: Isolated Context B - Login as Vraja Cafe Owner
+    // Scenario 2: Isolated Context B - Login as Vajra Cafe Owner
     // -------------------------------------------------------------
-    console.log('\n--- Test 2: Vraja Cafe Owner Portal Login (Separate Browser Context) ---');
+    console.log('\n--- Test 2: Vajra Cafe Owner Portal Login (Separate Browser Context) ---');
     const ctxB = await browserClient.send('Target.createBrowserContext');
     const tabB = await createTab(browserClient, ctxB.browserContextId);
     await tabB.client.send('Network.enable');
 
-    await tabB.client.navigate('http://127.0.0.1:5173/owner?business_id=vraja_cafe', 1500);
+    await tabB.client.navigate('http://127.0.0.1:5173/owner?business_id=vajra_cafe', 1500);
 
     await tabB.client.evaluate(`
       function setReactInput(selector, val) {
@@ -236,8 +236,8 @@ async function runAcceptanceTests() {
         nativeSetter.call(el, val);
         el.dispatchEvent(new Event('input', { bubbles: true }));
       }
-      setReactInput('#owner-email', 'owner@vrajacafe.test');
-      setReactInput('#owner-password', 'VrajaOwnerPassword123!');
+      setReactInput('#owner-email', 'owner@vajracafe.test');
+      setReactInput('#owner-password', 'VajraOwnerPassword123!');
       document.querySelector('form.owner-login-card button[type="submit"]')?.click();
     `);
 
@@ -246,7 +246,7 @@ async function runAcceptanceTests() {
     const brandTitleB = await tabB.client.evaluate(`
       document.querySelector('.owner-brand-title')?.innerText || ''
     `);
-    assert(brandTitleB.includes('Vraja Artisanal Cafe'), `Context B header shows '${brandTitleB}'`);
+    assert(brandTitleB.includes('Vajra Artisanal Cafe'), `Context B header shows '${brandTitleB}'`);
 
     // -------------------------------------------------------------
     // Scenario 3: Distinct Dynamic Branding & Public Destinations
@@ -262,21 +262,21 @@ async function runAcceptanceTests() {
 
     // Public page for Tenant 2
     const tabPubB = await createTab(browserClient, ctxB.browserContextId);
-    await tabPubB.client.navigate('http://127.0.0.1:5173/review?business_id=vraja_cafe', 1200);
+    await tabPubB.client.navigate('http://127.0.0.1:5173/review?business_id=vajra_cafe', 1200);
     const pubBrandB = await tabPubB.client.evaluate(`
       document.querySelector('.ng-brand-name')?.innerText || ''
     `);
-    assert(pubBrandB.includes('Vraja Artisanal Cafe'), `Tenant 2 public review page displays '${pubBrandB}'`);
+    assert(pubBrandB.includes('Vajra Artisanal Cafe'), `Tenant 2 public review page displays '${pubBrandB}'`);
 
     // Expand review flow by clicking continue
     await tabPubB.client.evaluate(`document.querySelector('.ng-btn-continue-initial')?.click()`);
     await new Promise((r) => setTimeout(r, 800));
 
-    // Verify custom topics rendered for Vraja Cafe
+    // Verify custom topics rendered for Vajra Cafe
     const topicsB = await tabPubB.client.evaluate(`
       Array.from(document.querySelectorAll('.ng-chip span:last-child')).map(el => el.innerText)
     `);
-    assert(topicsB.some((t) => t.includes('Coffee') || t.includes('Cold Brew')), `Vraja Cafe loaded custom coffee topics: ${topicsB.join(', ')}`);
+    assert(topicsB.some((t) => t.includes('Coffee') || t.includes('Cold Brew')), `Vajra Cafe loaded custom coffee topics: ${topicsB.join(', ')}`);
 
     // -------------------------------------------------------------
     // Scenario 4: Isolated Analytics and Private Feedback
@@ -306,7 +306,7 @@ async function runAcceptanceTests() {
     // Scenario 5: Cross-Tenant Tampering Prevention (Hostile Check)
     // -------------------------------------------------------------
     console.log('\n--- Test 5: Cross-Tenant URL and Parameter Tampering ---');
-    // In Context B (logged in as Vraja Cafe owner), try to read Nasta Ghar analytics via parameter injection
+    // In Context B (logged in as Vajra Cafe owner), try to read Nasta Ghar analytics via parameter injection
     const tamperAnalytics = await tabB.client.evaluate(`
       window.fetch('/api/reviews/analytics?business_id=default_business').then(r => ({ status: r.status }))
     `);
@@ -348,9 +348,9 @@ async function runAcceptanceTests() {
     // Scenario 7: Entitlement Suspension / Gating
     // -------------------------------------------------------------
     console.log('\n--- Test 7: Feature Entitlement Enforcement ---');
-    // Query public entitlements for vraja_cafe
+    // Query public entitlements for vajra_cafe
     const entRes = await tabPubB.client.evaluate(`
-      window.fetch('/api/businesses/vraja_cafe/entitlements').then(r => r.json())
+      window.fetch('/api/businesses/vajra_cafe/entitlements').then(r => r.json())
     `);
     assert(entRes.entitlements.includes('review_manager'), 'Tenant possesses review_manager entitlement');
 
@@ -358,7 +358,7 @@ async function runAcceptanceTests() {
     // Scenario 8: Immediate Invalidation upon Tenant Suspension
     // -------------------------------------------------------------
     console.log('\n--- Test 8: Immediate Invalidation upon Tenant Suspension ---');
-    // Platform admin suspends vraja_cafe via API
+    // Platform admin suspends vajra_cafe via API
     const adminLoginRes = await fetch('http://127.0.0.1:8000/api/auth/login', {
       method: 'POST',
       headers: {
@@ -385,8 +385,8 @@ async function runAcceptanceTests() {
     }
     console.log('    [Admin login status]:', adminLoginRes.status, 'Token extracted:', Boolean(adminToken));
 
-    // Suspend vraja_cafe
-    const suspendRes = await fetch('http://127.0.0.1:8000/api/platform/tenants/vraja_cafe/status', {
+    // Suspend vajra_cafe
+    const suspendRes = await fetch('http://127.0.0.1:8000/api/platform/tenants/vajra_cafe/status', {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -399,7 +399,7 @@ async function runAcceptanceTests() {
     if (suspendRes.status !== 200) {
       console.log('    [Suspend fail]:', suspendRes.status, await suspendRes.text());
     }
-    assert(suspendRes.status === 200, 'Platform admin suspended vraja_cafe');
+    assert(suspendRes.status === 200, 'Platform admin suspended vajra_cafe');
 
     // Verify Context B existing session is immediately rejected
     const suspendedCheck = await tabB.client.evaluate(`
@@ -412,13 +412,13 @@ async function runAcceptanceTests() {
       window.fetch('/api/reviews/ideas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ business_id: 'vraja_cafe', rating: 5, aspects: ['Coffee'] })
+        body: JSON.stringify({ business_id: 'vajra_cafe', rating: 5, aspects: ['Coffee'] })
       }).then(r => ({ status: r.status }))
     `);
     assert(customerGen.status === 403, `Customer generation on suspended business blocked with HTTP ${customerGen.status}`);
 
-    // Reactivate vraja_cafe
-    const reactivateRes = await fetch('http://127.0.0.1:8000/api/platform/tenants/vraja_cafe/status', {
+    // Reactivate vajra_cafe
+    const reactivateRes = await fetch('http://127.0.0.1:8000/api/platform/tenants/vajra_cafe/status', {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -428,7 +428,7 @@ async function runAcceptanceTests() {
       },
       body: JSON.stringify({ status: 'active' }),
     });
-    assert(reactivateRes.status === 200, 'Platform admin reactivated vraja_cafe');
+    assert(reactivateRes.status === 200, 'Platform admin reactivated vajra_cafe');
 
     // -------------------------------------------------------------
     // Scenario 9: Responsive Mobile Viewport & Accessibility Checks

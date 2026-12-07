@@ -1,4 +1,4 @@
-# VRAJA AI — PRODUCT A OWNER PANEL
+# VAJRA AI — PRODUCT A OWNER PANEL
 ## Phase 1A: Architectural Open Questions, Dependencies & Decisions for Owner Approval
 
 **Document:** `PRODUCT_A_OWNER_PANEL_PHASE_1A_OPEN_QUESTIONS.md`  

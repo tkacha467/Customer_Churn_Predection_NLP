@@ -214,7 +214,7 @@ async def assign_template_to_business(
 ):
     """
     Assign a specific template (and exact published version) to a business.
-    Exclusive to VRAJA Platform Administrators. Rejects draft or archived assignments.
+    Exclusive to VAJRA Platform Administrators. Rejects draft or archived assignments.
     """
     store = get_store()
     try:

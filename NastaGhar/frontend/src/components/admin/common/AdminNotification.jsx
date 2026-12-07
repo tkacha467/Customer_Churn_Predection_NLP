@@ -17,7 +17,7 @@ export function AdminNotification({
   };
 
   return (
-    <div className={`vraja-notification ${type} ${className}`.trim()} role="alert">
+    <div className={`vajra-notification ${type} ${className}`.trim()} role="alert">
       <span
         style={{
           width: '20px',
@@ -43,7 +43,7 @@ export function AdminNotification({
         <button
           type="button"
           onClick={onClose}
-          className="vraja-notification-close"
+          className="vajra-notification-close"
           aria-label="Dismiss notification"
         >
           ✕

@@ -479,14 +479,14 @@ export function ProductBDigitalCardManager({
 
   if (isLoading) {
     return (
-      <div className="vraja-portal-view-container">
-        <div className="vraja-loading-state">Loading Digital Business Card settings...</div>
+      <div className="vajra-portal-view-container">
+        <div className="vajra-loading-state">Loading Digital Business Card settings...</div>
       </div>
     );
   }
 
   return (
-    <div className="vraja-portal-view-container" data-testid="product-b-manager">
+    <div className="vajra-portal-view-container" data-testid="product-b-manager">
       {/* Sub-navigation bar inside Product B workspace */}
       <div
         style={{
@@ -586,7 +586,7 @@ export function ProductBDigitalCardManager({
           gap: '20px',
           alignItems: 'start',
         }}
-        className="vraja-card-manager-grid"
+        className="vajra-card-manager-grid"
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0 }}>
           {/* TAB 1: CARD DETAILS & CONTACT */}
@@ -635,13 +635,13 @@ export function ProductBDigitalCardManager({
                   />
                 </div>
 
-                <div className="vraja-form-group" style={{ marginTop: '14px' }}>
-                  <label htmlFor="card-welcome-msg" className="vraja-form-label">
+                <div className="vajra-form-group" style={{ marginTop: '14px' }}>
+                  <label htmlFor="card-welcome-msg" className="vajra-form-label">
                     Welcome Message
                   </label>
                   <textarea
                     id="card-welcome-msg"
-                    className="vraja-textarea"
+                    className="vajra-textarea"
                     rows={3}
                     value={welcomeMessage}
                     onChange={(e) => setWelcomeMessage(e.target.value)}
@@ -756,13 +756,13 @@ export function ProductBDigitalCardManager({
                   />
                 </div>
 
-                <div className="vraja-form-group" style={{ marginTop: '14px' }}>
-                  <label htmlFor="card-address" className="vraja-form-label">
+                <div className="vajra-form-group" style={{ marginTop: '14px' }}>
+                  <label htmlFor="card-address" className="vajra-form-label">
                     Physical Street Address
                   </label>
                   <textarea
                     id="card-address"
-                    className="vraja-textarea"
+                    className="vajra-textarea"
                     rows={2}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
@@ -973,13 +973,13 @@ export function ProductBDigitalCardManager({
                 </div>
 
                 <div style={{ marginBottom: '16px' }}>
-                  <label className="vraja-form-label">Canonical Public Card URL</label>
+                  <label className="vajra-form-label">Canonical Public Card URL</label>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     <input
                       type="text"
                       readOnly
                       value={canonicalCardUrl}
-                      className="vraja-input"
+                      className="vajra-input"
                       style={{ flex: '1 1 260px', fontFamily: 'monospace', fontSize: '12.5px' }}
                     />
                     <AdminButton type="button" variant="outline" size="sm" onClick={handleCopyCardUrl}>
@@ -1056,8 +1056,8 @@ export function ProductBDigitalCardManager({
                       alignItems: 'end',
                     }}
                   >
-                    <div className="vraja-form-group" style={{ marginBottom: 0 }}>
-                      <label htmlFor="doc-upload-file" className="vraja-form-label">Select PDF (Max 10 MiB)</label>
+                    <div className="vajra-form-group" style={{ marginBottom: 0 }}>
+                      <label htmlFor="doc-upload-file" className="vajra-form-label">Select PDF (Max 10 MiB)</label>
                       <input
                         id="doc-upload-file"
                         type="file"
@@ -1070,11 +1070,11 @@ export function ProductBDigitalCardManager({
                         required
                       />
                     </div>
-                    <div className="vraja-form-group" style={{ marginBottom: 0 }}>
-                      <label htmlFor="doc-upload-category" className="vraja-form-label">Category</label>
+                    <div className="vajra-form-group" style={{ marginBottom: 0 }}>
+                      <label htmlFor="doc-upload-category" className="vajra-form-label">Category</label>
                       <select
                         id="doc-upload-category"
-                        className="vraja-input"
+                        className="vajra-input"
                         value={uploadCategory}
                         onChange={(e) => setUploadCategory(e.target.value)}
                       >
@@ -1231,11 +1231,11 @@ export function ProductBDigitalCardManager({
                         onChange={(e) => setEditDocName(e.target.value)}
                         maxLength={100}
                       />
-                      <div className="vraja-form-group" style={{ marginBottom: 0 }}>
-                        <label htmlFor="edit-doc-category" className="vraja-form-label">Category</label>
+                      <div className="vajra-form-group" style={{ marginBottom: 0 }}>
+                        <label htmlFor="edit-doc-category" className="vajra-form-label">Category</label>
                         <select
                           id="edit-doc-category"
-                          className="vraja-input"
+                          className="vajra-input"
                           value={editDocCategory}
                           onChange={(e) => setEditDocCategory(e.target.value)}
                         >
