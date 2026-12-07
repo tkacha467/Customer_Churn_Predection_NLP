@@ -35,7 +35,6 @@ export default function RetailFashionBoutique({ templateData, journeyState = {} 
   const bizName = templateData?.businessName || 'Maison de Mode Atelier';
   const black = '#000000';
   const gold = '#D4AF37';
-  const border = '#E5E5E5';
 
   const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V'];
 

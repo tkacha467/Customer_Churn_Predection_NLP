@@ -259,13 +259,16 @@ def test_task4_synthetic_smtp_audit_and_rate_limiting(a6_5_1_env):
     assert r_unauth.status_code == 401
 
     # 2. Non-admin owner rejected (403)
-    r_non_admin = client.post("/api/platform/security-shield/test-alert", cookies=owner_cookie)
+    client.cookies.clear()
+    client.cookies.update(owner_cookie)
+    r_non_admin = client.post("/api/platform/security-shield/test-alert")
     assert r_non_admin.status_code == 403
 
     # 3. Platform admin success (under mock transport)
+    client.cookies.clear()
+    client.cookies.update(admin_cookie)
     r_admin = client.post(
         "/api/platform/security-shield/test-alert",
-        cookies=admin_cookie,
         headers={"Origin": "http://localhost:5173"}
     )
     assert r_admin.status_code == 200
@@ -275,9 +278,9 @@ def test_task4_synthetic_smtp_audit_and_rate_limiting(a6_5_1_env):
     assert res["is_synthetic"] is True
 
     # 4. Strict rate limiting (max 3/min)
-    client.post("/api/platform/security-shield/test-alert", cookies=admin_cookie, headers={"Origin": "http://localhost:5173"})
-    client.post("/api/platform/security-shield/test-alert", cookies=admin_cookie, headers={"Origin": "http://localhost:5173"})
-    r_limited = client.post("/api/platform/security-shield/test-alert", cookies=admin_cookie, headers={"Origin": "http://localhost:5173"})
+    client.post("/api/platform/security-shield/test-alert", headers={"Origin": "http://localhost:5173"})
+    client.post("/api/platform/security-shield/test-alert", headers={"Origin": "http://localhost:5173"})
+    r_limited = client.post("/api/platform/security-shield/test-alert", headers={"Origin": "http://localhost:5173"})
     assert r_limited.status_code == 429
     assert "Too many test alert requests" in r_limited.json()["detail"]
 
@@ -326,8 +329,12 @@ def test_task5_google_reviews_1_to_5_stars_and_product_b_isolation(a6_5_1_env):
         "Digital_Card/frontend/src/lib/appearancePresets.js",
         "Digital_Card/frontend/index.html",
     )
+    approved_stage5_deletions = (
+        "D Digital_Card/frontend/src/components/DigitalCardRedesign.css",
+    )
     clean_lines = [
         l for l in git_status.splitlines()
         if not l.strip().endswith(allowed_product_b_paths)
+        and l.strip() not in approved_stage5_deletions
     ]
     assert len(clean_lines) == 0, f"Product B directory must contain no unapproved changes: {git_status}"

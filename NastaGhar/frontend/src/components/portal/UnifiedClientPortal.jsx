@@ -4,7 +4,6 @@ import PortalSidebar from './PortalSidebar';
 import PortalHeader from './PortalHeader';
 import SharedBusinessProfileView from './SharedBusinessProfileView';
 import { ProductADashboardOverview } from './product_a/ProductADashboardOverview';
-import { ProductAReviewSetup } from './product_a/ProductAReviewSetup';
 import { ProductAReviewContent } from './product_a/ProductAReviewContent';
 import { ProductAReviewAnalytics } from './product_a/ProductAReviewAnalytics';
 import { ProductAPrivateInbox } from './product_a/ProductAPrivateInbox';

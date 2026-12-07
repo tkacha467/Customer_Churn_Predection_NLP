@@ -22,13 +22,9 @@ export default function ClinicDiagnosticLab({ templateData, journeyState = {} })
     setPersonalNote = () => {},
     touchpointLabel = 'Table / Station',
     touchpointValue = null,
-    ideas = [],
-    selectedIdeaId = null,
-    onSelectIdea = () => {},
     draftReview = '',
     onDirectGoogleHandoff = () => {},
     onOpenPrivateFeedback = () => {},
-    notePlaceholder,
     t = {},
   } = journeyState || {};
 
@@ -39,8 +35,6 @@ export default function ClinicDiagnosticLab({ templateData, journeyState = {} })
   const border = '#C7D2FE';
 
   const PRECISION_LABELS = ['SAMPLE', 'CALIBRATED', 'ACCURATE', 'PRECISION', 'EXEMPLARY'];
-
-    const placeholder = notePlaceholder || t.notePlaceholder || 'e.g. Attentive doctor, clear consultation and reassuring care! 🩺';
 
   return (
     <div className="vt-page-container vt-clinic-diagnostic" style={{

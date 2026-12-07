@@ -21,6 +21,16 @@ from backend.app.core.auth.auth import (
 )
 
 
+def _req_with_cookies(client, method, url, cookies=None, **kwargs):
+    client.cookies.clear()
+    if cookies:
+        client.cookies.update(cookies)
+    try:
+        return client.request(method.upper(), url, **kwargs)
+    finally:
+        client.cookies.clear()
+
+
 @pytest.fixture(autouse=True)
 def setup_two_tenant_environment():
     """Sets up an isolated platform admin, Nasta Ghar tenant, and resets rate limits."""
@@ -145,12 +155,7 @@ def test_platform_admin_onboarding_workflow():
     }
 
     # Execute onboarding request
-    response = client.post(
-        "/api/platform/tenants",
-        json=onboard_payload,
-        cookies={OWNER_COOKIE: token},
-        headers={"Origin": "http://localhost:5173"}
-    )
+    response = _req_with_cookies(client, 'post', "/api/platform/tenants", json=onboard_payload, cookies={OWNER_COOKIE: token}, headers={"Origin": "http://localhost:5173"})
     assert response.status_code == 201, response.text
     data = response.json()
     assert data["tenant_id"] == "vraja_cafe"
@@ -181,17 +186,12 @@ def test_platform_admin_duplicate_tenant_rejected():
     token = _create_session_for_user(admin["id"], "default_business")
 
     # Attempt to onboard default_business again
-    response = client.post(
-        "/api/platform/tenants",
-        json={
+    response = _req_with_cookies(client, 'post', "/api/platform/tenants", json={
             "tenant_id": "default_business",
             "business_name": "Malicious Claim",
             "owner_email": "intruder@evil.test",
             "owner_password": "IntruderPassword123!",
-        },
-        cookies={OWNER_COOKIE: token},
-        headers={"Origin": "http://localhost:5173"}
-    )
+        }, cookies={OWNER_COOKIE: token}, headers={"Origin": "http://localhost:5173"})
     assert response.status_code == 409
     assert "already exists" in response.json()["detail"]
 
@@ -203,17 +203,12 @@ def test_ordinary_owner_cannot_access_platform_onboarding():
     owner1 = store.get_user_by_email("owner1@nastaghar.test")
     token = _create_session_for_user(owner1["id"], "default_business")
 
-    response = client.post(
-        "/api/platform/tenants",
-        json={
+    response = _req_with_cookies(client, 'post', "/api/platform/tenants", json={
             "tenant_id": "unauthorized_tenant",
             "business_name": "Unauthorized Cafe",
             "owner_email": "intruder@test.com",
             "owner_password": "IntruderPassword123!",
-        },
-        cookies={OWNER_COOKIE: token},
-        headers={"Origin": "http://localhost:5173"}
-    )
+        }, cookies={OWNER_COOKIE: token}, headers={"Origin": "http://localhost:5173"})
     assert response.status_code == 403
     assert "Platform administrator privileges required" in response.json()["detail"]
 
@@ -295,14 +290,14 @@ def test_two_tenant_isolated_analytics_and_tickets():
     assert res_ticket2.status_code == 200
 
     # Owner 1 fetches private tickets -> must only see ticket for Nasta Ghar
-    tickets1 = client.get("/api/reviews/private-tickets", cookies={OWNER_COOKIE: token_owner1})
+    tickets1 = _req_with_cookies(client, 'get', "/api/reviews/private-tickets", cookies={OWNER_COOKIE: token_owner1})
     assert tickets1.status_code == 200
     items1 = tickets1.json()
     assert any("Chai was a bit cold" in t.get("diner_note", "") for t in items1)
     assert not any("Cold brew was too acidic" in t.get("diner_note", "") for t in items1)
 
     # Owner 2 fetches private tickets -> must only see ticket for Vraja Cafe
-    tickets2 = client.get("/api/reviews/private-tickets", cookies={OWNER_COOKIE: token_owner2})
+    tickets2 = _req_with_cookies(client, 'get', "/api/reviews/private-tickets", cookies={OWNER_COOKIE: token_owner2})
     assert tickets2.status_code == 200
     items2 = tickets2.json()
     assert any("Cold brew was too acidic" in t.get("diner_note", "") for t in items2)
@@ -318,28 +313,17 @@ def test_cross_tenant_tampering_blocked():
     token_owner2 = _create_session_for_user(owner2["id"], "vraja_cafe")
 
     # 1. Owner 2 attempts to query analytics for default_business
-    res_analytics = client.get(
-        "/api/reviews/analytics?business_id=default_business",
-        cookies={OWNER_COOKIE: token_owner2}
-    )
+    res_analytics = _req_with_cookies(client, 'get', "/api/reviews/analytics?business_id=default_business", cookies={OWNER_COOKIE: token_owner2})
     assert res_analytics.status_code == 403
     assert "Access denied" in res_analytics.json()["detail"]
 
     # 2. Owner 2 attempts to query private tickets for default_business
-    res_tickets = client.get(
-        "/api/reviews/private-tickets?business_id=default_business",
-        cookies={OWNER_COOKIE: token_owner2}
-    )
+    res_tickets = _req_with_cookies(client, 'get', "/api/reviews/private-tickets?business_id=default_business", cookies={OWNER_COOKIE: token_owner2})
     assert res_tickets.status_code == 403
     assert "Access denied" in res_tickets.json()["detail"]
 
     # 3. Owner 2 attempts to update config of default_business
-    res_config = client.post(
-        "/api/businesses/default_business/config",
-        json={"google_review_url": "https://attacker.com/review"},
-        cookies={OWNER_COOKIE: token_owner2},
-        headers={"Origin": "http://localhost:5173"}
-    )
+    res_config = _req_with_cookies(client, 'post', "/api/businesses/default_business/config", json={"google_review_url": "https://attacker.com/review"}, cookies={OWNER_COOKIE: token_owner2}, headers={"Origin": "http://localhost:5173"})
     assert res_config.status_code == 403
     assert "Access denied" in res_config.json()["detail"]
 
@@ -363,12 +347,7 @@ def test_tenant_suspension_and_entitlement_enforcement():
     assert res_ideas.status_code == 200
 
     # Step 2: Platform Admin suspends Vraja Cafe
-    res_suspend = client.patch(
-        "/api/platform/tenants/vraja_cafe/status",
-        json={"status": "suspended"},
-        cookies={OWNER_COOKIE: token_admin},
-        headers={"Origin": "http://localhost:5173"}
-    )
+    res_suspend = _req_with_cookies(client, 'patch', "/api/platform/tenants/vraja_cafe/status", json={"status": "suspended"}, cookies={OWNER_COOKIE: token_admin}, headers={"Origin": "http://localhost:5173"})
     assert res_suspend.status_code == 200
     assert res_suspend.json()["status"] == "suspended"
 
@@ -381,20 +360,12 @@ def test_tenant_suspension_and_entitlement_enforcement():
     assert "not enabled" in res_ideas_suspended.json()["detail"].lower() or "suspended" in res_ideas_suspended.json()["detail"].lower()
 
     # Step 4: Owner 2 attempting to view analytics on suspended tenant returns 403 Forbidden
-    res_owner_analytics = client.get(
-        "/api/reviews/analytics",
-        cookies={OWNER_COOKIE: token_owner2}
-    )
+    res_owner_analytics = _req_with_cookies(client, 'get', "/api/reviews/analytics", cookies={OWNER_COOKIE: token_owner2})
     assert res_owner_analytics.status_code == 403
     assert "suspended" in res_owner_analytics.json()["detail"].lower()
 
     # Step 5: Platform Admin reactivates Vraja Cafe
-    res_reactivate = client.patch(
-        "/api/platform/tenants/vraja_cafe/status",
-        json={"status": "active"},
-        cookies={OWNER_COOKIE: token_admin},
-        headers={"Origin": "http://localhost:5173"}
-    )
+    res_reactivate = _req_with_cookies(client, 'patch', "/api/platform/tenants/vraja_cafe/status", json={"status": "active"}, cookies={OWNER_COOKIE: token_admin}, headers={"Origin": "http://localhost:5173"})
     assert res_reactivate.status_code == 200
 
     # Step 6: Customer generation succeeds again

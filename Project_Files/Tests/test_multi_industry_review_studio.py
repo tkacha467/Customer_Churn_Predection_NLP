@@ -34,6 +34,16 @@ from backend.app.api.service import review_service
 from scripts.migrate_review_studio import run_studio_migration
 
 
+def _req_with_cookies(client, method, url, cookies=None, **kwargs):
+    client.cookies.clear()
+    if cookies:
+        client.cookies.update(cookies)
+    try:
+        return client.request(method.upper(), url, **kwargs)
+    finally:
+        client.cookies.clear()
+
+
 REQUIRED_15_CATEGORIES = {
     "restaurant",
     "cafe",
@@ -197,11 +207,11 @@ def test_admin_only_authorization_blocks_owners_managers_and_anonymous(studio_en
         assert r_anon.status_code == 401, f"Expected 401 for anonymous {method} {path}, got {r_anon.status_code}"
 
         # 2. Ordinary Owner -> 403 Forbidden
-        r_own = client.request(method, path, cookies=owner_cookies, **kw)
+        r_own = _req_with_cookies(client, method, path, cookies=owner_cookies, **kw)
         assert r_own.status_code == 403, f"Expected 403 for owner {method} {path}, got {r_own.status_code}"
 
         # 3. Ordinary Manager -> 403 Forbidden
-        r_mgr = client.request(method, path, cookies=mgr_cookies, **kw)
+        r_mgr = _req_with_cookies(client, method, path, cookies=mgr_cookies, **kw)
         assert r_mgr.status_code == 403, f"Expected 403 for manager {method} {path}, got {r_mgr.status_code}"
 
 
@@ -227,7 +237,7 @@ def test_frontend_architecture_enforces_admin_only_studio():
 
 def test_catalog_contains_15_categories_and_3_distinct_templates_each(studio_env):
     client = TestClient(app)
-    res = client.get("/api/platform/studio/catalog", cookies={OWNER_COOKIE: studio_env["admin_cookie"]})
+    res = _req_with_cookies(client, 'get', "/api/platform/studio/catalog", cookies={OWNER_COOKIE: studio_env["admin_cookie"]})
     assert res.status_code == 200
     data = res.json()
 
@@ -278,7 +288,7 @@ def test_dynamic_extensibility_without_code_changes(studio_env):
         )
 
     client = TestClient(app)
-    res = client.get("/api/platform/studio/catalog?category=pet_care", cookies={OWNER_COOKIE: studio_env["admin_cookie"]})
+    res = _req_with_cookies(client, 'get', "/api/platform/studio/catalog?category=pet_care", cookies={OWNER_COOKIE: studio_env["admin_cookie"]})
     assert res.status_code == 200
     data = res.json()
     assert any(c["slug"] == "pet_care" for c in data["categories"])
@@ -291,49 +301,35 @@ def test_logo_and_cover_upload_replace_remove_and_draft_privacy(studio_env):
     owner_cookies = {OWNER_COOKIE: studio_env["owner1_cookie"]}
 
     # 1. Reject dangerous SVG payload
-    svg_res = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/logo",
-        files={"file": ("evil.svg", b"<svg onload='alert(1)'></svg>", "image/svg+xml")},
-        cookies=admin_cookies,
-    )
+    svg_res = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/logo", files={"file": ("evil.svg", b"<svg onload='alert(1)'></svg>", "image/svg+xml")}, cookies=admin_cookies)
     assert svg_res.status_code == 422
 
     # 2. Admin uploads valid PNG logo into draft
     png1 = _make_valid_png(128, 128, (92, 45, 22, 255))
-    up_res = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/logo",
-        files={"file": ("cafe_logo.png", png1, "image/png")},
-        cookies=admin_cookies,
-    )
+    up_res = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/logo", files={"file": ("cafe_logo.png", png1, "image/png")}, cookies=admin_cookies)
     assert up_res.status_code == 200
     logo1_url = up_res.json()["url"]
     assert "/studio/logo/" in logo1_url
 
     # 3. Draft logo is visible to Admin preview, NOT to anonymous or non-admin callers before publish!
-    assert client.get(logo1_url, cookies=admin_cookies).status_code == 200
+    assert _req_with_cookies(client, 'get', logo1_url, cookies=admin_cookies).status_code == 200
     assert client.get(logo1_url).status_code == 404
-    assert client.get(logo1_url, cookies=owner_cookies).status_code == 404
+    assert _req_with_cookies(client, 'get', logo1_url, cookies=owner_cookies).status_code == 404
 
-    reload_res = client.get("/api/platform/businesses/biz_cafe_1/studio", cookies=admin_cookies)
+    reload_res = _req_with_cookies(client, 'get', "/api/platform/businesses/biz_cafe_1/studio", cookies=admin_cookies)
     assert reload_res.status_code == 200
     assert reload_res.json()["draft_config"]["branding"]["logo_url"] == logo1_url
 
     # 4. Admin uploads cover photograph
     cover_png = _make_valid_png(480, 200, (27, 67, 50, 255))
-    cov_res = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/cover-image",
-        files={"file": ("cafe_interior.png", cover_png, "image/png")},
-        cookies=admin_cookies,
-    )
+    cov_res = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/cover-image", files={"file": ("cafe_interior.png", cover_png, "image/png")}, cookies=admin_cookies)
     assert cov_res.status_code == 200
     cover_url = cov_res.json()["url"]
-    assert client.get(cover_url, cookies=admin_cookies).status_code == 200
+    assert _req_with_cookies(client, 'get', cover_url, cookies=admin_cookies).status_code == 200
     assert client.get(cover_url).status_code == 404  # Not published yet
 
     # 5. Admin publishes -> both logo and cover photograph become publicly accessible for customers
-    pub_res = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/publish",
-        json={
+    pub_res = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/publish", json={
             "category_slug": "cafe",
             "template_id": "cafe_modern_bakery",
             "config": {
@@ -345,9 +341,7 @@ def test_logo_and_cover_upload_replace_remove_and_draft_privacy(studio_env):
                     "cover_height": "tall",
                 }
             },
-        },
-        cookies=admin_cookies,
-    )
+        }, cookies=admin_cookies)
     assert pub_res.status_code == 200
     pub_logo_resp = client.get(logo1_url)
     assert pub_logo_resp.status_code == 200
@@ -356,16 +350,12 @@ def test_logo_and_cover_upload_replace_remove_and_draft_privacy(studio_env):
 
     # 6. Admin replaces logo & removes cover -> fallback active on draft without affecting live until republished
     png2 = _make_valid_png(160, 80, (234, 88, 12, 255))
-    rep_res = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/logo",
-        files={"file": ("cafe_logo_v2.png", png2, "image/png")},
-        cookies=admin_cookies,
-    )
+    rep_res = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/logo", files={"file": ("cafe_logo_v2.png", png2, "image/png")}, cookies=admin_cookies)
     assert rep_res.status_code == 200
     logo2_url = rep_res.json()["url"]
     assert logo2_url != logo1_url
 
-    del_cover = client.delete("/api/platform/businesses/biz_cafe_1/studio/cover-image", cookies=admin_cookies)
+    del_cover = _req_with_cookies(client, 'delete', "/api/platform/businesses/biz_cafe_1/studio/cover-image", cookies=admin_cookies)
     assert del_cover.status_code == 200
     assert del_cover.json()["studio"]["draft_config"]["branding"]["cover_image_url"] == ""
     assert client.get(cover_url).status_code == 200  # Previous published cover stays live until publish!
@@ -376,19 +366,11 @@ def test_draft_isolation_publish_and_restore_defaults(studio_env):
     admin_cookies = {OWNER_COOKIE: studio_env["admin_cookie"]}
 
     png = _make_valid_png(128, 128)
-    up_res = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/logo",
-        files={"file": ("logo.png", png, "image/png")},
-        cookies=admin_cookies,
-    )
+    up_res = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/logo", files={"file": ("logo.png", png, "image/png")}, cookies=admin_cookies)
     logo_url = up_res.json()["url"]
 
     cover_png = _make_valid_png(600, 240, (92, 45, 22, 255))
-    cov_res = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/cover-image",
-        files={"file": ("interior.png", cover_png, "image/png")},
-        cookies=admin_cookies,
-    )
+    cov_res = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/cover-image", files={"file": ("interior.png", cover_png, "image/png")}, cookies=admin_cookies)
     cover_url = cov_res.json()["url"]
 
     draft_payload = {
@@ -428,7 +410,7 @@ def test_draft_isolation_publish_and_restore_defaults(studio_env):
             ],
         },
     }
-    draft_res = client.put("/api/platform/businesses/biz_cafe_1/studio/draft", json=draft_payload, cookies=admin_cookies)
+    draft_res = _req_with_cookies(client, 'put', "/api/platform/businesses/biz_cafe_1/studio/draft", json=draft_payload, cookies=admin_cookies)
     assert draft_res.status_code == 200
     assert draft_res.json()["studio"]["has_unpublished_changes"] is True
     assert draft_res.json()["studio"]["is_published"] is False
@@ -438,13 +420,13 @@ def test_draft_isolation_publish_and_restore_defaults(studio_env):
     assert pub_before["template"]["id"] != "cafe_modern_bakery"
 
     # Reload Studio -> verify draft persisted
-    reloaded = client.get("/api/platform/businesses/biz_cafe_1/studio", cookies=admin_cookies).json()
+    reloaded = _req_with_cookies(client, 'get', "/api/platform/businesses/biz_cafe_1/studio", cookies=admin_cookies).json()
     assert reloaded["draft_template_id"] == "cafe_modern_bakery"
     assert reloaded["draft_config"]["theme"]["primary_color"] == "#b91c1c"
     assert reloaded["draft_config"]["branding"]["cover_position"] == "50% 30%"
 
     # Publish Design -> Live public config immediately reflects published template, cover focal & branding
-    pub_action = client.post("/api/platform/businesses/biz_cafe_1/studio/publish", json={}, cookies=admin_cookies)
+    pub_action = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/publish", json={}, cookies=admin_cookies)
     assert pub_action.status_code == 200
     assert pub_action.json()["studio"]["published_version"] == 1
     assert pub_action.json()["studio"]["has_unpublished_changes"] is False
@@ -462,22 +444,14 @@ def test_draft_isolation_publish_and_restore_defaults(studio_env):
     assert pub_after["antiGatingCompliant"] is True
 
     # Verify saving a subsequent draft (v2) does NOT clobber v1 live public output
-    v2_draft = client.put(
-        "/api/platform/businesses/biz_cafe_1/studio/draft",
-        json={"category_slug": "cafe", "template_id": "cafe_classic_roastery", "config": {"business_name": "Draft Cafe Override"}},
-        cookies=admin_cookies,
-    )
+    v2_draft = _req_with_cookies(client, 'put', "/api/platform/businesses/biz_cafe_1/studio/draft", json={"category_slug": "cafe", "template_id": "cafe_classic_roastery", "config": {"business_name": "Draft Cafe Override"}}, cookies=admin_cookies)
     assert v2_draft.status_code == 200
     pub_still_v1 = client.get("/api/public/businesses/biz_cafe_1/config").json()
     assert pub_still_v1["template"]["id"] == "cafe_modern_bakery"
     assert pub_still_v1["businessName"] == "Roast Corner Studio"
 
     # Restore Default Settings
-    reset_res = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/reset-default",
-        json={"category_slug": "cafe", "template_id": "cafe_modern_bakery"},
-        cookies=admin_cookies,
-    )
+    reset_res = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/reset-default", json={"category_slug": "cafe", "template_id": "cafe_modern_bakery"}, cookies=admin_cookies)
     assert reset_res.status_code == 200
     reset_cfg = reset_res.json()["studio"]["draft_config"]
     assert reset_cfg["theme"]["primary_color"].lower() == "#ea580c"
@@ -491,30 +465,22 @@ def test_multi_business_isolation_and_asset_scoping(studio_env):
 
     # Client 1: Cafe Minimal
     png1 = _make_valid_png(128, 128, (10, 20, 30, 255))
-    logo1 = client.post("/api/platform/businesses/biz_cafe_1/studio/logo", files={"file": ("l1.png", png1, "image/png")}, cookies=admin).json()["url"]
-    p1 = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/publish",
-        json={
+    logo1 = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/logo", files={"file": ("l1.png", png1, "image/png")}, cookies=admin).json()["url"]
+    p1 = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/publish", json={
             "category_slug": "cafe",
             "template_id": "cafe_minimal_pour",
             "config": {"business_name": "Roast Corner Cafe", "branding": {"logo_url": logo1}},
-        },
-        cookies=admin,
-    )
+        }, cookies=admin)
     assert p1.status_code == 200
 
     # Client 2: Barber Modern Blade
     png2 = _make_valid_png(128, 128, (200, 100, 20, 255))
-    logo2 = client.post("/api/platform/businesses/biz_barber_2/studio/logo", files={"file": ("l2.png", png2, "image/png")}, cookies=admin).json()["url"]
-    p2 = client.post(
-        "/api/platform/businesses/biz_barber_2/studio/publish",
-        json={
+    logo2 = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_barber_2/studio/logo", files={"file": ("l2.png", png2, "image/png")}, cookies=admin).json()["url"]
+    p2 = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_barber_2/studio/publish", json={
             "category_slug": "barber_shop",
             "template_id": "barber_modern_blade",
             "config": {"business_name": "Blade & Bourbon Lounge", "branding": {"logo_url": logo2}},
-        },
-        cookies=admin,
-    )
+        }, cookies=admin)
     assert p2.status_code == 200
 
     # Verify independent live public configs
@@ -528,7 +494,7 @@ def test_multi_business_isolation_and_asset_scoping(studio_env):
     # Cross-tenant asset filename scoping check -> 404 Not Found
     barber_filename = logo2.split("/")[-1]
     assert client.get(f"/api/businesses/biz_cafe_1/studio/logo/{barber_filename}").status_code == 404
-    assert client.get(f"/api/businesses/biz_cafe_1/studio/logo/{barber_filename}", cookies={OWNER_COOKIE: studio_env["owner1_cookie"]}).status_code == 404
+    assert _req_with_cookies(client, 'get', f"/api/businesses/biz_cafe_1/studio/logo/{barber_filename}", cookies={OWNER_COOKIE: studio_env["owner1_cookie"]}).status_code == 404
 
 
 def test_review_flow_preservation_after_studio_publish(studio_env):
@@ -537,9 +503,7 @@ def test_review_flow_preservation_after_studio_publish(studio_env):
     admin = {OWNER_COOKIE: studio_env["admin_cookie"]}
     owner1 = {OWNER_COOKIE: studio_env["owner1_cookie"]}
 
-    pub = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/publish",
-        json={
+    pub = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/publish", json={
             "category_slug": "cafe",
             "template_id": "cafe_classic_roastery",
             "config": {
@@ -547,9 +511,7 @@ def test_review_flow_preservation_after_studio_publish(studio_env):
                 "google_review_url": "https://search.google.com/local/writereview?placeid=ChIJCafe123",
                 "topics": [{"label": "Coffee & Beverages", "icon": "☕"}, {"label": "Fresh Bakes & Snacks", "icon": "🥐"}],
             },
-        },
-        cookies=admin,
-    )
+        }, cookies=admin)
     assert pub.status_code == 200
 
     # Verify subdomain slug resolves published studio template identically
@@ -579,9 +541,9 @@ def test_review_flow_preservation_after_studio_publish(studio_env):
     assert fb_res.json()["status"] in ("received", "escalated")
 
     # Ordinary client/owner still retains full legitimate access to Analytics & Private Feedback Inbox
-    ana_res = client.get("/api/reviews/analytics?business_id=biz_cafe_1", cookies=owner1)
+    ana_res = _req_with_cookies(client, 'get', "/api/reviews/analytics?business_id=biz_cafe_1", cookies=owner1)
     assert ana_res.status_code == 200
-    tix_res = client.get("/api/reviews/private-tickets?business_id=biz_cafe_1", cookies=owner1)
+    tix_res = _req_with_cookies(client, 'get', "/api/reviews/private-tickets?business_id=biz_cafe_1", cookies=owner1)
     assert tix_res.status_code == 200
     assert len(tix_res.json()) >= 1
 
@@ -640,9 +602,7 @@ def test_client_review_content_crud_and_design_isolation(studio_env):
     staff1 = {OWNER_COOKIE: staff_tok}
 
     # 1. Admin publishes specific template & theme for biz_cafe_1
-    pub = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/publish",
-        json={
+    pub = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/publish", json={
             "category_slug": "cafe",
             "template_id": "cafe_minimal_pour",
             "config": {
@@ -650,13 +610,11 @@ def test_client_review_content_crud_and_design_isolation(studio_env):
                 "google_review_url": "https://search.google.com/local/writereview?placeid=ChIJCafe123",
                 "theme": {"primary_color": "#2E4057"},
             },
-        },
-        cookies=admin,
-    )
+        }, cookies=admin)
     assert pub.status_code == 200
 
     # 2. Owner reads category-adapted review content (cafe items & aspects)
-    get_res = client.get("/api/businesses/biz_cafe_1/review-content", cookies=owner1)
+    get_res = _req_with_cookies(client, 'get', "/api/businesses/biz_cafe_1/review-content", cookies=owner1)
     assert get_res.status_code == 200
     initial_data = get_res.json()
     assert initial_data["category_slug"] == "cafe"
@@ -666,19 +624,15 @@ def test_client_review_content_crud_and_design_isolation(studio_env):
 
     # 3. Design privacy: sending any design/theme/template key is forbidden (422)
     for bad_key in ("template_id", "theme", "primary_color", "logo_url", "cover_image_url", "layout"):
-        bad_res = client.put(
-            "/api/businesses/biz_cafe_1/review-content",
-            json={"items": [], "aspects": [], bad_key: "tamper"},
-            cookies=owner1,
-        )
+        bad_res = _req_with_cookies(client, 'put', "/api/businesses/biz_cafe_1/review-content", json={"items": [], "aspects": [], bad_key: "tamper"}, cookies=owner1)
         assert bad_res.status_code == 422, f"Expected 422 for design key '{bad_key}', got {bad_res.status_code}"
 
     # 4. Cross-tenant & staff authorization boundaries
-    assert client.get("/api/businesses/biz_cafe_1/review-content", cookies=owner2).status_code == 403
-    assert client.put("/api/businesses/biz_cafe_1/review-content", json={"items": [], "aspects": []}, cookies=owner2).status_code == 403
-    assert client.get("/api/businesses/biz_cafe_1/review-content", cookies=staff1).status_code == 200
-    assert client.get("/api/businesses/biz_cafe_1/review-content", cookies=staff1).json()["read_only"] is True
-    assert client.put("/api/businesses/biz_cafe_1/review-content", json={"items": [], "aspects": []}, cookies=staff1).status_code == 403
+    assert _req_with_cookies(client, 'get', "/api/businesses/biz_cafe_1/review-content", cookies=owner2).status_code == 403
+    assert _req_with_cookies(client, 'put', "/api/businesses/biz_cafe_1/review-content", json={"items": [], "aspects": []}, cookies=owner2).status_code == 403
+    assert _req_with_cookies(client, 'get', "/api/businesses/biz_cafe_1/review-content", cookies=staff1).status_code == 200
+    assert _req_with_cookies(client, 'get', "/api/businesses/biz_cafe_1/review-content", cookies=staff1).json()["read_only"] is True
+    assert _req_with_cookies(client, 'put', "/api/businesses/biz_cafe_1/review-content", json={"items": [], "aspects": []}, cookies=staff1).status_code == 403
 
     # 5. Owner adds a new beverage, edits an item, removes an item, adds & reorders aspects, disables one
     updated_payload = {
@@ -693,7 +647,7 @@ def test_client_review_content_crud_and_design_isolation(studio_env):
             {"id": "asp_off", "label": "Late Night Music", "description": "Disabled highlight", "icon": "🎵", "enabled": False, "sort_order": 2},
         ],
     }
-    put_res = client.put("/api/businesses/biz_cafe_1/review-content", json=updated_payload, cookies=owner1)
+    put_res = _req_with_cookies(client, 'put', "/api/businesses/biz_cafe_1/review-content", json=updated_payload, cookies=owner1)
     assert put_res.status_code == 200
     saved = put_res.json()["content"]
     assert [i["name"] for i in saved["items"]] == ["Cold Brew Nitro", "Iced Matcha Latte", "Seasonal Pumpkin Tart"]
@@ -808,12 +762,7 @@ def test_cover_upload_auto_initializes_studio_tables_in_dev_and_returns_503_in_p
     # 1. Production mode must fail closed cleanly with 503 (never 500 or silent DDL)
     monkeypatch.setenv("ENVIRONMENT", "production")
     caplog.clear()
-    res_prod = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/cover-image",
-        files={"file": ("cover.png", png_bytes, "image/png")},
-        cookies=admin,
-        headers={"Origin": "http://localhost:5173"},
-    )
+    res_prod = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/cover-image", files={"file": ("cover.png", png_bytes, "image/png")}, cookies=admin, headers={"Origin": "http://localhost:5173"})
     assert res_prod.status_code == 503
     assert "migrate_review_studio.py" in caplog.text
     with store._connect() as db:
@@ -824,11 +773,7 @@ def test_cover_upload_auto_initializes_studio_tables_in_dev_and_returns_503_in_p
 
     # 2. Local unconfigured / development mode auto-initializes studio tables cleanly -> 200 OK
     monkeypatch.delenv("ENVIRONMENT", raising=False)
-    res_dev = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/cover-image",
-        files={"file": ("cover.png", png_bytes, "image/png")},
-        cookies=admin,
-    )
+    res_dev = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/cover-image", files={"file": ("cover.png", png_bytes, "image/png")}, cookies=admin)
     assert res_dev.status_code == 200, res_dev.text
     assert "/studio/cover-image/" in res_dev.json()["url"]
     assert res_dev.json()["studio"]["draft_config"]["branding"]["cover_image_url"] == res_dev.json()["url"]
@@ -861,19 +806,11 @@ def test_cover_upload_accepts_large_6mib_image_and_rejects_over_20mib_with_413(s
     large_valid_png = base_png[:-len(iend_marker)] + text_chunk + iend_marker
     assert 5 * 1024 * 1024 < len(large_valid_png) < MAX_STUDIO_COVER_BYTES
 
-    res_ok = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/cover-image",
-        files={"file": ("large_hd_cover.png", large_valid_png, "image/png")},
-        cookies=admin,
-    )
+    res_ok = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/cover-image", files={"file": ("large_hd_cover.png", large_valid_png, "image/png")}, cookies=admin)
     assert res_ok.status_code == 200, res_ok.text
     assert "/studio/cover-image/" in res_ok.json()["url"]
 
     oversized_payload = base_png[:-len(iend_marker)] + (b"0" * (MAX_STUDIO_COVER_BYTES + 1024)) + iend_marker
-    res_413 = client.post(
-        "/api/platform/businesses/biz_cafe_1/studio/cover-image",
-        files={"file": ("huge_cover.png", oversized_payload, "image/png")},
-        cookies=admin,
-    )
+    res_413 = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/cover-image", files={"file": ("huge_cover.png", oversized_payload, "image/png")}, cookies=admin)
     assert res_413.status_code == 413
     assert "20 MiB" in res_413.json()["detail"]

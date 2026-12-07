@@ -14,7 +14,6 @@ import BarberGroomingLounge from './beauty/BarberGroomingLounge';
 import NailLashStudio from './beauty/NailLashStudio';
 import SkincareAestheticLab from './beauty/SkincareAestheticLab';
 import BridalGlamStudio from './beauty/BridalGlamStudio';
-import SalonWellness from './beauty/SalonWellness'; // fallback
 
 // ── Retail & Shopping (R01–R05) ──
 import RetailFashionBoutique from './retail/RetailFashionBoutique';
@@ -22,7 +21,6 @@ import RetailStreetwearDrop from './retail/RetailStreetwearDrop';
 import RetailArtisanalHome from './retail/RetailArtisanalHome';
 import RetailOrganicPantry from './retail/RetailOrganicPantry';
 import RetailTechGadgets from './retail/RetailTechGadgets';
-import RetailBoutique from './retail/RetailBoutique'; // fallback
 
 // ── Hotels & Hospitality (T01–T05) ──
 import HotelHeritageResort from './hospitality/HotelHeritageResort';
@@ -30,7 +28,6 @@ import HotelUrbanBoutique from './hospitality/HotelUrbanBoutique';
 import HotelEcoRetreat from './hospitality/HotelEcoRetreat';
 import HotelBusinessSuite from './hospitality/HotelBusinessSuite';
 import HotelCozyInn from './hospitality/HotelCozyInn';
-import HotelHospitality from './hospitality/HotelHospitality'; // fallback
 
 // ── Fitness & Wellness (G01–G05) ──
 import FitnessIronForge from './fitness/FitnessIronForge';
@@ -38,7 +35,6 @@ import FitnessZenStudio from './fitness/FitnessZenStudio';
 import FitnessModernClub from './fitness/FitnessModernClub';
 import FitnessCombatRing from './fitness/FitnessCombatRing';
 import FitnessAthleticTurf from './fitness/FitnessAthleticTurf';
-import FitnessEnergy from './fitness/FitnessEnergy'; // fallback
 
 // ── Healthcare & Clinical (H01–H05 - Quarantined Preview-Only) ──
 import ClinicMultiSpecialty from './healthcare/ClinicMultiSpecialty';
@@ -46,7 +42,6 @@ import ClinicDentalStudio from './healthcare/ClinicDentalStudio';
 import ClinicPhysioRehab from './healthcare/ClinicPhysioRehab';
 import ClinicWellnessPreventive from './healthcare/ClinicWellnessPreventive';
 import ClinicDiagnosticLab from './healthcare/ClinicDiagnosticLab';
-import HealthcareCompliance from './healthcare/HealthcareCompliance'; // fallback
 
 /**
  * MASTER TEMPLATE REGISTRY
@@ -308,30 +303,6 @@ export const TEMPLATE_REGISTRY = {
     component: RetailTechGadgets,
     deployable: true,
   },
-  'salon_hair_modern': {
-    name: 'Modern Hair Salon',
-    industry: 'salon',
-    component: SkincareAestheticLab,
-    deployable: true,
-  },
-  'tpl_salon_hair_modern': {
-    name: 'Modern Hair Salon',
-    industry: 'salon',
-    component: SkincareAestheticLab,
-    deployable: true,
-  },
-  'salon_beauty_makeup': {
-    name: 'Beauty & Makeup Studio',
-    industry: 'salon',
-    component: BridalGlamStudio,
-    deployable: true,
-  },
-  'tpl_salon_beauty_makeup': {
-    name: 'Beauty & Makeup Studio',
-    industry: 'salon',
-    component: BridalGlamStudio,
-    deployable: true,
-  },
   // Legacy aliases
   'retail_boutique': {
     name: 'Retail Boutique',
@@ -407,30 +378,6 @@ export const TEMPLATE_REGISTRY = {
     name: 'Cozy Homestay & Bed & Breakfast',
     industry: 'hotel',
     component: HotelCozyInn,
-    deployable: true,
-  },
-  'salon_hair_modern': {
-    name: 'Modern Hair Salon',
-    industry: 'salon',
-    component: SkincareAestheticLab,
-    deployable: true,
-  },
-  'tpl_salon_hair_modern': {
-    name: 'Modern Hair Salon',
-    industry: 'salon',
-    component: SkincareAestheticLab,
-    deployable: true,
-  },
-  'salon_beauty_makeup': {
-    name: 'Beauty & Makeup Studio',
-    industry: 'salon',
-    component: BridalGlamStudio,
-    deployable: true,
-  },
-  'tpl_salon_beauty_makeup': {
-    name: 'Beauty & Makeup Studio',
-    industry: 'salon',
-    component: BridalGlamStudio,
     deployable: true,
   },
   // Legacy aliases
@@ -522,30 +469,6 @@ export const TEMPLATE_REGISTRY = {
     component: FitnessAthleticTurf,
     deployable: true,
   },
-  'salon_hair_modern': {
-    name: 'Modern Hair Salon',
-    industry: 'salon',
-    component: SkincareAestheticLab,
-    deployable: true,
-  },
-  'tpl_salon_hair_modern': {
-    name: 'Modern Hair Salon',
-    industry: 'salon',
-    component: SkincareAestheticLab,
-    deployable: true,
-  },
-  'salon_beauty_makeup': {
-    name: 'Beauty & Makeup Studio',
-    industry: 'salon',
-    component: BridalGlamStudio,
-    deployable: true,
-  },
-  'tpl_salon_beauty_makeup': {
-    name: 'Beauty & Makeup Studio',
-    industry: 'salon',
-    component: BridalGlamStudio,
-    deployable: true,
-  },
   // Legacy aliases
   'fitness_gym': {
     name: 'Fitness Energy',
@@ -626,30 +549,6 @@ export const TEMPLATE_REGISTRY = {
     component: ClinicDiagnosticLab,
     deployable: false,
     preview_only: true,
-  },
-  'salon_hair_modern': {
-    name: 'Modern Hair Salon',
-    industry: 'salon',
-    component: SkincareAestheticLab,
-    deployable: true,
-  },
-  'tpl_salon_hair_modern': {
-    name: 'Modern Hair Salon',
-    industry: 'salon',
-    component: SkincareAestheticLab,
-    deployable: true,
-  },
-  'salon_beauty_makeup': {
-    name: 'Beauty & Makeup Studio',
-    industry: 'salon',
-    component: BridalGlamStudio,
-    deployable: true,
-  },
-  'tpl_salon_beauty_makeup': {
-    name: 'Beauty & Makeup Studio',
-    industry: 'salon',
-    component: BridalGlamStudio,
-    deployable: true,
   },
   // Legacy aliases
   'clinic_classic': {

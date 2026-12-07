@@ -33,7 +33,6 @@ export default function FitnessAthleticTurf({ templateData, journeyState = {} })
   } = journeyState || {};
 
   const bizName = templateData?.businessName || 'ProTurf Field & Athletic Performance';
-  const turf = '#14532D';
   const turfDark = '#052E16';
   const gold = '#FBBF24';
   const yardLine = '#22C55E';

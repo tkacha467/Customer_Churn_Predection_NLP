@@ -109,6 +109,8 @@ from backend.app.core.inference.resource_guard import (
 _environment = os.getenv("ENVIRONMENT", "development").lower()
 
 
+from contextlib import asynccontextmanager
+
 def get_fastapi_app_kwargs(env: str | None = None) -> dict[str, Any]:
     """Disables public Swagger/ReDoc/OpenAPI documentation in production."""
     resolved = (env or os.getenv("ENVIRONMENT", "development")).strip().lower()
@@ -122,7 +124,16 @@ def get_fastapi_app_kwargs(env: str | None = None) -> dict[str, Any]:
     }
 
 
-app = FastAPI(**get_fastapi_app_kwargs(_environment))
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    startup_event()
+    try:
+        yield
+    finally:
+        await shutdown_event()
+
+
+app = FastAPI(lifespan=lifespan, **get_fastapi_app_kwargs(_environment))
 _cors_origins = [
     origin.strip().rstrip("/")
     for origin in os.getenv(
@@ -423,7 +434,6 @@ def is_startup_model_priming_enabled() -> bool:
     return True
 
 
-@app.on_event("startup")
 def startup_event():
     if is_startup_model_priming_enabled():
         print(f"Loaded sentiment model: {settings.models.sentiment_model}")
@@ -454,7 +464,6 @@ def startup_event():
     except Exception as e:
         print(f"AQRM startup warning: {e}")
 
-@app.on_event("shutdown")
 async def shutdown_event():
     try:
         from backend.app.core.security.alert_mailer import alert_dispatcher
@@ -464,7 +473,7 @@ async def shutdown_event():
         print(f"Alert dispatcher shutdown warning: {e}")
 
     try:
-        from backend.app.core.auth.security_store import close_redis_client
+        from backend.app.core.auth.login_rate_limit_store import close_redis_client
         await close_redis_client()
     except Exception as e:
         print(f"Security store shutdown warning: {e}")

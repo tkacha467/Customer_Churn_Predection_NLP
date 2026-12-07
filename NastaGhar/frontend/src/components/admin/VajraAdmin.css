@@ -1434,3 +1434,257 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ─── Redesigned Onboard New Tenant Modal ────────────────────────────────── */
+.admin-modal.onboard-modal {
+  max-width: 960px;
+  max-height: 90vh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.onboard-modal-header {
+  padding: 18px 24px;
+  margin-bottom: 0;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.onboard-header-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.onboard-header-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background-color: var(--vajra-admin-light-surface);
+  color: var(--vajra-admin-primary);
+  border: 1px solid rgba(23, 79, 61, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.onboard-modal-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.onboard-form-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.onboard-section {
+  background-color: var(--vajra-admin-bg);
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.onboard-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--vajra-admin-border);
+}
+
+.onboard-section-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vajra-admin-primary);
+}
+
+.onboard-section-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vajra-admin-text-muted);
+}
+
+.onboard-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.onboard-password-input {
+  padding-right: 42px;
+}
+
+.onboard-password-toggle {
+  position: absolute;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--vajra-admin-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.onboard-password-toggle:hover {
+  background-color: var(--vajra-admin-bg);
+  color: var(--vajra-admin-primary);
+}
+
+.onboard-field-error {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--vajra-admin-danger);
+}
+
+.onboard-pkg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.onboard-pkg-card {
+  height: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--vajra-admin-border);
+  border-radius: 10px;
+  padding: 14px;
+  cursor: pointer;
+  background-color: var(--vajra-admin-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.onboard-pkg-card:hover {
+  border-color: var(--vajra-admin-secondary);
+}
+
+.onboard-pkg-card.active {
+  border: 1.5px solid var(--vajra-admin-primary);
+  background-color: var(--vajra-admin-light-surface);
+  box-shadow: inset 0 -3px 0 var(--vajra-admin-gold);
+}
+
+.onboard-pkg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.onboard-pkg-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background-color: var(--vajra-admin-bg);
+  color: var(--vajra-admin-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.onboard-pkg-card.active .onboard-pkg-icon {
+  background-color: var(--vajra-admin-primary);
+  color: #FFFFFF;
+}
+
+.onboard-pkg-radio {
+  accent-color: var(--vajra-admin-primary);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.onboard-pkg-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--vajra-admin-text);
+  line-height: 1.3;
+}
+
+.onboard-pkg-desc {
+  font-size: 12px;
+  color: var(--vajra-admin-text-muted);
+  line-height: 1.4;
+}
+
+.onboard-pkg-modules {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vajra-admin-primary);
+  background-color: rgba(23, 79, 61, 0.08);
+  padding: 4px 8px;
+  border-radius: 6px;
+  align-self: flex-start;
+  word-break: break-word;
+}
+
+.onboard-modal-footer {
+  padding: 14px 24px;
+  margin-top: 0;
+  border-top: 1px solid var(--vajra-admin-border);
+  background-color: var(--vajra-admin-card);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+  .onboard-modal-header,
+  .onboard-modal-body,
+  .onboard-modal-footer {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+
+@media (max-width: 768px) {
+  .onboard-pkg-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .onboard-modal .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .onboard-modal-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .onboard-modal-footer .vajra-btn {
+    width: 100%;
+  }
+}

@@ -22,13 +22,9 @@ export default function ClinicWellnessPreventive({ templateData, journeyState = 
     setPersonalNote = () => {},
     touchpointLabel = 'Table / Station',
     touchpointValue = null,
-    ideas = [],
-    selectedIdeaId = null,
-    onSelectIdea = () => {},
     draftReview = '',
     onDirectGoogleHandoff = () => {},
     onOpenPrivateFeedback = () => {},
-    notePlaceholder,
     t = {},
   } = journeyState || {};
 
@@ -39,8 +35,6 @@ export default function ClinicWellnessPreventive({ templateData, journeyState = 
   const border = '#D9F99D';
 
   const BLOSSOM_ICONS = ['🌱', '🌿', '🍃', '🌸', '🌟'];
-
-    const placeholder = notePlaceholder || t.notePlaceholder || 'e.g. Attentive doctor, clear consultation and reassuring care! 🩺';
 
   return (
     <div className="vt-page-container vt-clinic-preventive" style={{

@@ -139,12 +139,12 @@ def test_task1_and_task2_live_smtp_gate_and_non_blocking_queue(a6_5_2_env):
     """
     client = TestClient(app)
     admin_cookie = {OWNER_COOKIE: a6_5_2_env["admin_token"]}
+    client.cookies.update(admin_cookie)
     store = a6_5_2_env["sec_store"]
 
     # 1. Under default mock transport -> returns MOCK_SENT immediately
     res_mock = client.post(
         "/api/platform/security-shield/test-alert",
-        cookies=admin_cookie,
         headers={"Origin": "http://localhost:5173"}
     )
     assert res_mock.status_code == 200
@@ -154,7 +154,7 @@ def test_task1_and_task2_live_smtp_gate_and_non_blocking_queue(a6_5_2_env):
     assert test_id_mock.startswith("syn_test_")
 
     # Verify status lookup endpoint
-    lookup_resp = client.get(f"/api/platform/security-shield/test-alert/{test_id_mock}", cookies=admin_cookie)
+    lookup_resp = client.get(f"/api/platform/security-shield/test-alert/{test_id_mock}")
     assert lookup_resp.status_code == 200
     lookup_data = lookup_resp.json()
     assert lookup_data["test_id"] == test_id_mock
@@ -170,7 +170,6 @@ def test_task1_and_task2_live_smtp_gate_and_non_blocking_queue(a6_5_2_env):
 
         res_rejected = client.post(
             "/api/platform/security-shield/test-alert",
-            cookies=admin_cookie,
             headers={"Origin": "http://localhost:5173"}
         )
         assert res_rejected.status_code == 200
@@ -187,7 +186,6 @@ def test_task1_and_task2_live_smtp_gate_and_non_blocking_queue(a6_5_2_env):
 
         res_unconf = client.post(
             "/api/platform/security-shield/test-alert",
-            cookies=admin_cookie,
             headers={"Origin": "http://localhost:5173"}
         )
         assert res_unconf.status_code == 200
@@ -209,7 +207,6 @@ def test_task1_and_task2_live_smtp_gate_and_non_blocking_queue(a6_5_2_env):
         t0 = time.time()
         res_queued = client.post(
             "/api/platform/security-shield/test-alert",
-            cookies=admin_cookie,
             headers={"Origin": "http://localhost:5173"}
         )
         elapsed = time.time() - t0
@@ -235,13 +232,16 @@ def test_task3_test_alert_security_controls_matrix(a6_5_2_env):
     assert r_unauth.status_code == 401
 
     # 2. Non-admin tenant owner rejected (403)
-    r_nonadmin = client.post("/api/platform/security-shield/test-alert", cookies=owner_cookie)
+    client.cookies.clear()
+    client.cookies.update(owner_cookie)
+    r_nonadmin = client.post("/api/platform/security-shield/test-alert")
     assert r_nonadmin.status_code == 403
 
     # 3. Recipient override attempt strictly rejected (400)
+    client.cookies.clear()
+    client.cookies.update(admin_cookie)
     r_bad_recip = client.post(
         "/api/platform/security-shield/test-alert",
-        cookies=admin_cookie,
         headers={"Origin": "http://localhost:5173"},
         json={"recipient": "attacker@evil.com"}
     )
@@ -249,9 +249,9 @@ def test_task3_test_alert_security_controls_matrix(a6_5_2_env):
     assert "Unauthorized recipient" in r_bad_recip.json()["detail"]
 
     # 4. Strict rate limiting (max 3/min)
-    client.post("/api/platform/security-shield/test-alert", cookies=admin_cookie, headers={"Origin": "http://localhost:5173"})
-    client.post("/api/platform/security-shield/test-alert", cookies=admin_cookie, headers={"Origin": "http://localhost:5173"})
-    r_limited = client.post("/api/platform/security-shield/test-alert", cookies=admin_cookie, headers={"Origin": "http://localhost:5173"})
+    client.post("/api/platform/security-shield/test-alert", headers={"Origin": "http://localhost:5173"})
+    client.post("/api/platform/security-shield/test-alert", headers={"Origin": "http://localhost:5173"})
+    r_limited = client.post("/api/platform/security-shield/test-alert", headers={"Origin": "http://localhost:5173"})
     assert r_limited.status_code == 429
 
     # 5. Outbox Isolation: incident outbox remains completely separate
@@ -451,8 +451,12 @@ def test_task7_google_reviews_and_product_b_clean(a6_5_2_env):
         "Digital_Card/frontend/src/lib/appearancePresets.js",
         "Digital_Card/frontend/index.html",
     )
+    approved_stage5_deletions = (
+        "D Digital_Card/frontend/src/components/DigitalCardRedesign.css",
+    )
     clean_lines = [
         l for l in git_status.splitlines()
         if not l.strip().endswith(allowed_product_b_paths)
+        and l.strip() not in approved_stage5_deletions
     ]
     assert len(clean_lines) == 0, f"Product B must contain no unapproved changes: {git_status}"

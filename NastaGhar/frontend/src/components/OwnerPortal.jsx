@@ -58,7 +58,6 @@ export default function OwnerPortal({
     industryConfig,
     availableIndustries,
     updateIndustry,
-    refresh: refreshIndustry
   } = useIndustryConfig(businessId);
 
   const [selectedIndustry, setSelectedIndustry] = useState('restaurant');
@@ -95,13 +94,11 @@ export default function OwnerPortal({
   const [category, setCategory] = useState('Hospitality & Dining');
   const [description, setDescription] = useState('Empowering your restaurant with authentic Google Reviews and proactive diner feedback.');
   const [googleReviewUrl, setGoogleReviewUrl] = useState('');
-  const [isUrlConfigured, setIsUrlConfigured] = useState(false);
   const [topics, setTopics] = useState([
     'Food Quality', 'Taste & Flavour', 'Service', 'Cleanliness', 'Ambiance', 'Value for Money'
   ]);
   const [newTopicInput, setNewTopicInput] = useState('');
   const [primaryAccent, setPrimaryAccent] = useState('#174D3A');
-  const [entitlements, setEntitlements] = useState(['review_manager']);
   const [supportedLanguages, setSupportedLanguages] = useState(['english', 'hindi', 'gujarati']);
 
   // Setup / Save status
@@ -293,10 +290,8 @@ export default function OwnerPortal({
       if (data.category) setCategory(data.category);
       if (data.description) setDescription(data.description);
       if (data.review_url) setGoogleReviewUrl(data.review_url);
-      setIsUrlConfigured(Boolean(data.is_configured));
       if (data.topics && data.topics.length > 0) setTopics(data.topics);
       if (data.primary_accent) setPrimaryAccent(data.primary_accent);
-      if (Array.isArray(data.entitlements)) setEntitlements(data.entitlements);
     } catch (err) {
       console.error('Failed fetching business config:', err);
     }
@@ -396,8 +391,7 @@ export default function OwnerPortal({
         throw new Error(errJson.detail || 'Insufficient permissions: Owner role is required to modify setup.');
       }
       if (!res.ok) throw new Error('Could not save configuration');
-      const data = await res.json();
-      setIsUrlConfigured(Boolean(data.is_configured));
+      await res.json();
 
       // Persist durable canonical industry and topic settings
       await updateIndustry(selectedIndustry, selectedSubcategory, topics);

@@ -22,13 +22,9 @@ export default function ClinicMultiSpecialty({ templateData, journeyState = {} }
     setPersonalNote = () => {},
     touchpointLabel = 'Table / Station',
     touchpointValue = null,
-    ideas = [],
-    selectedIdeaId = null,
-    onSelectIdea = () => {},
     draftReview = '',
     onDirectGoogleHandoff = () => {},
     onOpenPrivateFeedback = () => {},
-    notePlaceholder,
     t = {},
   } = journeyState || {};
 
@@ -37,8 +33,6 @@ export default function ClinicMultiSpecialty({ templateData, journeyState = {} }
   const oceanDark = '#0C4A6E';
   const bg = '#F0F9FF';
   const border = '#BAE6FD';
-
-    const placeholder = notePlaceholder || t.notePlaceholder || 'e.g. Attentive doctor, clear consultation and reassuring care! 🩺';
 
   return (
     <div className="vt-page-container vt-clinic-multispecialty" style={{

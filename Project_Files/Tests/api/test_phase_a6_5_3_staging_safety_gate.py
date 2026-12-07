@@ -111,9 +111,10 @@ def test_task4_mock_security_email_and_outbox_isolation(staging_gate_env):
     token = login_res.cookies[OWNER_COOKIE]
 
     # 3. Verify CSRF rejection on missing/untrusted origin
+    client.cookies.clear()
+    client.cookies.update({OWNER_COOKIE: token})
     bad_origin = client.post(
         "/api/platform/security-shield/test-alert",
-        cookies={OWNER_COOKIE: token},
         headers={"Origin": "http://untrusted-attacker.com"},
         json={"scenario": "csrf_probe"}
     )
@@ -122,7 +123,6 @@ def test_task4_mock_security_email_and_outbox_isolation(staging_gate_env):
     # 4. Trigger one authorized synthetic test alert
     alert_res = client.post(
         "/api/platform/security-shield/test-alert",
-        cookies={OWNER_COOKIE: token},
         headers={"Origin": "http://localhost:5173"},
         json={"scenario": "staging_mock_run"}
     )
@@ -135,10 +135,7 @@ def test_task4_mock_security_email_and_outbox_isolation(staging_gate_env):
     assert test_id.startswith("syn_test_")
 
     # 5. Verify status endpoint
-    status_res = client.get(
-        f"/api/platform/security-shield/test-alert/{test_id}",
-        cookies={OWNER_COOKIE: token}
-    )
+    status_res = client.get(f"/api/platform/security-shield/test-alert/{test_id}")
     assert status_res.status_code == 200
     status_data = status_res.json()
     assert status_data["test_id"] == test_id
@@ -174,9 +171,10 @@ def test_negative_1_missing_pause_incident_dispatch_blocks_live_testing(staging_
     monkeypatch.setenv("SMTP_PASSWORD", "pass")
     monkeypatch.delenv("PAUSE_INCIDENT_DISPATCH", raising=False)
 
+    client.cookies.clear()
+    client.cookies.update({OWNER_COOKIE: token})
     res = client.post(
         "/api/platform/security-shield/test-alert",
-        cookies={OWNER_COOKIE: token},
         headers={"Origin": "http://localhost:5173"},
         json={"scenario": "test_unpaused"}
     )
@@ -205,9 +203,10 @@ def test_negative_2_missing_allow_live_smtp_test_blocks_sending(staging_gate_env
     monkeypatch.setenv("SMTP_PASSWORD", "pass")
     monkeypatch.delenv("ALLOW_LIVE_SMTP_TEST", raising=False)
 
+    client.cookies.clear()
+    client.cookies.update({OWNER_COOKIE: token})
     res = client.post(
         "/api/platform/security-shield/test-alert",
-        cookies={OWNER_COOKIE: token},
         headers={"Origin": "http://localhost:5173"},
         json={"scenario": "test_no_flag"}
     )
@@ -235,9 +234,10 @@ def test_negative_3_missing_smtp_credentials_prevents_sending(staging_gate_env, 
     monkeypatch.delenv("SMTP_USER", raising=False)
     monkeypatch.delenv("SMTP_PASSWORD", raising=False)
 
+    client.cookies.clear()
+    client.cookies.update({OWNER_COOKIE: token})
     res = client.post(
         "/api/platform/security-shield/test-alert",
-        cookies={OWNER_COOKIE: token},
         headers={"Origin": "http://localhost:5173"},
         json={"scenario": "test_no_creds"}
     )
@@ -330,9 +330,10 @@ def test_negative_7_unauthenticated_and_tenant_owner_rejected(staging_gate_env):
     token_own = login_own.cookies[OWNER_COOKIE]
 
     # 3. Non-admin request rejected
+    client.cookies.clear()
+    client.cookies.update({OWNER_COOKIE: token_own})
     r_own = client.post(
         "/api/platform/security-shield/test-alert",
-        cookies={OWNER_COOKIE: token_own},
         headers={"Origin": "http://localhost:5173"}
     )
     assert r_own.status_code == 403

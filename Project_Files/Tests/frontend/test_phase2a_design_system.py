@@ -138,8 +138,8 @@ def test_phase2a_05_shell_navigation_and_history_contracts():
     assert "activeTab === 'profile'" in content
     assert "activeTab === 'settings'" in content
 
-    # 3. Product A sub-components imported and mounted
-    assert "ProductAReviewSetup" in content
+    # 3. Product A sub-components and centrally-managed setup notice
+    assert "review-setup-readonly-notice" in content
     assert "ProductAReviewAnalytics" in content
     assert "ProductAPrivateInbox" in content
     assert "SharedBusinessProfileView" in content

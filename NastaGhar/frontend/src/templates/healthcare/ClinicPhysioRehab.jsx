@@ -22,13 +22,9 @@ export default function ClinicPhysioRehab({ templateData, journeyState = {} }) {
     setPersonalNote = () => {},
     touchpointLabel = 'Table / Station',
     touchpointValue = null,
-    ideas = [],
-    selectedIdeaId = null,
-    onSelectIdea = () => {},
     draftReview = '',
     onDirectGoogleHandoff = () => {},
     onOpenPrivateFeedback = () => {},
-    notePlaceholder,
     t = {},
   } = journeyState || {};
 
@@ -39,8 +35,6 @@ export default function ClinicPhysioRehab({ templateData, journeyState = {} }) {
   const border = '#BAE6FD';
 
   const MOBILITY_LEVELS = ['REST', 'MOBILITY', 'STRENGTH', 'RECOVERY', 'FULL MOTION'];
-
-    const placeholder = notePlaceholder || t.notePlaceholder || 'e.g. Attentive doctor, clear consultation and reassuring care! 🩺';
 
   return (
     <div className="vt-page-container vt-clinic-physio" style={{

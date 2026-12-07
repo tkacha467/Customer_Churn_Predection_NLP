@@ -21,13 +21,9 @@ export default function HealthcareCompliance({ templateData, journeyState = {} }
     setPersonalNote = () => {},
     touchpointLabel = 'Table / Station',
     touchpointValue = null,
-    ideas = [],
-    selectedIdeaId = null,
-    onSelectIdea = () => {},
     draftReview = '',
     onDirectGoogleHandoff = () => {},
     onOpenPrivateFeedback = () => {},
-    notePlaceholder,
     t = {},
   } = journeyState || {};
 
@@ -35,8 +31,6 @@ export default function HealthcareCompliance({ templateData, journeyState = {} }
   const teal = '#0D9488';
   const tealDark = '#115E59';
   const bg = '#F8FAFC';
-
-    const placeholder = notePlaceholder || t.notePlaceholder || 'e.g. Attentive doctor, clear consultation and reassuring care! 🩺';
 
   return (
     <div className="vt-page-container vt-healthcare" style={{

@@ -144,7 +144,7 @@ export default function SecurityShieldDashboard() {
         const err = await res.json();
         setNotification({ type: 'error', text: err.detail || 'Could not update incident.' });
       }
-    } catch (e) {
+    } catch {
       setNotification({ type: 'error', text: 'Network error updating incident.' });
     } finally {
       setIsUpdatingIncident(false);
@@ -165,7 +165,7 @@ export default function SecurityShieldDashboard() {
         fetchOutbox();
         fetchOverview();
       }
-    } catch (e) {
+    } catch {
       setNotification({ type: 'error', text: 'Failed to process outbox.' });
     } finally {
       setIsFlushingOutbox(false);
@@ -185,7 +185,7 @@ export default function SecurityShieldDashboard() {
         a.click();
         window.URL.revokeObjectURL(url);
       }
-    } catch (e) {
+    } catch {
       setNotification({ type: 'error', text: 'Failed to export audit logs.' });
     }
   };

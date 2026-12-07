@@ -12,9 +12,6 @@ export default function SkincareAestheticLab({ templateData, journeyState = {} }
   const {
     rating = 5,
     setRating = () => {},
-    hoverRating = 0,
-    setHoverRating = () => {},
-    ratingLabel,
     availableTopics = [],
     selectedTopics = [],
     toggleTopic = () => {},

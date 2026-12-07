@@ -6,6 +6,15 @@ from backend.app.main import app
 @pytest.fixture
 def client():
     """Per-test authenticated owner TestClient (zero module-level auth during collection)."""
+    from backend.app.core.tenants.google_reviews import google_review_manager
+    google_review_manager.update_business_config(
+        business_id="artisan_coffee",
+        google_review_url="https://g.page/r/artisan-coffee/review",
+        business_name="Artisan Coffee Roasters",
+        category="Cafe",
+        status="active",
+        entitlements=["review_manager", "digital_card"],
+    )
     c = TestClient(app)
     res = c.post("/api/auth/login", json={"password": "test-only-owner-password"})
     assert res.status_code == 200

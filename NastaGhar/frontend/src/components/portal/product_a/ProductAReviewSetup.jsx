@@ -10,7 +10,6 @@ import {
 } from '../../admin/common';
 import {
   SaveIcon,
-  RefreshIcon,
   PlusIcon,
   CheckIcon,
   ExternalLinkIcon,
@@ -61,7 +60,6 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
   const [industryId, setIndustryId] = useState('restaurant');
   const [description, setDescription] = useState('');
   const [googleReviewUrl, setGoogleReviewUrl] = useState('');
-  const [isUrlConfigured, setIsUrlConfigured] = useState(false);
   const [topics, setTopics] = useState([
     'Food Quality', 'Taste & Flavour', 'Service', 'Cleanliness', 'Ambiance', 'Value for Money'
   ]);
@@ -122,7 +120,6 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
         setGoogleReviewUrl(data.review_url);
         setUrlValidation(validateUrl(data.review_url));
       }
-      setIsUrlConfigured(Boolean(data.is_configured));
       if (Array.isArray(data.topics) && data.topics.length > 0) {
         setTopics(data.topics);
       }
@@ -210,8 +207,7 @@ export function ProductAReviewSetup({ businessId: propBusinessId, onNavigateToPr
         throw new Error(errJson.detail || 'Could not save review configuration.');
       }
 
-      const data = await res.json();
-      setIsUrlConfigured(Boolean(data.is_configured));
+      await res.json();
       await refreshIndustryConfig();
       setSaveSuccessMsg('Review Setup saved successfully!');
       setTimeout(() => setSaveSuccessMsg(''), 4000);

@@ -402,7 +402,9 @@ class TestVrajaAIQREndpoints:
         sess_b = make_session(u2["id"], "tenant_b")
 
         # Manager of tenant B attempts to list QR codes for default_business
-        res = client.get("/api/tenants/default_business/qr/list", cookies={OWNER_COOKIE: sess_b})
+        client.cookies.clear()
+        client.cookies.update({OWNER_COOKIE: sess_b})
+        res = client.get("/api/tenants/default_business/qr/list")
         assert res.status_code == 403
         assert any(term in res.json()["detail"] for term in ("Forbidden", "Access denied"))
 
@@ -416,7 +418,9 @@ class TestVrajaAIQREndpoints:
         with patch("backend.app.core.qr.qr_client.QRServiceClient.list_tenant_qrs_async", new_callable=AsyncMock) as mock_list:
             mock_list.return_value = [{"qr_id": "QR-0001", "status": "active"}]
 
-            res = client.get("/api/tenants/default_business/qr/list?status=active", cookies={OWNER_COOKIE: sess_a})
+            client.cookies.clear()
+            client.cookies.update({OWNER_COOKIE: sess_a})
+            res = client.get("/api/tenants/default_business/qr/list?status=active")
             assert res.status_code == 200
             assert res.json()["total"] == 1
             # Verify status keyword was passed cleanly to client
@@ -437,7 +441,9 @@ class TestVrajaAIQREndpoints:
         with patch("backend.app.core.qr.qr_client.QRServiceClient.list_tenant_qrs_async", new_callable=AsyncMock) as mock_list:
             mock_list.return_value = [{"qr_id": "QR-0099", "status": "active"}]
 
-            res = client.get("/api/tenants/tenant_c/qr/list", cookies={OWNER_COOKIE: sess_admin})
+            client.cookies.clear()
+            client.cookies.update({OWNER_COOKIE: sess_admin})
+            res = client.get("/api/tenants/tenant_c/qr/list")
             assert res.status_code == 200
             assert res.json()["total"] == 1
 
@@ -464,10 +470,11 @@ class TestVrajaAIQREndpoints:
         with patch("backend.app.core.qr.qr_client.QRServiceClient.allocate_qr_async", new_callable=AsyncMock) as mock_alloc:
             mock_alloc.return_value = mock_alloc_res
 
+            client.cookies.clear()
+            client.cookies.update({OWNER_COOKIE: sess})
             res = client.post(
                 "/api/tenants/default_business/qr/allocate",
                 json={"product_type": "review_manager", "table_number": "Table 7"},
-                cookies={OWNER_COOKIE: sess},
             )
             assert res.status_code == 200
             assert res.json()["qr_id"] == "QR-0088"

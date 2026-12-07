@@ -110,7 +110,6 @@ export default function DigitalCardEditor({
   const [cardCopiedToast, setCardCopiedToast] = useState(false);
   const [isDynamicQr, setIsDynamicQr] = useState(false);
   const [qrGatewayUrl, setQrGatewayUrl] = useState('');
-  const [qrServiceError, setQrServiceError] = useState(false);
   const [isLoadingQr, setIsLoadingQr] = useState(true);
 
   // ─── 1. CHECK SESSION ───────────────────────────────────────────────────────
@@ -215,7 +214,6 @@ export default function DigitalCardEditor({
     if (!businessId) return;
 
     setIsLoadingQr(true);
-    setQrServiceError(false);
 
     // Fetch dynamic managed QR asset from Product C via VAJRA AI backend
     apiFetch(`/api/tenants/${encodeURIComponent(businessId)}/qr/card-asset?size=400`)
@@ -226,7 +224,6 @@ export default function DigitalCardEditor({
           const objectUrl = URL.createObjectURL(blob);
           setCardQrDataUrl(objectUrl);
           setIsDynamicQr(true);
-          setQrServiceError(false);
 
           // Also fetch gateway info in background
           apiFetch(`/api/tenants/${encodeURIComponent(businessId)}/qr/card-info`)
@@ -250,7 +247,6 @@ export default function DigitalCardEditor({
         setCardQrDataUrl('');
         setIsDynamicQr(false);
         setQrGatewayUrl('');
-        setQrServiceError(true);
       })
       .finally(() => {
         if (active) setIsLoadingQr(false);

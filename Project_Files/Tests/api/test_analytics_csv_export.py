@@ -120,8 +120,10 @@ def test_export_analytics_csv_empty_dataset(analytics_csv_env):
     """Empty dataset returns valid CSV with header and 200 OK."""
     client = TestClient(app)
     cookies = {OWNER_COOKIE: analytics_csv_env["token_alpha"]}
+    client.cookies.clear()
+    client.cookies.update(cookies)
 
-    res = client.get("/api/reviews/analytics/export", cookies=cookies)
+    res = client.get("/api/reviews/analytics/export")
     assert res.status_code == 200
     assert "text/csv" in res.headers["content-type"]
     assert "attachment; filename=" in res.headers["content-disposition"]
@@ -157,14 +159,16 @@ def test_export_analytics_csv_scoped_to_tenant(analytics_csv_env, monkeypatch):
     cookies_alpha = {OWNER_COOKIE: analytics_csv_env["token_alpha"]}
 
     # Alpha exports
-    res_a = client.get("/api/reviews/analytics/export", cookies=cookies_alpha)
+    client.cookies.clear()
+    client.cookies.update(cookies_alpha)
+    res_a = client.get("/api/reviews/analytics/export")
     assert res_a.status_code == 200
     assert "rating_selected" in res_a.text
     assert "Food Quality" in res_a.text
     assert "Cold Coffee" not in res_a.text
 
     # Cross-tenant attempt: Alpha tries to pass business_id=tenant_beta -> rejected (403)
-    res_cross = client.get("/api/reviews/analytics/export?business_id=tenant_beta", cookies=cookies_alpha)
+    res_cross = client.get("/api/reviews/analytics/export?business_id=tenant_beta")
     assert res_cross.status_code == 403
 
 
@@ -188,7 +192,8 @@ def test_export_analytics_csv_formula_injection_defense(analytics_csv_env, monke
 
     client = TestClient(app)
     cookies_alpha = {OWNER_COOKIE: analytics_csv_env["token_alpha"]}
-    res = client.get("/api/reviews/analytics/export", cookies=cookies_alpha)
+    client.cookies.update(cookies_alpha)
+    res = client.get("/api/reviews/analytics/export")
     assert res.status_code == 200
     assert "'=cmd|" in res.text
     assert "'+1234567890" in res.text

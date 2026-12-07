@@ -34,6 +34,16 @@ from backend.app.core.database.migration import apply_phase2_schema_alterations
 import time
 
 
+def _req_with_cookies(client, method, url, cookies=None, **kwargs):
+    client.cookies.clear()
+    if cookies:
+        client.cookies.update(cookies)
+    try:
+        return client.request(method.upper(), url, **kwargs)
+    finally:
+        client.cookies.clear()
+
+
 @pytest.fixture
 def phase4_env(tmp_path, monkeypatch):
     """Provides an isolated test database and environment for Phase 4 tests."""
@@ -162,10 +172,10 @@ def test_02_manual_language_toggles_removed_from_setup():
 
 
 def test_03_unified_portal_mounts_product_a_components():
-    """Verify UnifiedClientPortal imports and renders all 3 Product A components."""
+    """Verify UnifiedClientPortal mounts Product A analytics/inbox and centrally-managed setup notice."""
     portal_code = Path("NastaGhar/frontend/src/components/portal/UnifiedClientPortal.jsx").read_text()
 
-    assert "ProductAReviewSetup" in portal_code
+    assert "review-setup-readonly-notice" in portal_code
     assert "ProductAReviewAnalytics" in portal_code
     assert "ProductAPrivateInbox" in portal_code
 
@@ -200,19 +210,15 @@ def test_05_staff_role_permissions(phase4_env):
     cookies = {OWNER_COOKIE: phase4_env["staff_a_cookie"]}
 
     # 1. Staff can view Analytics (GET /api/reviews/analytics)
-    res_ana = client.get("/api/reviews/analytics?business_id=tenant-alpha", cookies=cookies)
+    res_ana = _req_with_cookies(client, 'get', "/api/reviews/analytics?business_id=tenant-alpha", cookies=cookies)
     assert res_ana.status_code == 200, f"Staff should be able to view analytics, got {res_ana.status_code}"
 
     # 2. Staff cannot view Private Tickets (GET /api/reviews/private-tickets)
-    res_tkt = client.get("/api/reviews/private-tickets?business_id=tenant-alpha", cookies=cookies)
+    res_tkt = _req_with_cookies(client, 'get', "/api/reviews/private-tickets?business_id=tenant-alpha", cookies=cookies)
     assert res_tkt.status_code == 403, f"Staff must be denied private tickets, got {res_tkt.status_code}"
 
     # 3. Staff cannot update Business Config (POST /api/businesses/{id}/config)
-    res_cfg = client.post(
-        "/api/businesses/tenant-alpha/config",
-        json={"google_review_url": "https://g.page/r/test"},
-        cookies=cookies
-    )
+    res_cfg = _req_with_cookies(client, 'post', "/api/businesses/tenant-alpha/config", json={"google_review_url": "https://g.page/r/test"}, cookies=cookies)
     assert res_cfg.status_code == 403, f"Staff must be denied config updates, got {res_cfg.status_code}"
 
 
@@ -222,19 +228,15 @@ def test_06_manager_role_permissions(phase4_env):
     cookies = {OWNER_COOKIE: phase4_env["mgr_a_cookie"]}
 
     # 1. Manager can view Analytics
-    res_ana = client.get("/api/reviews/analytics?business_id=tenant-alpha", cookies=cookies)
+    res_ana = _req_with_cookies(client, 'get', "/api/reviews/analytics?business_id=tenant-alpha", cookies=cookies)
     assert res_ana.status_code == 200
 
     # 2. Manager can view Private Tickets
-    res_tkt = client.get("/api/reviews/private-tickets?business_id=tenant-alpha", cookies=cookies)
+    res_tkt = _req_with_cookies(client, 'get', "/api/reviews/private-tickets?business_id=tenant-alpha", cookies=cookies)
     assert res_tkt.status_code == 200
 
     # 3. Manager cannot update Business Config
-    res_cfg = client.post(
-        "/api/businesses/tenant-alpha/config",
-        json={"google_review_url": "https://g.page/r/test"},
-        cookies=cookies
-    )
+    res_cfg = _req_with_cookies(client, 'post', "/api/businesses/tenant-alpha/config", json={"google_review_url": "https://g.page/r/test"}, cookies=cookies)
     assert res_cfg.status_code == 403, f"Manager must be denied config updates, got {res_cfg.status_code}"
 
 
@@ -244,23 +246,19 @@ def test_07_owner_role_permissions(phase4_env):
     cookies = {OWNER_COOKIE: phase4_env["owner_a_cookie"]}
 
     # 1. Owner can view Analytics
-    res_ana = client.get("/api/reviews/analytics?business_id=tenant-alpha", cookies=cookies)
+    res_ana = _req_with_cookies(client, 'get', "/api/reviews/analytics?business_id=tenant-alpha", cookies=cookies)
     assert res_ana.status_code == 200
 
     # 2. Owner can view Private Tickets
-    res_tkt = client.get("/api/reviews/private-tickets?business_id=tenant-alpha", cookies=cookies)
+    res_tkt = _req_with_cookies(client, 'get', "/api/reviews/private-tickets?business_id=tenant-alpha", cookies=cookies)
     assert res_tkt.status_code == 200
 
     # 3. Owner can update Business Config
-    res_cfg = client.post(
-        "/api/businesses/tenant-alpha/config",
-        json={
+    res_cfg = _req_with_cookies(client, 'post', "/api/businesses/tenant-alpha/config", json={
             "business_name": "Alpha Dining Updated",
             "google_review_url": "https://search.google.com/local/writereview?placeid=ChIJ123",
             "topics": ["Delicious Food", "Great Service"]
-        },
-        cookies=cookies
-    )
+        }, cookies=cookies)
     assert res_cfg.status_code == 200, f"Owner should be able to update config, got {res_cfg.status_code}: {res_cfg.text}"
     assert res_cfg.json()["business_name"] == "Alpha Dining Updated"
 
@@ -275,20 +273,16 @@ def test_08_tenant_without_review_manager_is_denied(phase4_env):
     cookies = {OWNER_COOKIE: phase4_env["owner_b_cookie"]}
 
     # Analytics denied
-    res_ana = client.get("/api/reviews/analytics?business_id=tenant-beta", cookies=cookies)
+    res_ana = _req_with_cookies(client, 'get', "/api/reviews/analytics?business_id=tenant-beta", cookies=cookies)
     assert res_ana.status_code == 403
     assert "review_manager" in res_ana.text.lower()
 
     # Private tickets denied
-    res_tkt = client.get("/api/reviews/private-tickets?business_id=tenant-beta", cookies=cookies)
+    res_tkt = _req_with_cookies(client, 'get', "/api/reviews/private-tickets?business_id=tenant-beta", cookies=cookies)
     assert res_tkt.status_code == 403
 
     # Config update denied
-    res_cfg = client.post(
-        "/api/businesses/tenant-beta/config",
-        json={"google_review_url": "https://g.page/r/test"},
-        cookies=cookies
-    )
+    res_cfg = _req_with_cookies(client, 'post', "/api/businesses/tenant-beta/config", json={"google_review_url": "https://g.page/r/test"}, cookies=cookies)
     assert res_cfg.status_code == 403
 
 
@@ -298,19 +292,15 @@ def test_09_cross_tenant_request_rejection(phase4_env):
     cookies = {OWNER_COOKIE: phase4_env["owner_a_cookie"]}
 
     # Cross-tenant analytics query
-    res = client.get("/api/reviews/analytics?business_id=tenant-beta", cookies=cookies)
+    res = _req_with_cookies(client, 'get', "/api/reviews/analytics?business_id=tenant-beta", cookies=cookies)
     assert res.status_code == 403, "Cross-tenant analytics request must be rejected with 403"
 
     # Cross-tenant private ticket query
-    res_tkt = client.get("/api/reviews/private-tickets?business_id=tenant-beta", cookies=cookies)
+    res_tkt = _req_with_cookies(client, 'get', "/api/reviews/private-tickets?business_id=tenant-beta", cookies=cookies)
     assert res_tkt.status_code == 403, "Cross-tenant tickets request must be rejected with 403"
 
     # Cross-tenant config update
-    res_cfg = client.post(
-        "/api/businesses/tenant-beta/config",
-        json={"google_review_url": "https://g.page/r/malicious"},
-        cookies=cookies
-    )
+    res_cfg = _req_with_cookies(client, 'post', "/api/businesses/tenant-beta/config", json={"google_review_url": "https://g.page/r/malicious"}, cookies=cookies)
     assert res_cfg.status_code == 403, "Cross-tenant config modification must be rejected with 403"
 
 
@@ -335,28 +325,16 @@ def test_10_private_ticket_status_transitions_and_scoping(phase4_env):
     store.add_ticket(tkt_data, tenant_id="tenant-alpha")
 
     # 1. Manager of Tenant Alpha transitions ticket to RESOLVED
-    res1 = client.patch(
-        f"/api/reviews/private-tickets/{tkt_id}/status",
-        json={"status": "RESOLVED"},
-        cookies=cookies
-    )
+    res1 = _req_with_cookies(client, 'patch', f"/api/reviews/private-tickets/{tkt_id}/status", json={"status": "RESOLVED"}, cookies=cookies)
     assert res1.status_code == 200
     assert res1.json()["new_status"] == "RESOLVED"
 
     # 2. Manager of Tenant Alpha transitions ticket to ESCALATED
-    res2 = client.patch(
-        f"/api/reviews/private-tickets/{tkt_id}/status",
-        json={"status": "ESCALATED"},
-        cookies=cookies
-    )
+    res2 = _req_with_cookies(client, 'patch', f"/api/reviews/private-tickets/{tkt_id}/status", json={"status": "ESCALATED"}, cookies=cookies)
     assert res2.status_code == 200
     assert res2.json()["new_status"] == "ESCALATED"
 
     # 3. Owner of Tenant Beta cannot modify Tenant Alpha's ticket
     cookies_b = {OWNER_COOKIE: phase4_env["owner_b_cookie"]}
-    res3 = client.patch(
-        f"/api/reviews/private-tickets/{tkt_id}/status",
-        json={"status": "RESOLVED"},
-        cookies=cookies_b
-    )
+    res3 = _req_with_cookies(client, 'patch', f"/api/reviews/private-tickets/{tkt_id}/status", json={"status": "RESOLVED"}, cookies=cookies_b)
     assert res3.status_code in (403, 404), "Tenant Beta must not be able to mutate Tenant Alpha's ticket"

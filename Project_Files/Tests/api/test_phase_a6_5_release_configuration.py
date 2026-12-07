@@ -302,13 +302,16 @@ def test_task4_secure_smtp_readiness_and_synthetic_alert(a6_5_env):
     assert unauth_resp.status_code == 401
 
     # 2. Non-admin request rejected (403)
-    non_admin_resp = client.post("/api/platform/security-shield/test-alert", cookies=owner_cookie)
+    client.cookies.clear()
+    client.cookies.update(owner_cookie)
+    non_admin_resp = client.post("/api/platform/security-shield/test-alert")
     assert non_admin_resp.status_code == 403
 
     # 3. Platform admin executes synthetic alert in mock mode
+    client.cookies.clear()
+    client.cookies.update(admin_cookie)
     admin_resp = client.post(
         "/api/platform/security-shield/test-alert",
-        cookies=admin_cookie,
         headers={"Origin": "http://localhost:5173"}
     )
     assert admin_resp.status_code == 200
@@ -319,7 +322,7 @@ def test_task4_secure_smtp_readiness_and_synthetic_alert(a6_5_env):
     assert data["incident_id"].startswith("syn_test_")
 
     # 4. Outbox contains the ACCESS_UNAUTHORIZED_ADMIN event from step 2, but NOT the synthetic alert
-    outbox_resp = client.get("/api/platform/security-shield/outbox", cookies=admin_cookie)
+    outbox_resp = client.get("/api/platform/security-shield/outbox")
     assert outbox_resp.status_code == 200
     outbox_data = outbox_resp.json()
     assert outbox_data["total_count"] == 1
@@ -344,8 +347,10 @@ def test_task5_integrity_api_endpoint(a6_5_env):
     """Verify platform admin integrity check endpoint."""
     client = TestClient(app)
     admin_cookie = {OWNER_COOKIE: a6_5_env["admin_token"]}
+    client.cookies.clear()
+    client.cookies.update(admin_cookie)
 
-    resp = client.get("/api/platform/security-shield/integrity", cookies=admin_cookie)
+    resp = client.get("/api/platform/security-shield/integrity")
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "healthy"

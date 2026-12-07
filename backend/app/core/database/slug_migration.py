@@ -148,24 +148,26 @@ if __name__ == "__main__":
         print(f"Error: Database file not found at {db_path}", file=sys.stderr)
         sys.exit(1)
 
-    conn = sqlite3.connect(str(db_path))
+    from backend.app.core.database.connection import create_sqlite_connection
 
-    if args.audit:
-        cur = conn.cursor()
-        cur.execute("SELECT id, business_name, status, domain FROM tenants ORDER BY id")
-        print(f"=== Tenant Audit for {db_path.name} ===")
-        for r in cur.fetchall():
-            print(f"ID: {r[0]:<25} | Name: {r[1]:<30} | Status: {r[2]:<8} | Domain: {r[3]}")
-    elif args.apply:
-        print(f"Applying slug migration to {db_path}...")
-        apply_slug_schema_migration(conn)
-        applied = backfill_verified_tenant_slugs(conn)
-        print(f"Successfully migrated schema and backfilled {len(applied)} verified tenant slugs.")
-    elif args.rollback:
-        print(f"Rolling back slug migration on {db_path}...")
-        rollback_slug_migration(conn)
-        print("Successfully rolled back slug migration.")
-    else:
-        parser.print_help()
-
-    conn.close()
+    conn = create_sqlite_connection(db_path)
+    try:
+        if args.audit:
+            cur = conn.cursor()
+            cur.execute("SELECT id, business_name, status, domain FROM tenants ORDER BY id")
+            print(f"=== Tenant Audit for {db_path.name} ===")
+            for r in cur.fetchall():
+                print(f"ID: {r[0]:<25} | Name: {r[1]:<30} | Status: {r[2]:<8} | Domain: {r[3]}")
+        elif args.apply:
+            print(f"Applying slug migration to {db_path}...")
+            apply_slug_schema_migration(conn)
+            applied = backfill_verified_tenant_slugs(conn)
+            print(f"Successfully migrated schema and backfilled {len(applied)} verified tenant slugs.")
+        elif args.rollback:
+            print(f"Rolling back slug migration on {db_path}...")
+            rollback_slug_migration(conn)
+            print("Successfully rolled back slug migration.")
+        else:
+            parser.print_help()
+    finally:
+        conn.close()

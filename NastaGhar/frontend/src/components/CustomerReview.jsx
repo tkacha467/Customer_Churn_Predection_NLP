@@ -1249,7 +1249,7 @@ export default function CustomerReview({
     return () => { active = false; };
   }, [businessId, tableParam, isPreviewMode]);
 
-  function getTopicIcon(label, currentIndustryId = 'restaurant') {
+  function getTopicIcon(label) {
     const l = (label || '').toLowerCase();
     // Hospitality / Restaurant
     if (l.includes('breakfast') || l.includes('nasta')) return '🍳';

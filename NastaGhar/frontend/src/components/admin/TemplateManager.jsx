@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../../lib/api';
 import TemplateRenderer from '../../templates/TemplateRenderer';
 
-export default function TemplateManager({ tenants = [], onAssignmentSuccess, onPreviewCustomer }) {
+export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
   const [industries, setIndustries] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [selectedIndustry, setSelectedIndustry] = useState('all');
@@ -156,7 +156,6 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess, onP
             const config = tpl.configuration || {};
             const theme = config.theme || {};
             const topics = config.topics || [];
-            const isAssignedToDefault = tpl.slug === 'restaurant_classic';
 
             return (
               <div key={tpl.id} className="tm-card">

@@ -22,13 +22,15 @@ import {
   UserIcon,
   TrashIcon,
   RotateCcwIcon,
+  EyeIcon,
+  EyeOffIcon,
 } from './admin/AdminIcons';
 import './admin/VajraAdmin.css';
 
 const PACKAGE_OPTIONS = [
-  { id: 'both', label: 'Full Suite (Reviews + Digital Card)', entitlements: ['review_manager', 'digital_card'], icon: '🌟' },
-  { id: 'review', label: 'Review System Only', entitlements: ['review_manager'], icon: '⭐' },
-  { id: 'card', label: 'Digital Business Card Only', entitlements: ['digital_card'], icon: '🪪' },
+  { id: 'both', name: 'Full Suite', label: 'Full Suite (Reviews + Digital Card)', desc: 'Reviews + Digital Card', entitlements: ['review_manager', 'digital_card'], moduleText: 'Modules: review_manager, digital_card' },
+  { id: 'review', name: 'Review System Only', label: 'Review System Only', desc: 'Review management', entitlements: ['review_manager'], moduleText: 'Module: review_manager' },
+  { id: 'card', name: 'Digital Business Card Only', label: 'Digital Business Card Only', desc: 'Digital business card', entitlements: ['digital_card'], moduleText: 'Module: digital_card' },
 ];
 
 export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavigateToReview }) {
@@ -82,7 +84,10 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   });
   const [isOnboarding, setIsOnboarding] = useState(false);
   const [onboardError, setOnboardError] = useState('');
+  const [onboardFieldErrors, setOnboardFieldErrors] = useState({});
   const [onboardSuccess, setOnboardSuccess] = useState(null);
+  const [showOnboardPassword, setShowOnboardPassword] = useState(false);
+  const [onboardSlugTouched, setOnboardSlugTouched] = useState(false);
 
   // Check auth session without triggering browser 401 console errors on signed-out load
   const verifySession = useCallback(async () => {
@@ -354,21 +359,57 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   // Handle Onboarding New Tenant
   const handleOnboardSubmit = async (e) => {
     e.preventDefault();
+    if (isOnboarding) return;
     setOnboardError('');
     setOnboardSuccess(null);
+
+    const fieldErrors = {};
+    const cleanName = onboardForm.business_name.trim();
+    const cleanId = onboardForm.tenant_id.trim().toLowerCase();
+    const cleanEmail = onboardForm.owner_email.trim().toLowerCase();
+    const rawPass = onboardForm.owner_password || '';
+    const cleanReviewUrl = onboardForm.review_url.trim();
+
+    if (!cleanName) fieldErrors.business_name = 'Business name is required.';
+    if (!cleanId || !/^[a-z0-9_-]+$/.test(cleanId)) {
+      fieldErrors.tenant_id = 'Use lowercase letters, numbers, hyphens, or underscores only.';
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      fieldErrors.owner_email = 'Enter a valid owner email address.';
+    }
+    if (rawPass.length < 10) {
+      fieldErrors.owner_password = 'Password must be at least 10 characters.';
+    }
+    if (onboardForm.package_type !== 'card' && cleanReviewUrl) {
+      try {
+        const parsed = new URL(cleanReviewUrl);
+        if (!['http:', 'https:'].includes(parsed.protocol)) {
+          fieldErrors.review_url = 'URL must start with https:// or http://.';
+        }
+      } catch {
+        fieldErrors.review_url = 'Enter a valid Google Review URL (e.g. https://g.page/r/...).';
+      }
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
+      setOnboardFieldErrors(fieldErrors);
+      return;
+    }
+
+    setOnboardFieldErrors({});
     setIsOnboarding(true);
 
     const chosenPkg = PACKAGE_OPTIONS.find((p) => p.id === onboardForm.package_type);
     const entitlements = chosenPkg ? chosenPkg.entitlements : ['review_manager', 'digital_card'];
 
     const payload = {
-      tenant_id: onboardForm.tenant_id.trim().toLowerCase(),
-      business_name: onboardForm.business_name.trim(),
-      owner_email: onboardForm.owner_email.trim().toLowerCase(),
-      owner_password: onboardForm.owner_password,
+      tenant_id: cleanId,
+      business_name: cleanName,
+      owner_email: cleanEmail,
+      owner_password: rawPass,
       owner_name: onboardForm.owner_name.trim() || undefined,
       category: onboardForm.category.trim() || 'Cafe',
-      review_url: onboardForm.review_url.trim() || undefined,
+      review_url: cleanReviewUrl || undefined,
       branch: onboardForm.branch.trim() || undefined,
       entitlements,
       status: 'active',
@@ -384,7 +425,7 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       if (res.ok) {
         setOnboardSuccess(data);
         fetchTenants();
-        // Reset form
+        // Reset form & clear password from memory immediately
         setOnboardForm({
           tenant_id: '',
           business_name: '',
@@ -396,8 +437,10 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
           review_url: '',
           branch: '',
         });
+        setShowOnboardPassword(false);
+        setOnboardSlugTouched(false);
       } else {
-        setOnboardError(data.detail || 'Tenant onboarding failed.');
+        setOnboardError(typeof data.detail === 'string' ? data.detail : 'Tenant onboarding failed.');
       }
     } catch {
       setOnboardError('Network error during tenant onboarding.');
@@ -874,7 +917,10 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
               onClick={() => {
                 setShowOnboardModal(true);
                 setOnboardError('');
+                setOnboardFieldErrors({});
                 setOnboardSuccess(null);
+                setShowOnboardPassword(false);
+                setOnboardSlugTouched(false);
               }}
             >
               <PlusIcon size={16} />
@@ -1219,15 +1265,22 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       {/* ─── ONBOARDING MODAL ──────────────────────────────────────────────── */}
       {showOnboardModal && (
         <div className="admin-modal-backdrop" onClick={() => !isOnboarding && setShowOnboardModal(false)}>
-          <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="admin-modal-header">
-              <div>
-                <h2>Onboard New Tenant</h2>
-                <p className="admin-modal-sub">Create a new customer tenant and assign their product package</p>
+          <div className="admin-modal onboard-modal" role="dialog" aria-modal="true" aria-labelledby="onboard-modal-title" data-testid="onboard-tenant-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-header onboard-modal-header">
+              <div className="onboard-header-title-wrap">
+                <div className="onboard-header-icon" aria-hidden="true">
+                  <BuildingIcon size={20} />
+                </div>
+                <div>
+                  <h2 id="onboard-modal-title">Onboard New Tenant</h2>
+                  <p className="admin-modal-sub">Create a customer workspace and configure product access.</p>
+                </div>
               </div>
               <button
                 type="button"
                 className="admin-modal-close"
+                aria-label="Close onboarding modal"
+                data-testid="onboard-close-btn"
                 onClick={() => setShowOnboardModal(false)}
                 disabled={isOnboarding}
               >
@@ -1236,22 +1289,37 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             </div>
 
             {onboardSuccess ? (
-              <div className="onboard-success-box">
-                <div className="success-icon">🎉</div>
-                <h3>Tenant Created Successfully!</h3>
-                <p>
-                  Tenant <code>{onboardSuccess.tenant_id}</code> (
-                  <strong>{onboardSuccess.business_name}</strong>) has been provisioned.
-                </p>
-                <div className="onboard-details-summary">
-                  <div><strong>Owner Email:</strong> {onboardSuccess.owner_email}</div>
-                  <div><strong>Status:</strong> {onboardSuccess.status}</div>
-                  <div><strong>Entitlements:</strong> {onboardSuccess.entitlements?.join(', ')}</div>
+              <div className="onboard-modal-body">
+                <div className="onboard-success-box" data-testid="onboard-success-box">
+                  <div className="onboard-header-icon" style={{ margin: '0 auto 12px', width: 48, height: 48 }}>
+                    <CheckCircleIcon size={24} />
+                  </div>
+                  <h3 style={{ margin: '0 0 6px', fontSize: '18px', color: 'var(--vajra-admin-text)' }}>
+                    Tenant Provisioned Successfully
+                  </h3>
+                  <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--vajra-admin-text-muted)' }}>
+                    Workspace <code>{onboardSuccess.tenant_id}</code> (<strong>{onboardSuccess.business_name}</strong>) is ready.
+                  </p>
+                  <div className="onboard-details-summary">
+                    <div><strong>Owner Email:</strong> {onboardSuccess.owner_email}</div>
+                    <div><strong>Status:</strong> {onboardSuccess.status}</div>
+                    <div><strong>Modules:</strong> {onboardSuccess.entitlements?.join(', ')}</div>
+                  </div>
                 </div>
-                <div className="admin-btn-row">
+                <div className="onboard-modal-footer">
                   <button
                     type="button"
-                    className="admin-btn admin-btn-primary"
+                    className="vajra-btn vajra-btn-secondary"
+                    onClick={() => {
+                      setOnboardSuccess(null);
+                      setOnboardFieldErrors({});
+                    }}
+                  >
+                    Onboard Another Tenant
+                  </button>
+                  <button
+                    type="button"
+                    className="vajra-btn vajra-btn-primary"
                     onClick={() => {
                       setShowOnboardModal(false);
                       if (onNavigateToOwner) onNavigateToOwner(onboardSuccess.tenant_id);
@@ -1259,155 +1327,252 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                   >
                     Open Owner Portal
                   </button>
-                  <button
-                    type="button"
-                    className="admin-btn admin-btn-secondary"
-                    onClick={() => {
-                      setOnboardSuccess(null);
-                    }}
-                  >
-                    Onboard Another Tenant
-                  </button>
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleOnboardSubmit} className="onboard-form">
-                {onboardError && (
-                  <div className="admin-alert admin-alert-danger" role="alert">
-                    ⚠️ {onboardError}
-                  </div>
-                )}
+              <form onSubmit={handleOnboardSubmit} noValidate className="onboard-form-shell">
+                <div className="onboard-modal-body">
+                  {onboardError && (
+                    <div className="admin-alert admin-alert-danger" role="alert" data-testid="onboard-api-error">
+                      {onboardError}
+                    </div>
+                  )}
 
-                <div className="form-grid-2">
-                  <label className="admin-form-group">
-                    <span className="admin-label-text">Tenant Identifier (Slug) *</span>
-                    <input
-                      type="text"
-                      required
-                      pattern="^[a-zA-Z0-9_\-]+$"
-                      title="Letters, numbers, underscores, and hyphens only"
-                      placeholder="e.g. cafe-de-paris"
-                      value={onboardForm.tenant_id}
-                      onChange={(e) =>
-                        setOnboardForm({ ...onboardForm, tenant_id: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '') })
-                      }
-                      className="admin-input"
-                    />
-                    <small className="admin-hint">Unique identifier used in URLs (/b/slug/card)</small>
-                  </label>
+                  {/* Section A — Business Information */}
+                  <section className="onboard-section" aria-labelledby="onboard-sec-a">
+                    <div className="onboard-section-head">
+                      <h3 id="onboard-sec-a" className="onboard-section-title">A. Business Information</h3>
+                      <span className="onboard-section-badge">Workspace Identity</span>
+                    </div>
 
-                  <label className="admin-form-group">
-                    <span className="admin-label-text">Business Name *</span>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Cafe De Paris"
-                      value={onboardForm.business_name}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, business_name: e.target.value })}
-                      className="admin-input"
-                    />
-                  </label>
-                </div>
-
-                <div className="form-grid-2">
-                  <label className="admin-form-group">
-                    <span className="admin-label-text">Owner Email *</span>
-                    <input
-                      type="email"
-                      required
-                      placeholder="owner@cafedeparis.com"
-                      value={onboardForm.owner_email}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, owner_email: e.target.value })}
-                      className="admin-input"
-                    />
-                  </label>
-
-                  <label className="admin-form-group">
-                    <span className="admin-label-text">Owner Password * (min 10 chars)</span>
-                    <input
-                      type="password"
-                      required
-                      minLength={10}
-                      placeholder="Minimum 10 characters"
-                      value={onboardForm.owner_password}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, owner_password: e.target.value })}
-                      className="admin-input"
-                    />
-                  </label>
-                </div>
-
-                {/* Product Packaging Selector */}
-                <div className="admin-form-group">
-                  <span className="admin-label-text">Assigned Product Package *</span>
-                  <div className="package-selector-grid">
-                    {PACKAGE_OPTIONS.map((pkg) => (
-                      <label
-                        key={pkg.id}
-                        className={`pkg-select-option ${onboardForm.package_type === pkg.id ? 'pkg-select-active' : ''}`}
-                      >
+                    <div className="form-grid-2">
+                      <label className="admin-form-group">
+                        <span className="admin-label-text">Business Name *</span>
                         <input
-                          type="radio"
-                          name="package_type"
-                          value={pkg.id}
-                          checked={onboardForm.package_type === pkg.id}
-                          onChange={(e) => setOnboardForm({ ...onboardForm, package_type: e.target.value })}
-                          className="pkg-radio"
+                          type="text"
+                          required
+                          data-testid="onboard-business-name"
+                          placeholder="e.g. Cafe De Paris"
+                          value={onboardForm.business_name}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setOnboardForm((prev) => ({
+                              ...prev,
+                              business_name: val,
+                              tenant_id: onboardSlugTouched
+                                ? prev.tenant_id
+                                : val.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+                            }));
+                            if (onboardFieldErrors.business_name) {
+                              setOnboardFieldErrors((p) => ({ ...p, business_name: '' }));
+                            }
+                          }}
+                          className="admin-input"
                         />
-                        <div className="pkg-option-content">
-                          <span className="pkg-opt-icon">{pkg.icon}</span>
-                          <strong>{pkg.label}</strong>
-                          <span className="pkg-opt-desc">
-                            Modules: {pkg.entitlements.join(', ')}
-                          </span>
-                        </div>
+                        {onboardFieldErrors.business_name && (
+                          <span className="onboard-field-error" data-testid="err-business-name">{onboardFieldErrors.business_name}</span>
+                        )}
                       </label>
-                    ))}
-                  </div>
+
+                      <label className="admin-form-group">
+                        <span className="admin-label-text">Tenant Identifier / Slug *</span>
+                        <input
+                          type="text"
+                          required
+                          data-testid="onboard-tenant-id"
+                          pattern="^[a-zA-Z0-9_\-]+$"
+                          placeholder="e.g. cafe-de-paris"
+                          value={onboardForm.tenant_id}
+                          onChange={(e) => {
+                            setOnboardSlugTouched(true);
+                            setOnboardForm((prev) => ({
+                              ...prev,
+                              tenant_id: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''),
+                            }));
+                            if (onboardFieldErrors.tenant_id) {
+                              setOnboardFieldErrors((p) => ({ ...p, tenant_id: '' }));
+                            }
+                          }}
+                          className="admin-input"
+                        />
+                        <small className="admin-hint">Used in public URLs (e.g. /b/slug/card)</small>
+                        {onboardFieldErrors.tenant_id && (
+                          <span className="onboard-field-error" data-testid="err-tenant-id">{onboardFieldErrors.tenant_id}</span>
+                        )}
+                      </label>
+                    </div>
+
+                    <div className="form-grid-2">
+                      <label className="admin-form-group">
+                        <span className="admin-label-text">Category</span>
+                        <input
+                          type="text"
+                          data-testid="onboard-category"
+                          placeholder="Cafe, Restaurant, Salon, etc."
+                          value={onboardForm.category}
+                          onChange={(e) => setOnboardForm((prev) => ({ ...prev, category: e.target.value }))}
+                          className="admin-input"
+                        />
+                      </label>
+
+                      <label className="admin-form-group">
+                        <span className="admin-label-text">Branch / Location (optional)</span>
+                        <input
+                          type="text"
+                          data-testid="onboard-branch"
+                          placeholder="Downtown, Westside, etc."
+                          value={onboardForm.branch}
+                          onChange={(e) => setOnboardForm((prev) => ({ ...prev, branch: e.target.value }))}
+                          className="admin-input"
+                        />
+                      </label>
+                    </div>
+                  </section>
+
+                  {/* Section B — Owner Account */}
+                  <section className="onboard-section" aria-labelledby="onboard-sec-b">
+                    <div className="onboard-section-head">
+                      <h3 id="onboard-sec-b" className="onboard-section-title">B. Owner Account</h3>
+                      <span className="onboard-section-badge">Portal Credentials</span>
+                    </div>
+
+                    <div className="form-grid-2">
+                      <label className="admin-form-group">
+                        <span className="admin-label-text">Owner Email *</span>
+                        <input
+                          type="email"
+                          required
+                          data-testid="onboard-owner-email"
+                          placeholder="owner@cafedeparis.com"
+                          value={onboardForm.owner_email}
+                          onChange={(e) => {
+                            setOnboardForm((prev) => ({ ...prev, owner_email: e.target.value }));
+                            if (onboardFieldErrors.owner_email) {
+                              setOnboardFieldErrors((p) => ({ ...p, owner_email: '' }));
+                            }
+                          }}
+                          className="admin-input"
+                        />
+                        {onboardFieldErrors.owner_email && (
+                          <span className="onboard-field-error" data-testid="err-owner-email">{onboardFieldErrors.owner_email}</span>
+                        )}
+                      </label>
+
+                      <div className="admin-form-group">
+                        <label className="admin-label-text" htmlFor="onboard-owner-password">Owner Password *</label>
+                        <div className="onboard-password-wrap">
+                          <input
+                            id="onboard-owner-password"
+                            type={showOnboardPassword ? 'text' : 'password'}
+                            required
+                            minLength={10}
+                            data-testid="onboard-owner-password"
+                            placeholder="Minimum 10 characters"
+                            value={onboardForm.owner_password}
+                            onChange={(e) => {
+                              setOnboardForm((prev) => ({ ...prev, owner_password: e.target.value }));
+                              if (onboardFieldErrors.owner_password) {
+                                setOnboardFieldErrors((p) => ({ ...p, owner_password: '' }));
+                              }
+                            }}
+                            className="admin-input onboard-password-input"
+                          />
+                          <button
+                            type="button"
+                            className="onboard-password-toggle"
+                            data-testid="onboard-password-toggle"
+                            aria-label={showOnboardPassword ? 'Hide password' : 'Show password'}
+                            onClick={() => setShowOnboardPassword((v) => !v)}
+                          >
+                            {showOnboardPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                          </button>
+                        </div>
+                        <small className="admin-hint">Minimum 10 characters required</small>
+                        {onboardFieldErrors.owner_password && (
+                          <span className="onboard-field-error" data-testid="err-owner-password">{onboardFieldErrors.owner_password}</span>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section C — Product Package */}
+                  <section className="onboard-section" aria-labelledby="onboard-sec-c">
+                    <div className="onboard-section-head">
+                      <h3 id="onboard-sec-c" className="onboard-section-title">C. Product Package *</h3>
+                      <span className="onboard-section-badge">Module Entitlements</span>
+                    </div>
+
+                    <div className="onboard-pkg-grid">
+                      {PACKAGE_OPTIONS.map((pkg) => {
+                        const isSelected = onboardForm.package_type === pkg.id;
+                        const PkgIcon = pkg.id === 'both' ? LayersIcon : pkg.id === 'review' ? StarIcon : CardIcon;
+                        return (
+                          <label
+                            key={pkg.id}
+                            data-testid={`onboard-pkg-${pkg.id}`}
+                            className={`onboard-pkg-card ${isSelected ? 'active' : ''}`}
+                          >
+                            <div className="onboard-pkg-top">
+                              <span className="onboard-pkg-icon" aria-hidden="true">
+                                <PkgIcon size={18} />
+                              </span>
+                              <input
+                                type="radio"
+                                name="package_type"
+                                value={pkg.id}
+                                checked={isSelected}
+                                onChange={(e) => setOnboardForm((prev) => ({ ...prev, package_type: e.target.value }))}
+                                className="onboard-pkg-radio"
+                              />
+                            </div>
+                            <div>
+                              <div className="onboard-pkg-name">{pkg.name}</div>
+                              <div className="onboard-pkg-desc">{pkg.desc}</div>
+                            </div>
+                            <div className="onboard-pkg-modules">{pkg.moduleText}</div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* Optional Google Review Destination */}
+                  {onboardForm.package_type !== 'card' && (
+                    <section className="onboard-section" aria-labelledby="onboard-sec-d">
+                      <div className="onboard-section-head">
+                        <h3 id="onboard-sec-d" className="onboard-section-title">Optional Configuration</h3>
+                        <span className="onboard-section-badge">Review Destination</span>
+                      </div>
+
+                      <label className="admin-form-group">
+                        <span className="admin-label-text">Google Review Destination URL (optional)</span>
+                        <input
+                          type="url"
+                          data-testid="onboard-review-url"
+                          placeholder="https://g.page/r/..."
+                          value={onboardForm.review_url}
+                          onChange={(e) => {
+                            setOnboardForm((prev) => ({ ...prev, review_url: e.target.value }));
+                            if (onboardFieldErrors.review_url) {
+                              setOnboardFieldErrors((p) => ({ ...p, review_url: '' }));
+                            }
+                          }}
+                          className="admin-input"
+                        />
+                        <small className="admin-hint">Positive review customers (4–5★) are directed to this Google Review destination.</small>
+                        {onboardFieldErrors.review_url && (
+                          <span className="onboard-field-error" data-testid="err-review-url">{onboardFieldErrors.review_url}</span>
+                        )}
+                      </label>
+                    </section>
+                  )}
                 </div>
 
-                <div className="form-grid-2">
-                  <label className="admin-form-group">
-                    <span className="admin-label-text">Category</span>
-                    <input
-                      type="text"
-                      placeholder="Cafe, Restaurant, Salon, etc."
-                      value={onboardForm.category}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, category: e.target.value })}
-                      className="admin-input"
-                    />
-                  </label>
-
-                  <label className="admin-form-group">
-                    <span className="admin-label-text">Branch / Location (optional)</span>
-                    <input
-                      type="text"
-                      placeholder="Downtown, Westside, etc."
-                      value={onboardForm.branch}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, branch: e.target.value })}
-                      className="admin-input"
-                    />
-                  </label>
-                </div>
-
-                {/* Review Destination URL (Optional if reviews enabled) */}
-                {onboardForm.package_type !== 'card' && (
-                  <label className="admin-form-group">
-                    <span className="admin-label-text">Google Review Destination URL (optional)</span>
-                    <input
-                      type="url"
-                      placeholder="https://g.page/r/..."
-                      value={onboardForm.review_url}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, review_url: e.target.value })}
-                      className="admin-input"
-                    />
-                    <small className="admin-hint">Where 4-5 star positive diners will be directed</small>
-                  </label>
-                )}
-
-                <div className="admin-modal-footer">
+                <div className="onboard-modal-footer">
                   <button
                     type="button"
-                    className="admin-btn admin-btn-secondary"
+                    className="vajra-btn vajra-btn-secondary"
+                    data-testid="onboard-cancel-btn"
                     onClick={() => setShowOnboardModal(false)}
                     disabled={isOnboarding}
                   >
@@ -1415,7 +1580,8 @@ export default function VrajaAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                   </button>
                   <button
                     type="submit"
-                    className="admin-btn admin-btn-primary"
+                    className="vajra-btn vajra-btn-primary"
+                    data-testid="onboard-submit-btn"
                     disabled={isOnboarding}
                   >
                     {isOnboarding ? 'Provisioning Tenant…' : 'Provision Customer Tenant'}

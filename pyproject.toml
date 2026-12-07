@@ -20,6 +20,12 @@ dependencies = [
     'redis>=5.0.0,<6.0.0',
 ]
 
+[project.optional-dependencies]
+test = [
+    'pytest',
+    'httpx2>=2.18.0',
+]
+
 [tool.pytest.ini_options]
 testpaths = ["Project_Files/Tests"]
 pythonpath = [".", "backend", "Project_Files/Scripts"]

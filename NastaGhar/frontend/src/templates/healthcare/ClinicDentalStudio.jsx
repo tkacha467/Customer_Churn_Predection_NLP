@@ -22,13 +22,9 @@ export default function ClinicDentalStudio({ templateData, journeyState = {} }) 
     setPersonalNote = () => {},
     touchpointLabel = 'Table / Station',
     touchpointValue = null,
-    ideas = [],
-    selectedIdeaId = null,
-    onSelectIdea = () => {},
     draftReview = '',
     onDirectGoogleHandoff = () => {},
     onOpenPrivateFeedback = () => {},
-    notePlaceholder,
     t = {},
   } = journeyState || {};
 
@@ -37,8 +33,6 @@ export default function ClinicDentalStudio({ templateData, journeyState = {} }) 
   const tealDark = '#115E59';
   const bg = '#F0FDFA';
   const border = '#99F6E4';
-
-    const placeholder = notePlaceholder || t.notePlaceholder || 'e.g. Attentive doctor, clear consultation and reassuring care! 🩺';
 
   return (
     <div className="vt-page-container vt-clinic-dental" style={{
