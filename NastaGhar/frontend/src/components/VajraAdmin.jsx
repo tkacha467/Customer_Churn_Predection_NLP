@@ -940,10 +940,10 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
           <div className="admin-table-container" data-testid="removed-accounts-section">
             <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--vajra-admin-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <div>
-                <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--vajra-admin-text)' }}>
+                <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--vajra-admin-text)' }}>
                   Removed Tenant Accounts ({removedTenants.length})
                 </h2>
-                <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--vajra-admin-text-muted)' }}>
+                <p style={{ margin: '4px 0 0', fontSize: '14px', color: 'var(--vajra-admin-text-muted)' }}>
                   Soft-deleted accounts are blocked from logins and public access while preserving historical analytics, reviews, and audit logs. Restoring an account returns it in a suspended state.
                 </p>
               </div>
@@ -1002,10 +1002,10 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                           )}
                         </td>
                         <td data-label="Removal Date">
-                          <span style={{ fontSize: '12.5px', color: 'var(--vajra-admin-text)' }}>{removedDateStr}</span>
+                          <span style={{ fontSize: '13.5px', color: 'var(--vajra-admin-text)' }}>{removedDateStr}</span>
                         </td>
                         <td data-label="Removed By">
-                          <span style={{ fontSize: '12.5px', color: 'var(--vajra-admin-text-muted)' }}>{rt.deleted_by || '—'}</span>
+                          <span style={{ fontSize: '13.5px', color: 'var(--vajra-admin-text-muted)' }}>{rt.deleted_by || '—'}</span>
                         </td>
                         <td data-label="Actions">
                           <button

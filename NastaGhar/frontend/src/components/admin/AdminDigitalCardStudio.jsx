@@ -86,6 +86,9 @@ export default function AdminDigitalCardStudio({
     linkedin_url: '',
     logo_path: '',
     cover_image_path: '',
+    primary_accent: '#078BFF',
+    background_preset: 'default_navy',
+    overlay_opacity: 0.75,
     show_review_button: true,
     google_review_url: '',
   });
@@ -94,21 +97,21 @@ export default function AdminDigitalCardStudio({
   // Card Studio Design Config
   const [templateId, setTemplateId] = useState('premium_minimal');
   const [theme, setTheme] = useState({
-    primary_color: '#174F3D',
-    secondary_color: '#286A53',
-    background_color: '#F5F3EB',
+    primary_color: '#0B1F43',
+    secondary_color: '#153359',
+    background_color: '#0C1524',
     card_surface_color: '#FFFFFF',
-    text_color: '#26352F',
-    button_color: '#174F3D',
-    border_color: '#DDE4DE',
-    heading_font_key: 'playfair_display',
+    text_color: '#0F172A',
+    button_color: '#078BFF',
+    border_color: '#E2E8F0',
+    heading_font_key: 'inter',
     body_font_key: 'inter',
     heading_size: 'md',
     body_size: 'md',
   });
   const [layout, setLayout] = useState({
     header_style: 'centered_logo',
-    layout_structure: 'compact_minimal',
+    layout_structure: 'modern_profile',
     button_style: 'solid',
     button_shape: 'medium_rounded',
   });
@@ -153,6 +156,9 @@ export default function AdminDigitalCardStudio({
       linkedin_url: p.linkedin_url || '',
       logo_path: p.logo_path || '',
       cover_image_path: p.cover_image_path || '',
+      primary_accent: p.primary_accent || '#078BFF',
+      background_preset: p.background_preset || 'default_navy',
+      overlay_opacity: typeof p.overlay_opacity === 'number' ? p.overlay_opacity : 0.75,
       show_review_button: p.show_review_button !== false,
       google_review_url: p.google_review_url || '',
     });
@@ -288,7 +294,9 @@ export default function AdminDigitalCardStudio({
     tenant_id: businessId,
     business_name: profileForm.display_name || businessId,
     ...profileForm,
-    primary_accent: theme.primary_color,
+    primary_accent: theme.button_color || profileForm.primary_accent || '#078BFF',
+    background_preset: profileForm.background_preset || 'default_navy',
+    overlay_opacity: profileForm.overlay_opacity ?? 0.75,
     custom_links: customLinks,
     documents: documents.filter((d) => d.is_published !== false),
     card_studio: {
@@ -312,10 +320,10 @@ export default function AdminDigitalCardStudio({
       {/* Top Sticky Action Header */}
       <div className="admin-table-header-row" style={{ marginBottom: '16px' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#26352F' }}>
+          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: '#26352F' }}>
             Product B — Digital Card Studio
           </h2>
-          <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#718078' }}>
+          <p style={{ margin: '2px 0 0', fontSize: '14px', color: '#718078' }}>
             Configure design templates, colors, typography, sections, links, and live Digital Business Card presentation.
           </p>
         </div>
@@ -358,7 +366,7 @@ export default function AdminDigitalCardStudio({
       </div>
 
       {/* Two-Column Studio Workspace */}
-      <div className="vajra-studio-workspace">
+      <div className={`vajra-studio-workspace ${previewViewport === 'desktop' ? 'vajra-studio-workspace--desktop' : ''}`}>
         {/* LEFT COLUMN: Configuration Panels */}
         <div className="vajra-studio-config-col">
           {/* 1. Select Client Profile */}
@@ -455,8 +463,8 @@ export default function AdminDigitalCardStudio({
                       <span style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: tpl.theme?.secondary_color }} />
                       <span style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: tpl.theme?.background_color, border: '1px solid #DDE4DE' }} />
                     </div>
-                    <div style={{ fontWeight: 700, fontSize: '13px', color: '#26352F' }}>{tpl.name}</div>
-                    <div style={{ fontSize: '11.5px', color: '#718078', marginTop: '4px', lineHeight: 1.35 }}>{tpl.subtitle}</div>
+                    <div style={{ fontWeight: 700, fontSize: '14.5px', color: '#26352F' }}>{tpl.name}</div>
+                    <div style={{ fontSize: '13px', color: '#718078', marginTop: '4px', lineHeight: 1.4 }}>{tpl.subtitle}</div>
                   </button>
                 );
               })}
@@ -490,8 +498,8 @@ export default function AdminDigitalCardStudio({
                       style={{ width: 28, height: 28, border: 'none', padding: 0, background: 'none', cursor: 'pointer' }}
                     />
                     <div>
-                      <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#26352F' }}>{c.label}</div>
-                      <div style={{ fontSize: '10.5px', color: '#718078', fontFamily: 'monospace' }}>{theme[c.key]}</div>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#26352F' }}>{c.label}</div>
+                      <div style={{ fontSize: '12px', color: '#718078', fontFamily: 'monospace' }}>{theme[c.key]}</div>
                     </div>
                   </label>
                 ))}
@@ -524,7 +532,7 @@ export default function AdminDigitalCardStudio({
                       borderRadius: '9px',
                       border: '1px solid #DDE4DE',
                       backgroundColor: '#FFFFFF',
-                      fontSize: '12px',
+                      fontSize: '13.5px',
                       fontWeight: 600,
                       color: '#26352F',
                       cursor: 'pointer',
@@ -642,7 +650,7 @@ export default function AdminDigitalCardStudio({
                       setHasUnpublishedChanges(true);
                     }}
                     className="admin-input"
-                    style={{ flex: 1, minWidth: '120px', padding: '5px 8px', fontSize: '12.5px' }}
+                    style={{ flex: 1, minWidth: '120px', padding: '5px 8px', fontSize: '14px' }}
                   />
                   <button type="button" className="vajra-btn vajra-btn-sm vajra-btn-secondary" data-testid={`section-up-${sec.key}`} disabled={idx === 0} onClick={() => moveSection(idx, -1)}>↑</button>
                   <button type="button" className="vajra-btn vajra-btn-sm vajra-btn-secondary" data-testid={`section-down-${sec.key}`} disabled={idx === sections.length - 1} onClick={() => moveSection(idx, 1)}>↓</button>

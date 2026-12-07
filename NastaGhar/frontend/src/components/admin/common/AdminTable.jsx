@@ -172,7 +172,7 @@ export function AdminTable({
           >
             Previous
           </button>
-          <span style={{ padding: '0 8px', fontSize: '12px' }}>
+          <span style={{ padding: '0 8px', fontSize: '13.5px' }}>
             Page {currentPage} of {totalPages}
           </span>
           <button

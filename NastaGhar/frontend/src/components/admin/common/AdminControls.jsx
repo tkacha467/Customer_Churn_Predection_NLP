@@ -79,9 +79,9 @@ export function AdminInput({
           {...props}
         />
       </div>
-      {error && <span style={{ fontSize: '12px', color: '#B42318' }}>{error}</span>}
+      {error && <span style={{ fontSize: '13px', color: '#B42318' }}>{error}</span>}
       {helperText && !error && (
-        <span style={{ fontSize: '12px', color: '#718078' }}>{helperText}</span>
+        <span style={{ fontSize: '13px', color: '#718078' }}>{helperText}</span>
       )}
     </div>
   );

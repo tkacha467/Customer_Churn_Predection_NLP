@@ -256,7 +256,7 @@ export default function AdminBusinessAppearance({
               subtitle="Controls card background preset, custom hero cover photo, dark overlay intensity, and primary button accent."
             >
               <div style={{ marginBottom: '18px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#26352D', marginBottom: '10px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#26352D', marginBottom: '10px' }}>
                   Curated Background Presets
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: '10px' }}>
@@ -288,10 +288,10 @@ export default function AdminBusinessAppearance({
                             marginBottom: '6px',
                           }}
                         />
-                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#1F2933' }}>
+                        <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#1F2933' }}>
                           {preset.name}
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748B' }}>
+                        <div style={{ fontSize: '12.5px', color: '#64748B' }}>
                           {preset.category}
                         </div>
                       </button>
@@ -428,7 +428,7 @@ export default function AdminBusinessAppearance({
                       border: '1px solid #D9E2DB',
                       backgroundColor: '#FFFFFF',
                       color: '#26352D',
-                      fontSize: '13px',
+                      fontSize: '14px',
                     }}
                   />
                   {coverImagePath && (
@@ -477,7 +477,7 @@ export default function AdminBusinessAppearance({
                 padding: '10px 14px',
                 backgroundColor: '#F5F3EC',
                 borderBottom: '1px solid #E5E7EB',
-                fontSize: '12px',
+                fontSize: '13px',
                 fontWeight: 700,
                 color: '#174D3A',
               }}

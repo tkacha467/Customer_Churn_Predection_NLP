@@ -189,7 +189,7 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
                       style={{ backgroundColor: theme.cardBackground || '#162017', border: '1px solid #444' }}
                       title={`Card Background: ${theme.cardBackground}`}
                     />
-                    <span className="tm-palette-name">{theme.variant}</span>
+                    {theme.variant && <span className="tm-palette-name">{theme.variant}</span>}
                   </div>
                 </div>
 
@@ -352,19 +352,21 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
       {assignModalTemplate && (
         <div className="admin-modal-backdrop" onClick={() => setAssignModalTemplate(null)}>
           <div
-            className="admin-modal-card"
+            className="admin-modal admin-modal-card"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
+            aria-labelledby="assign-template-modal-title"
           >
             <div className="admin-modal-header">
-              <h3>🚀 Assign Template to Business</h3>
+              <h3 id="assign-template-modal-title">🚀 Assign Template to Business</h3>
               <button
                 type="button"
                 className="admin-modal-close"
+                aria-label="Close assign modal"
                 onClick={() => setAssignModalTemplate(null)}
               >
-                ✕
+                ×
               </button>
             </div>
 
@@ -380,8 +382,9 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
               )}
 
               <div className="admin-form-group">
-                <label className="admin-label-text">Select Target Business Tenant</label>
+                <label className="admin-label-text" htmlFor="tm-target-business-select">Select Target Business Tenant</label>
                 <select
+                  id="tm-target-business-select"
                   className="admin-select"
                   value={targetBusinessId}
                   onChange={(e) => setTargetBusinessId(e.target.value)}
@@ -398,8 +401,9 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
               </div>
 
               <div className="admin-form-group">
-                <label className="admin-label-text">Template Version</label>
+                <label className="admin-label-text" htmlFor="tm-template-version-input">Template Version</label>
                 <input
+                  id="tm-template-version-input"
                   type="text"
                   className="admin-input"
                   value={`v${assignModalTemplate.active_version || '1.0.0'} (Published & Immutable)`}
@@ -407,7 +411,7 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
                 />
               </div>
 
-              <div className="admin-btn-row" style={{ marginTop: '20px' }}>
+              <div className="admin-modal-footer">
                 <button
                   type="button"
                   className="admin-btn admin-btn-secondary"

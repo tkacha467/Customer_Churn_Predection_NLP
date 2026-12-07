@@ -756,55 +756,33 @@ export default function AdminTemplateStudio({
   }
 
   return (
-    <div data-testid="admin-template-studio-root" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div data-testid="admin-template-studio-root" className="admin-studio-root">
       {/* TOP BAR: Internal Admin Client Selector & Live Publication State */}
-      <div
-        style={{
-          backgroundColor: '#FFFFFF',
-          border: '1px solid #D9E2DB',
-          borderRadius: '14px',
-          padding: '18px 22px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '16px',
-          boxShadow: '0 2px 10px rgba(15,23,42,0.04)',
-        }}
-      >
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: '#174D3A', marginBottom: '4px' }}>
+      <div className="admin-studio-topbar">
+        <div className="admin-studio-topbar-heading">
+          <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: '#174D3A', marginBottom: '4px' }}>
             Internal Vajra AI Administration • Client Review UI Studio
           </div>
-          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#1E293B' }}>
+          <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: '#1E293B', lineHeight: 1.25 }}>
             Configure Branded Review Experience
           </h2>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748B' }}>
+          <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#64748B', lineHeight: 1.45 }}>
             Changes saved here are scoped strictly to the selected client below. Clients cannot access or alter these controls.
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        <div className="admin-studio-topbar-controls">
           {/* Client Selector */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <label htmlFor="admin-studio-client-select" style={{ fontSize: '11px', fontWeight: 700, color: '#475569' }}>
+            <label htmlFor="admin-studio-client-select" style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569' }}>
               Active Client Profile
             </label>
             <select
               id="admin-studio-client-select"
               data-testid="admin-studio-client-select"
+              className="admin-studio-client-select"
               value={businessId}
               onChange={(e) => onChangeBusinessId?.(e.target.value)}
-              style={{
-                padding: '8px 12px',
-                borderRadius: '8px',
-                border: '1.5px solid #174D3A',
-                backgroundColor: '#F8FAFC',
-                fontWeight: 700,
-                fontSize: '13.5px',
-                color: '#0F172A',
-                minWidth: '250px',
-              }}
             >
               {activeClientList.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -819,9 +797,9 @@ export default function AdminTemplateStudio({
               <span
                 data-testid="studio-publication-badge"
                 style={{
-                  fontSize: '12px',
+                  fontSize: '13px',
                   fontWeight: 700,
-                  padding: '5px 12px',
+                  padding: '6px 12px',
                   borderRadius: '9999px',
                   backgroundColor: isPublished && !hasUnpublishedChanges ? '#DCFCE7' : '#FEF3C7',
                   color: isPublished && !hasUnpublishedChanges ? '#166534' : '#92400E',
@@ -855,15 +833,10 @@ export default function AdminTemplateStudio({
 
       {/* MAIN SPLIT STUDIO WORKSPACE */}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))',
-          gap: '24px',
-          alignItems: 'start',
-        }}
+        className={`admin-studio-split ${previewViewport === 'desktop' ? 'admin-studio-split--desktop' : ''}`}
       >
         {/* LEFT COLUMN: Configuration Controls */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="admin-studio-main-col">
 
           {/* STEP 1: Business Category */}
           <AdminCard
@@ -903,10 +876,10 @@ export default function AdminTemplateStudio({
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '5px',
-                        padding: '5px 10px',
+                        gap: '6px',
+                        padding: '6px 12px',
                         borderRadius: '9999px',
-                        fontSize: '12px',
+                        fontSize: '13.5px',
                         fontWeight: active ? 700 : 500,
                         border: active ? '1.5px solid #174D3A' : '1px solid #D9E2DB',
                         backgroundColor: active ? '#E8F5EE' : '#FFFFFF',
@@ -928,7 +901,7 @@ export default function AdminTemplateStudio({
             title="2. Assign Design Template"
             subtitle={`Choose from ${categoryTemplates.length} distinct design directions for ${currentCategoryObj?.name || 'this business'}.`}
           >
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '12px' }}>
               {categoryTemplates.map((tpl) => {
                 const isSel = tpl.id === selectedTemplateId;
                 const tTheme = tpl.config?.theme || {};
@@ -955,11 +928,11 @@ export default function AdminTemplateStudio({
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
                       <span
                         style={{
-                          fontSize: '10.5px',
+                          fontSize: '11.5px',
                           fontWeight: 700,
                           textTransform: 'uppercase',
                           letterSpacing: '0.5px',
-                          padding: '2px 8px',
+                          padding: '3px 9px',
                           borderRadius: '9999px',
                           backgroundColor: '#EEF2EF',
                           color: '#174D3A',
@@ -968,8 +941,8 @@ export default function AdminTemplateStudio({
                         {tpl.design_direction_label}
                       </span>
                       {isSel && (
-                        <span style={{ color: '#174D3A', fontWeight: 700, fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                          <CheckIcon size={13} /> Assigned
+                        <span style={{ color: '#174D3A', fontWeight: 700, fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <CheckIcon size={14} /> Assigned
                         </span>
                       )}
                     </div>
@@ -1010,8 +983,8 @@ export default function AdminTemplateStudio({
                         ★★★★★
                       </span>
                     </div>
-                    <div style={{ fontSize: '14px', fontWeight: 700, color: '#26352D' }}>{tpl.name}</div>
-                    <div style={{ fontSize: '12px', color: '#718078', lineHeight: 1.4 }}>{tpl.description}</div>
+                    <div style={{ fontSize: '16px', fontWeight: 700, color: '#26352D' }}>{tpl.name}</div>
+                    <div style={{ fontSize: '13.5px', color: '#718078', lineHeight: 1.45 }}>{tpl.description}</div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '4px' }}>
                       <div style={{ display: 'flex', gap: '5px' }}>
                         {[tTheme.background_color, tTheme.primary_color, tTheme.secondary_color].map((col, idx) => (
@@ -1027,7 +1000,7 @@ export default function AdminTemplateStudio({
                           />
                         ))}
                       </div>
-                      <span style={{ fontSize: '11px', color: '#718078', fontWeight: 600, textTransform: 'capitalize' }}>
+                      <span style={{ fontSize: '12.5px', color: '#718078', fontWeight: 600, textTransform: 'capitalize' }}>
                         {(tLayout.layout_variant || '').replace('_', ' ')}
                       </span>
                     </div>
@@ -1043,7 +1016,7 @@ export default function AdminTemplateStudio({
             subtitle="Manage business name, tagline, high-res logo, and real cover banner photograph with focal positioning."
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
                 <AdminInput
                   label="Client Business Name"
                   id="studio-business-name"
@@ -1064,11 +1037,12 @@ export default function AdminTemplateStudio({
               {/* Business Logo Upload / Replace / Remove */}
               <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid #D9E2DB', backgroundColor: '#FAF9F6' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: '1 1 260px' }}>
                     <div
                       style={{
                         width: '64px',
                         height: '64px',
+                        flexShrink: 0,
                         borderRadius: '12px',
                         backgroundColor: '#FFFFFF',
                         border: '1px solid #D9E2DB',
@@ -1091,8 +1065,8 @@ export default function AdminTemplateStudio({
                       )}
                     </div>
                     <div>
-                      <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#26352D' }}>Business Logo</div>
-                      <div style={{ fontSize: '12px', color: '#718078' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: '#26352D' }}>Business Logo</div>
+                      <div style={{ fontSize: '13px', color: '#718078', lineHeight: 1.45 }}>
                         PNG, JPG, JPEG, or WebP (up to 5 MiB; large files auto-optimized). Aspect ratio preserved cleanly without distortion.
                       </div>
                     </div>
@@ -1100,7 +1074,7 @@ export default function AdminTemplateStudio({
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <label
                       className="vajra-btn-secondary"
-                      style={{ cursor: isUploadingLogo ? 'wait' : 'pointer', padding: '7px 14px', fontSize: '12.5px', display: 'inline-flex', alignItems: 'center' }}
+                      style={{ cursor: isUploadingLogo ? 'wait' : 'pointer', padding: '7px 14px', fontSize: '13.5px', display: 'inline-flex', alignItems: 'center' }}
                     >
                       {isUploadingLogo ? 'Uploading…' : (logoUrl ? 'Replace Logo' : 'Upload Logo')}
                       <input
@@ -1135,11 +1109,12 @@ export default function AdminTemplateStudio({
               {/* Cover Photograph Upload + Crop / Focal Position Controls */}
               <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid #D9E2DB', backgroundColor: '#FAF9F6', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: '1 1 260px' }}>
                     <div
                       style={{
                         width: '104px',
                         height: '60px',
+                        flexShrink: 0,
                         borderRadius: '8px',
                         backgroundColor: '#FFFFFF',
                         border: '1px solid #D9E2DB',
@@ -1170,10 +1145,10 @@ export default function AdminTemplateStudio({
                       )}
                     </div>
                     <div>
-                      <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#26352D' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: '#26352D' }}>
                         Business Cover / Banner Photograph
                       </div>
-                      <div style={{ fontSize: '12px', color: '#718078' }}>
+                      <div style={{ fontSize: '13px', color: '#718078', lineHeight: 1.45 }}>
                         Upload an interior/food/equipment photo (PNG, JPG, WebP up to 20 MiB; large images auto-optimized). Falls back to template artwork when unset.
                       </div>
                     </div>
@@ -1181,7 +1156,7 @@ export default function AdminTemplateStudio({
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <label
                       className="vajra-btn-secondary"
-                      style={{ cursor: isUploadingCover ? 'wait' : 'pointer', padding: '7px 14px', fontSize: '12.5px', display: 'inline-flex', alignItems: 'center' }}
+                      style={{ cursor: isUploadingCover ? 'wait' : 'pointer', padding: '7px 14px', fontSize: '13.5px', display: 'inline-flex', alignItems: 'center' }}
                     >
                       {isUploadingCover ? 'Uploading…' : (coverImageUrl ? 'Replace Cover Photo' : 'Upload Cover Photo')}
                       <input
@@ -1225,10 +1200,10 @@ export default function AdminTemplateStudio({
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>
                         Cover Photo Framing & Crop Position ({coverPosition}, {coverZoom.toFixed(2)}×)
                       </span>
-                      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         {FOCAL_PRESETS.map((fp) => {
                           const active = coverPosition === fp.pos;
                           return (
@@ -1237,9 +1212,9 @@ export default function AdminTemplateStudio({
                               type="button"
                               onClick={() => { setCoverPosition(fp.pos); setHasUnpublishedChanges(true); }}
                               style={{
-                                padding: '3px 9px',
+                                padding: '4px 10px',
                                 borderRadius: '6px',
-                                fontSize: '11.5px',
+                                fontSize: '12.5px',
                                 fontWeight: active ? 700 : 500,
                                 border: active ? '1.5px solid #174D3A' : '1px solid #CBD5E1',
                                 backgroundColor: active ? '#E8F5EE' : '#FFFFFF',
@@ -1254,8 +1229,8 @@ export default function AdminTemplateStudio({
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px', alignItems: 'center' }}>
-                      <label style={{ fontSize: '11.5px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 145px), 1fr))', gap: '12px', alignItems: 'center' }}>
+                      <label style={{ fontSize: '13px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         <span>Horizontal Focus ({focalCoords.x}%)</span>
                         <input
                           type="range"
@@ -1268,7 +1243,7 @@ export default function AdminTemplateStudio({
                           }}
                         />
                       </label>
-                      <label style={{ fontSize: '11.5px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label style={{ fontSize: '13px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         <span>Vertical Focus ({focalCoords.y}%)</span>
                         <input
                           type="range"
@@ -1281,7 +1256,7 @@ export default function AdminTemplateStudio({
                           }}
                         />
                       </label>
-                      <label style={{ fontSize: '11.5px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label style={{ fontSize: '13px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         <span>Crop Zoom ({coverZoom.toFixed(2)}×)</span>
                         <input
                           type="range"
@@ -1295,13 +1270,13 @@ export default function AdminTemplateStudio({
                           }}
                         />
                       </label>
-                      <label style={{ fontSize: '11.5px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label style={{ fontSize: '13px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         <span>Banner Height</span>
                         <select
                           value={coverHeight}
                           onChange={(e) => { setCoverHeight(e.target.value); setHasUnpublishedChanges(true); }}
                           className="vajra-select"
-                          style={{ padding: '4px 8px', fontSize: '12px' }}
+                          style={{ padding: '4px 8px', fontSize: '13px' }}
                         >
                           <option value="compact">Compact</option>
                           <option value="standard">Standard</option>
@@ -1336,7 +1311,7 @@ export default function AdminTemplateStudio({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <div>
                 <div className="vajra-form-label" style={{ marginBottom: '8px' }}>Brand & Surface Colors</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '12px' }}>
                   {[
                     { label: 'Primary Color', val: primaryColor, set: (v) => { setPrimaryColor(v); setHasUnpublishedChanges(true); }, testid: 'color-primary' },
                     { label: 'Secondary Color', val: secondaryColor, set: (v) => { setSecondaryColor(v); setHasUnpublishedChanges(true); }, testid: 'color-secondary' },
@@ -1353,8 +1328,8 @@ export default function AdminTemplateStudio({
                         style={{ width: '32px', height: '32px', padding: 0, border: 'none', borderRadius: '6px', cursor: 'pointer', background: 'none' }}
                       />
                       <div>
-                        <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#26352D' }}>{c.label}</div>
-                        <div style={{ fontSize: '11px', color: '#718078', fontFamily: 'monospace' }}>{c.val}</div>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#26352D' }}>{c.label}</div>
+                        <div style={{ fontSize: '12px', color: '#718078', fontFamily: 'monospace' }}>{c.val}</div>
                       </div>
                     </div>
                   ))}
@@ -1380,11 +1355,11 @@ export default function AdminTemplateStudio({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '6px',
-                      padding: '5px 10px',
+                      padding: '6px 12px',
                       borderRadius: '8px',
                       border: '1px solid #D9E2DB',
                       backgroundColor: '#FFFFFF',
-                      fontSize: '12px',
+                      fontSize: '13.5px',
                       fontWeight: 500,
                       color: '#26352D',
                       cursor: 'pointer',
@@ -1396,7 +1371,7 @@ export default function AdminTemplateStudio({
                 ))}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '14px' }}>
                 <div className="vajra-form-group">
                   <label className="vajra-form-label" htmlFor="studio-heading-font">Heading Font</label>
                   <select
@@ -1509,7 +1484,7 @@ export default function AdminTemplateStudio({
               />
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                <span style={{ fontSize: '12.5px', fontWeight: 600, color: urlValidation.tested ? (urlValidation.valid ? '#1D7A4D' : '#B42318') : '#718078' }}>
+                <span style={{ fontSize: '13.5px', fontWeight: 600, color: urlValidation.tested ? (urlValidation.valid ? '#1D7A4D' : '#B42318') : '#718078' }}>
                   {urlValidation.tested ? urlValidation.message : 'Validate Google Review redirect link before publishing.'}
                 </span>
                 <div style={{ display: 'flex', gap: '8px' }}>
@@ -1524,7 +1499,7 @@ export default function AdminTemplateStudio({
 
               <div style={{ borderTop: '1px solid #E3E8E3', paddingTop: '14px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-                  <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#26352D' }}>Review Highlights & Aspects ({topics.length})</span>
+                  <span style={{ fontSize: '15px', fontWeight: 700, color: '#26352D' }}>Review Highlights & Aspects ({topics.length})</span>
                   <AdminButton type="button" variant="outline" size="sm" onClick={handleLoadCategoryDefaultTopics} icon={<ResetIcon size={13} />}>
                     Load Industry Defaults
                   </AdminButton>
@@ -1546,7 +1521,7 @@ export default function AdminTemplateStudio({
                   ))}
                 </div>
 
-                <div style={{ display: 'flex', gap: '10px', maxWidth: '480px', alignItems: 'flex-start' }}>
+                <div className="admin-studio-topic-row">
                   <div style={{ flex: 1 }}>
                     <AdminInput
                       placeholder="Add custom highlight topic..."
@@ -1569,24 +1544,11 @@ export default function AdminTemplateStudio({
           </AdminCard>
 
           {/* SAVE DRAFT & PUBLISH BAR */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '12px',
-              padding: '16px 20px',
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #D9E2DB',
-              borderRadius: '12px',
-              boxShadow: '0 2px 10px rgba(38, 53, 45, 0.06)',
-            }}
-          >
-            <span style={{ fontSize: '12.5px', color: '#475569' }}>
+          <div className="admin-studio-actions-bar">
+            <span style={{ fontSize: '14px', color: '#475569' }}>
               Managing client: <strong>{businessName || businessId}</strong>
             </span>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <div className="admin-studio-actions-bar-btns" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <AdminButton
                 type="button"
                 variant="secondary"
@@ -1612,7 +1574,7 @@ export default function AdminTemplateStudio({
         </div>
 
         {/* RIGHT COLUMN: Sticky Interactive Customer Preview */}
-        <div style={{ position: 'sticky', top: '20px' }}>
+        <div className="admin-studio-preview-col">
           <AdminCard
             title="Live Customer Review Preview"
             subtitle="Interactive preview rendered directly by the production Review UI engine."
@@ -1624,9 +1586,9 @@ export default function AdminTemplateStudio({
                   onClick={() => setPreviewViewport('mobile')}
                   style={{
                     border: 'none',
-                    padding: '5px 10px',
+                    padding: '6px 12px',
                     borderRadius: '6px',
-                    fontSize: '12px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     backgroundColor: previewViewport === 'mobile' ? '#174D3A' : 'transparent',
@@ -1641,9 +1603,9 @@ export default function AdminTemplateStudio({
                   onClick={() => setPreviewViewport('desktop')}
                   style={{
                     border: 'none',
-                    padding: '5px 10px',
+                    padding: '6px 12px',
                     borderRadius: '6px',
-                    fontSize: '12px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     backgroundColor: previewViewport === 'desktop' ? '#174D3A' : 'transparent',
@@ -1655,21 +1617,13 @@ export default function AdminTemplateStudio({
               </div>
             }
           >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'center',
-                backgroundColor: '#E8EDE9',
-                padding: '14px',
-                borderRadius: '12px',
-                overflowX: 'auto',
-              }}
-            >
+            <div className="admin-studio-preview-stage">
               <div
                 data-testid="studio-live-preview-frame"
                 data-viewport={previewViewport}
+                className="admin-studio-preview-frame"
                 style={{
-                  width: previewViewport === 'mobile' ? '375px' : '100%',
+                  width: previewViewport === 'mobile' ? 'min(100%, 375px)' : '100%',
                   maxWidth: previewViewport === 'mobile' ? '375px' : '100%',
                   borderRadius: previewViewport === 'mobile' ? '24px' : '12px',
                   border: previewViewport === 'mobile' ? '8px solid #1E293B' : '1px solid #CBD5E1',

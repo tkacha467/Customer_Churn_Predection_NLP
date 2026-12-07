@@ -231,13 +231,13 @@ export default function SecurityShieldDashboard() {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>Active Incidents</span>
+            <span style={{ fontSize: '14px', color: '#6B7280', fontWeight: 600 }}>Active Incidents</span>
             <span style={{ fontSize: '18px' }}>🚨</span>
           </div>
           <div style={{ fontSize: '28px', fontWeight: 800, color: (overview?.open_incidents || 0) > 0 ? '#B42318' : '#1D7A4D', margin: '8px 0' }}>
             {isLoadingOverview ? '…' : overview?.open_incidents || 0}
           </div>
-          <span style={{ fontSize: '12px', color: '#6B7280' }}>
+          <span style={{ fontSize: '13px', color: '#6B7280' }}>
             {overview?.investigating_incidents || 0} under active investigation
           </span>
         </div>
@@ -253,13 +253,13 @@ export default function SecurityShieldDashboard() {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>High / Critical Threats</span>
+            <span style={{ fontSize: '14px', color: '#6B7280', fontWeight: 600 }}>High / Critical Threats</span>
             <span style={{ fontSize: '18px' }}>⚠️</span>
           </div>
           <div style={{ fontSize: '28px', fontWeight: 800, color: (overview?.high_critical_incidents || 0) > 0 ? '#EA580C' : '#1D7A4D', margin: '8px 0' }}>
             {isLoadingOverview ? '…' : overview?.high_critical_incidents || 0}
           </div>
-          <span style={{ fontSize: '12px', color: '#6B7280' }}>
+          <span style={{ fontSize: '13px', color: '#6B7280' }}>
             Requires priority security response
           </span>
         </div>
@@ -275,13 +275,13 @@ export default function SecurityShieldDashboard() {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>Attacks Intercepted (24h)</span>
+            <span style={{ fontSize: '14px', color: '#6B7280', fontWeight: 600 }}>Attacks Intercepted (24h)</span>
             <span style={{ fontSize: '18px' }}>🛡️</span>
           </div>
           <div style={{ fontSize: '28px', fontWeight: 800, color: '#174D3A', margin: '8px 0' }}>
             {isLoadingOverview ? '…' : overview?.events_last_24h || 0}
           </div>
-          <span style={{ fontSize: '12px', color: '#6B7280' }}>
+          <span style={{ fontSize: '13px', color: '#6B7280' }}>
             {overview?.total_events || 0} total lifetime audit records
           </span>
         </div>
@@ -297,7 +297,7 @@ export default function SecurityShieldDashboard() {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>Email Alert Pipeline</span>
+            <span style={{ fontSize: '14px', color: '#6B7280', fontWeight: 600 }}>Email Alert Pipeline</span>
             <span style={{ fontSize: '18px' }}>📬</span>
           </div>
           <div style={{ fontSize: '16px', fontWeight: 700, color: '#174D3A', margin: '12px 0 6px 0' }}>
@@ -306,7 +306,7 @@ export default function SecurityShieldDashboard() {
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <span
               style={{
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 700,
                 padding: '2px 8px',
                 borderRadius: '4px',
@@ -316,7 +316,7 @@ export default function SecurityShieldDashboard() {
             >
               SMTP: {overview?.smtp?.status || 'NOT CONFIGURED'}
             </span>
-            <span style={{ fontSize: '12px', color: '#6B7280' }}>
+            <span style={{ fontSize: '13px', color: '#6B7280' }}>
               ({overview?.smtp?.transport || 'mock'} transport)
             </span>
           </div>
@@ -440,11 +440,11 @@ export default function SecurityShieldDashboard() {
           {/* Filters Bar */}
           <div style={{ padding: '14px 20px', borderBottom: '1px solid #E5E7EB', display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: '#4B5563' }}>Status:</span>
+              <span style={{ fontSize: '14px', fontWeight: 600, color: '#4B5563' }}>Status:</span>
               <select
                 value={incidentFilterStatus}
                 onChange={(e) => setIncidentFilterStatus(e.target.value)}
-                style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #D1D5DB', fontSize: '13px' }}
+                style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #D1D5DB', fontSize: '14px' }}
               >
                 <option value="all">All Statuses</option>
                 <option value="open">Open</option>
@@ -454,11 +454,11 @@ export default function SecurityShieldDashboard() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: '#4B5563' }}>Severity:</span>
+              <span style={{ fontSize: '14px', fontWeight: 600, color: '#4B5563' }}>Severity:</span>
               <select
                 value={incidentFilterSeverity}
                 onChange={(e) => setIncidentFilterSeverity(e.target.value)}
-                style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #D1D5DB', fontSize: '13px' }}
+                style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #D1D5DB', fontSize: '14px' }}
               >
                 <option value="all">All Severities</option>
                 <option value="CRITICAL">Critical</option>
@@ -476,11 +476,11 @@ export default function SecurityShieldDashboard() {
             <div style={{ padding: '48px', textAlign: 'center', color: '#6B7280' }}>
               <div style={{ fontSize: '36px', marginBottom: '8px' }}>🛡️</div>
               <h4 style={{ margin: '0 0 4px 0', color: '#111827' }}>No security incidents matching criteria</h4>
-              <p style={{ margin: 0, fontSize: '13px' }}>The system is operating securely with zero unhandled attacks.</p>
+              <p style={{ margin: 0, fontSize: '14px' }}>The system is operating securely with zero unhandled attacks.</p>
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
                 <thead style={{ backgroundColor: '#F9FAFB', borderBottom: '1px solid #E5E7EB', color: '#6B7280', fontWeight: 600 }}>
                   <tr>
                     <th style={{ padding: '12px 16px' }}>Incident ID</th>
@@ -505,16 +505,16 @@ export default function SecurityShieldDashboard() {
                         </td>
                         <td style={{ padding: '12px 16px', maxWidth: '300px' }}>
                           <div style={{ fontWeight: 600, color: '#111827' }}>{inc.title}</div>
-                          <div style={{ fontSize: '12px', color: '#6B7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontSize: '13px', color: '#6B7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {inc.description}
                           </div>
                         </td>
                         <td style={{ padding: '12px 16px' }}>
                           <span
                             style={{
-                              padding: '2px 8px',
+                              padding: '3px 8px',
                               borderRadius: '4px',
-                              fontSize: '11px',
+                              fontSize: '12px',
                               fontWeight: 700,
                               backgroundColor: sevStyle.bg,
                               color: sevStyle.text,
@@ -533,9 +533,9 @@ export default function SecurityShieldDashboard() {
                         <td style={{ padding: '12px 16px' }}>
                           <span
                             style={{
-                              padding: '2px 8px',
+                              padding: '3px 8px',
                               borderRadius: '4px',
-                              fontSize: '11px',
+                              fontSize: '12px',
                               fontWeight: 700,
                               textTransform: 'uppercase',
                               backgroundColor: statStyle.bg,
@@ -545,7 +545,7 @@ export default function SecurityShieldDashboard() {
                             {inc.status}
                           </span>
                         </td>
-                        <td style={{ padding: '12px 16px', color: '#6B7280', fontSize: '12px' }}>
+                        <td style={{ padding: '12px 16px', color: '#6B7280', fontSize: '13px' }}>
                           {new Date(inc.last_observed_at * 1000).toLocaleString()}
                         </td>
                         <td style={{ padding: '12px 16px' }}>
@@ -555,9 +555,9 @@ export default function SecurityShieldDashboard() {
                                 type="button"
                                 onClick={() => handleUpdateIncidentStatus(inc.incident_id, 'investigating')}
                                 style={{
-                                  padding: '4px 8px',
+                                  padding: '5px 10px',
                                   borderRadius: '4px',
-                                  fontSize: '11px',
+                                  fontSize: '12.5px',
                                   fontWeight: 600,
                                   cursor: 'pointer',
                                   backgroundColor: '#FEF7E6',
@@ -576,9 +576,9 @@ export default function SecurityShieldDashboard() {
                                   setResolutionNote(inc.resolution_note || '');
                                 }}
                                 style={{
-                                  padding: '4px 8px',
+                                  padding: '5px 10px',
                                   borderRadius: '4px',
-                                  fontSize: '11px',
+                                  fontSize: '12.5px',
                                   fontWeight: 600,
                                   cursor: 'pointer',
                                   backgroundColor: '#E8F5EE',
@@ -608,11 +608,11 @@ export default function SecurityShieldDashboard() {
         <div style={{ backgroundColor: '#FFFFFF', borderRadius: '10px', border: '1px solid #E5E7EB', overflow: 'hidden' }}>
           {/* Filter */}
           <div style={{ padding: '14px 20px', borderBottom: '1px solid #E5E7EB', display: 'flex', gap: '16px', alignItems: 'center' }}>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#4B5563' }}>Severity:</span>
+            <span style={{ fontSize: '14px', fontWeight: 600, color: '#4B5563' }}>Severity:</span>
             <select
               value={eventFilterSeverity}
               onChange={(e) => setEventFilterSeverity(e.target.value)}
-              style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #D1D5DB', fontSize: '13px' }}
+              style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #D1D5DB', fontSize: '14px' }}
             >
               <option value="all">All Severities</option>
               <option value="CRITICAL">Critical</option>
@@ -631,7 +631,7 @@ export default function SecurityShieldDashboard() {
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
                 <thead style={{ backgroundColor: '#F9FAFB', borderBottom: '1px solid #E5E7EB', color: '#6B7280', fontWeight: 600 }}>
                   <tr>
                     <th style={{ padding: '12px 16px' }}>Timestamp (UTC)</th>
@@ -650,7 +650,7 @@ export default function SecurityShieldDashboard() {
 
                     return (
                       <tr key={ev.event_id} style={{ borderBottom: '1px solid #F3F4F6' }}>
-                        <td style={{ padding: '12px 16px', color: '#6B7280', fontSize: '12px', fontFamily: 'monospace' }}>
+                        <td style={{ padding: '12px 16px', color: '#6B7280', fontSize: '13px', fontFamily: 'monospace' }}>
                           {new Date(ev.timestamp * 1000).toISOString().replace('T', ' ').slice(0, 19)}
                         </td>
                         <td style={{ padding: '12px 16px', fontWeight: 600, color: '#111827' }}>
@@ -659,9 +659,9 @@ export default function SecurityShieldDashboard() {
                         <td style={{ padding: '12px 16px' }}>
                           <span
                             style={{
-                              padding: '2px 8px',
+                              padding: '3px 8px',
                               borderRadius: '4px',
-                              fontSize: '11px',
+                              fontSize: '12px',
                               fontWeight: 700,
                               backgroundColor: sevStyle.bg,
                               color: sevStyle.text,
@@ -674,7 +674,7 @@ export default function SecurityShieldDashboard() {
                         <td style={{ padding: '12px 16px', color: '#374151' }}>
                           {ev.tenant_id || '—'}
                         </td>
-                        <td style={{ padding: '12px 16px', color: '#374151', fontFamily: 'monospace', fontSize: '12px' }}>
+                        <td style={{ padding: '12px 16px', color: '#374151', fontFamily: 'monospace', fontSize: '13px' }}>
                           {ev.actor_id || 'anonymous'}
                         </td>
                         <td style={{ padding: '12px 16px', color: '#B42318', fontWeight: 600 }}>
@@ -683,7 +683,7 @@ export default function SecurityShieldDashboard() {
                         <td style={{ padding: '12px 16px', color: '#1D7A4D', fontWeight: 600 }}>
                           {ev.outcome}
                         </td>
-                        <td style={{ padding: '12px 16px', color: '#9CA3AF', fontFamily: 'monospace', fontSize: '11px' }}>
+                        <td style={{ padding: '12px 16px', color: '#9CA3AF', fontFamily: 'monospace', fontSize: '12px' }}>
                           {ev.correlation_id ? ev.correlation_id.slice(0, 8) + '…' : '—'}
                         </td>
                       </tr>
@@ -702,7 +702,7 @@ export default function SecurityShieldDashboard() {
       {activeSection === 'outbox' && (
         <div style={{ backgroundColor: '#FFFFFF', borderRadius: '10px', border: '1px solid #E5E7EB', overflow: 'hidden' }}>
           <div style={{ padding: '14px 20px', borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '14px', fontWeight: 600, color: '#111827' }}>
+            <span style={{ fontSize: '15px', fontWeight: 600, color: '#111827' }}>
               Pending and Dispatched Email Alerts ({outboxCount})
             </span>
             <button
@@ -710,12 +710,12 @@ export default function SecurityShieldDashboard() {
               disabled={isFlushingOutbox}
               onClick={handleFlushOutbox}
               style={{
-                padding: '6px 14px',
+                padding: '7px 14px',
                 borderRadius: '6px',
                 border: 'none',
                 backgroundColor: '#174D3A',
                 color: '#FFFFFF',
-                fontSize: '13px',
+                fontSize: '13.5px',
                 fontWeight: 600,
                 cursor: isFlushingOutbox ? 'not-allowed' : 'pointer',
               }}
@@ -730,7 +730,7 @@ export default function SecurityShieldDashboard() {
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
                 <thead style={{ backgroundColor: '#F9FAFB', borderBottom: '1px solid #E5E7EB', color: '#6B7280', fontWeight: 600 }}>
                   <tr>
                     <th style={{ padding: '12px 16px' }}>Outbox ID</th>
@@ -749,16 +749,16 @@ export default function SecurityShieldDashboard() {
                       <td style={{ padding: '12px 16px', fontWeight: 600 }}>{item.recipient}</td>
                       <td style={{ padding: '12px 16px' }}>{item.subject}</td>
                       <td style={{ padding: '12px 16px' }}>
-                        <span style={{ fontWeight: 700, fontSize: '11px', color: item.severity === 'CRITICAL' ? '#B42318' : '#EA580C' }}>
+                        <span style={{ fontWeight: 700, fontSize: '12px', color: item.severity === 'CRITICAL' ? '#B42318' : '#EA580C' }}>
                           {item.severity}
                         </span>
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         <span
                           style={{
-                            padding: '2px 8px',
+                            padding: '3px 8px',
                             borderRadius: '4px',
-                            fontSize: '11px',
+                            fontSize: '12px',
                             fontWeight: 700,
                             backgroundColor:
                               item.status === 'sent' ? '#E8F5EE' :
@@ -776,7 +776,7 @@ export default function SecurityShieldDashboard() {
                         </span>
                       </td>
                       <td style={{ padding: '12px 16px' }}>{item.attempts} / {item.max_attempts}</td>
-                      <td style={{ padding: '12px 16px', color: '#6B7280', fontSize: '12px' }}>
+                      <td style={{ padding: '12px 16px', color: '#6B7280', fontSize: '13px' }}>
                         {new Date(item.created_at * 1000).toLocaleString()}
                       </td>
                     </tr>
@@ -817,14 +817,14 @@ export default function SecurityShieldDashboard() {
               boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
             }}
           >
-            <h3 style={{ margin: '0 0 12px 0', fontSize: '18px', color: '#111827' }}>
+            <h3 style={{ margin: '0 0 12px 0', fontSize: '20px', color: '#111827' }}>
               Resolve Incident {selectedIncident.incident_id}
             </h3>
-            <p style={{ fontSize: '13px', color: '#4B5563', margin: '0 0 16px 0' }}>
+            <p style={{ fontSize: '14px', color: '#4B5563', margin: '0 0 16px 0' }}>
               <strong>Type:</strong> {selectedIncident.event_type} &bull; <strong>Tenant:</strong> {selectedIncident.affected_tenant || 'Global'}
             </p>
 
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
               Resolution Notes & Root Cause Mitigation:
             </label>
             <textarea
@@ -838,7 +838,7 @@ export default function SecurityShieldDashboard() {
                 padding: '10px',
                 borderRadius: '6px',
                 border: '1px solid #D1D5DB',
-                fontSize: '13px',
+                fontSize: '14px',
                 fontFamily: 'inherit',
                 marginBottom: '20px',
               }}
@@ -854,7 +854,7 @@ export default function SecurityShieldDashboard() {
                   border: '1px solid #D1D5DB',
                   backgroundColor: '#FFFFFF',
                   color: '#374151',
-                  fontSize: '13px',
+                  fontSize: '14px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -871,7 +871,7 @@ export default function SecurityShieldDashboard() {
                   border: 'none',
                   backgroundColor: '#174D3A',
                   color: '#FFFFFF',
-                  fontSize: '13px',
+                  fontSize: '14px',
                   fontWeight: 600,
                   cursor: isUpdatingIncident ? 'not-allowed' : 'pointer',
                 }}
