@@ -633,7 +633,19 @@ export const TEMPLATE_REGISTRY = {
  */
 export function resolveTemplateComponent(templateData) {
   if (!templateData) return FallbackTemplate;
-  if (templateData.template?.is_studio_template || templateData.layout?.layout_variant || templateData.branding) {
+  const b = templateData.branding;
+  const hasStudioBranding = Boolean(
+    b &&
+    (
+      b.logo_url ||
+      b.logoUrl ||
+      b.cover_image_url ||
+      b.coverImageUrl ||
+      b.tagline ||
+      b.badge_text
+    )
+  );
+  if (templateData.template?.is_studio_template || templateData.layout?.layout_variant || hasStudioBranding) {
     return DynamicStudioTemplate;
   }
 

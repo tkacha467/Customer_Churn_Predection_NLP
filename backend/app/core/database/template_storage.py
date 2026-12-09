@@ -1351,6 +1351,24 @@ class TemplateRepository:
                 VALUES (?, ?, ?, ?, ?, ?, 'active')
             """, (new_id, business_id, template_id, target_version_id, assigned_by, now))
 
+            # 6. Supersede any active Review Studio publish override so this explicit assignment takes effect live
+            studio_table = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_ui_studios'"
+            ).fetchone()
+            if studio_table:
+                db.execute(
+                    """
+                    UPDATE review_ui_studios
+                    SET published_template_id = '',
+                        published_config_json = '',
+                        has_unpublished_changes = 1,
+                        updated_by = ?,
+                        updated_at = ?
+                    WHERE business_id = ?
+                    """,
+                    (assigned_by, now, business_id),
+                )
+
             return {
                 "assignment_id": new_id,
                 "business_id": business_id,

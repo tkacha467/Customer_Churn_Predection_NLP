@@ -141,6 +141,17 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
   ].filter(Boolean);
 
   const isDefaultNavyTheme = primary === '#0B1F43' || primary === '#061329' || primary === '#102D52';
+  const isDarkSurface = getContrastTextColor(surface) === '#FFFFFF';
+  const tileBackground = isDarkSurface
+    ? 'rgba(255, 255, 255, 0.05)'
+    : `linear-gradient(180deg, ${surface} 0%, #f8fafc 100%)`;
+  const mutedText = isDarkSurface ? 'rgba(255, 255, 255, 0.72)' : '#64748b';
+  const footerBg = isDarkSurface ? 'rgba(0, 0, 0, 0.24)' : '#F8FAFC';
+  const headerTextColor = (safeCover || templateId === 'modern_gradient' || templateId === 'creative_showcase' || isDefaultNavyTheme)
+    ? '#FFFFFF'
+    : getContrastTextColor(primary);
+  const headerSubColor = headerTextColor === '#0F172A' ? 'rgba(15, 23, 42, 0.8)' : 'rgba(255, 255, 255, 0.9)';
+
   const headerStyleCss = (() => {
     if (effectiveCover) {
       return {
@@ -162,7 +173,7 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
     }
     return {
       background: `linear-gradient(180deg, ${primary} 0%, ${secondary} 100%)`,
-      color: getContrastTextColor(primary),
+      color: headerTextColor,
     };
   })();
 
@@ -212,7 +223,7 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
     fontWeight: 800,
     textTransform: 'uppercase',
     letterSpacing: '0.8px',
-    color: isDefaultNavyTheme ? '#102D52' : primary,
+    color: isDarkSurface ? '#FFFFFF' : (isDefaultNavyTheme ? '#102D52' : primary),
     margin: '0 0 10px',
   };
 
@@ -324,7 +335,7 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                   key={tile.key}
                   data-section={tile.key}
                   style={{
-                    background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+                    background: tileBackground,
                     border: `1px solid ${border}`,
                     borderRadius: tileRadius,
                     padding: isDesktop ? '15px 13px 13px' : '13px 11px 12px',
@@ -355,7 +366,7 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                   <div style={{ fontSize: isDesktop ? '14px' : '13px', fontWeight: 800, color: text, lineHeight: 1.2, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {tile.title}
                   </div>
-                  <div style={{ fontSize: '11px', fontWeight: 500, color: '#64748b', marginTop: '3px', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 500, color: mutedText, marginTop: '3px', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {tile.subtitle}
                   </div>
                   <span
@@ -380,23 +391,56 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
           {showReviewBanner && (
             <div
               style={{
-                marginTop: '12px',
-                background: '#fffbeb',
-                border: '1px solid #fde68a',
-                borderRadius: '14px',
-                padding: '11px 14px',
+                marginTop: isDesktop ? '18px' : '14px',
+                background: 'linear-gradient(135deg, #fffdf5 0%, #fef6dd 100%)',
+                border: '1px solid #f6d57a',
+                borderRadius: '16px',
+                padding: isDesktop ? '13px 18px' : '11px 14px',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                color: '#92400e',
-                fontSize: '12.5px',
-                fontWeight: 700,
-                boxShadow: '0 2px 6px rgba(245, 158, 11, 0.08)',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '10px',
+                color: '#78350f',
+                boxShadow: '0 4px 14px -2px rgba(217, 119, 6, 0.12)',
               }}
             >
-              <span style={{ color: '#f59e0b', fontSize: '15px' }}>★</span>
-              <span>Review us on Google Maps</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <span
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: '10px',
+                    background: 'linear-gradient(145deg, #fbbf24 0%, #d97706 100%)',
+                    boxShadow: '0 4px 10px rgba(217, 119, 6, 0.3)',
+                    color: '#ffffff',
+                    fontSize: '16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  ★
+                </span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 }}>
+                  <span style={{ fontSize: '13px', fontWeight: 800, color: '#78350f' }}>Review us on Google Maps</span>
+                  <span style={{ fontSize: '11px', color: '#92400e', opacity: 0.85 }}>Share a quick ★★★★★ rating</span>
+                </div>
+              </div>
+              <span
+                style={{
+                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                  color: '#ffffff',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  padding: '6px 12px',
+                  borderRadius: '9px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Write Review ↗
+              </span>
             </div>
           )}
         </div>
@@ -405,24 +449,9 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
 
     switch (key) {
       case 'about_business':
-        if (!cardData?.description) return null;
-        return (
-          <div
-            key={key}
-            data-section={key}
-            style={{
-              gridColumn: isDesktop ? '1 / -1' : undefined,
-              padding: '14px 16px',
-              borderRadius: tileRadius,
-              border: `1px solid ${border}`,
-              background: surface,
-              boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
-            }}
-          >
-            <div style={sectionHeaderStyle}>{labelFor(key, 'About Business')}</div>
-            <div style={{ fontSize: bodySize, lineHeight: 1.5, color: text }}>{cardData.description}</div>
-          </div>
-        );
+        // Actual Product B DigitalCard displays welcome_message / tagline in the hero header
+        // and does not render a separate "About Business" box in the body.
+        return null;
 
       case 'social_links':
         if (socialChannels.length === 0) return null;
@@ -440,7 +469,7 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                 <div
                   key={ch.key}
                   style={{
-                    background: 'linear-gradient(180deg, #ffffff 0%, #f9fafb 100%)',
+                    background: tileBackground,
                     border: `1px solid ${border}`,
                     borderRadius: tileRadius,
                     padding: '13px 6px 11px',
@@ -491,9 +520,9 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                 <div
                   key={i}
                   style={{
-                    background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+                    background: tileBackground,
                     border: `1px solid ${border}`,
-                    borderRadius: '16px',
+                    borderRadius: tileRadius,
                     padding: '11px 14px',
                     display: 'flex',
                     alignItems: 'center',
@@ -523,7 +552,7 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                       {l.title}
                     </div>
                     {l.url && (
-                      <div style={{ fontSize: '11px', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize: '11px', color: mutedText, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {extractDomainLabel(l.url)}
                       </div>
                     )}
@@ -535,10 +564,11 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
           </div>
         );
 
-      case 'location_map':
+      case 'location_map': {
         if (!cardData?.address && !cardData?.map_url) return null;
+        const isFullWidthLoc = isDesktop && socialChannels.length === 0;
         return (
-          <div key={key} data-section={key}>
+          <div key={key} data-section={key} style={{ gridColumn: isFullWidthLoc ? '1 / -1' : undefined }}>
             <div style={sectionHeaderStyle}>{labelFor(key, 'Find Us')}</div>
             <div
               style={{
@@ -547,13 +577,16 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                 borderRadius: tileRadius,
                 padding: '15px',
                 display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
+                flexDirection: isFullWidthLoc ? 'row' : 'column',
+                alignItems: isFullWidthLoc ? 'center' : 'stretch',
+                justifyContent: isFullWidthLoc ? 'space-between' : 'flex-start',
+                flexWrap: 'wrap',
+                gap: '14px',
                 boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)',
               }}
             >
               {cardData?.address && (
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '11px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '11px', flex: '1 1 200px', minWidth: 0 }}>
                   <div
                     style={{
                       width: 36,
@@ -571,18 +604,26 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                   >
                     📍
                   </div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: isDefaultNavyTheme ? '#102D52' : text, lineHeight: 1.4 }}>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: isDefaultNavyTheme && !isDarkSurface ? '#102D52' : text, lineHeight: 1.4 }}>
                     {cardData.address}
                   </div>
                 </div>
               )}
-              <button type="button" style={actionBtnStyle}>
+              <button
+                type="button"
+                style={{
+                  ...actionBtnStyle,
+                  width: isFullWidthLoc ? 'auto' : '100%',
+                  minWidth: isFullWidthLoc ? '170px' : undefined,
+                }}
+              >
                 <span>➤</span>
                 <span>Get Directions</span>
               </button>
             </div>
           </div>
         );
+      }
 
       case 'gallery_images':
         if (!effectiveCover) return null;
@@ -642,7 +683,11 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
           <header
             style={{
               ...headerStyleCss,
-              padding: isDesktop ? '34px 28px 28px' : '26px 18px 22px',
+              padding: headerStyle === 'banner_header'
+                ? (isDesktop ? '48px 28px 34px' : '44px 18px 26px')
+                : isHorizontal
+                  ? (isDesktop ? '34px 28px 28px' : '42px 18px 22px')
+                  : (isDesktop ? '34px 28px 28px' : '26px 18px 22px'),
               borderBottomLeftRadius: '20px',
               borderBottomRightRadius: '20px',
               position: 'relative',
@@ -725,7 +770,7 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                   fontWeight: 800,
                   lineHeight: 1.2,
                   letterSpacing: '-0.3px',
-                  color: '#FFFFFF',
+                  color: headerTextColor,
                 }}
               >
                 {bizTitle}
@@ -736,7 +781,7 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                     display: 'inline-block',
                     background: hexToRgba(btnColor, 0.22),
                     border: `1px solid ${hexToRgba(btnColor, 0.45)}`,
-                    color: '#f8fafc',
+                    color: headerTextColor,
                     fontSize: '10.5px',
                     fontWeight: 700,
                     textTransform: 'uppercase',
@@ -750,12 +795,12 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                 </div>
               )}
               {(cardData?.welcome_message || cardData?.tagline) && (
-                <div style={{ fontSize: bodySize, color: 'rgba(255,255,255,0.9)', lineHeight: 1.45, maxWidth: '520px', margin: isHorizontal ? '0' : '0 auto' }}>
+                <div style={{ fontSize: bodySize, color: headerSubColor, lineHeight: 1.45, maxWidth: '520px', margin: isHorizontal ? '0' : '0 auto' }}>
                   {cardData.welcome_message || cardData.tagline}
                 </div>
               )}
               {cardData?.opening_hours && isVisible('business_hours') && (
-                <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.75)', marginTop: '8px' }}>
+                <div style={{ fontSize: '11.5px', color: headerSubColor, opacity: 0.85, marginTop: '8px' }}>
                   🕒 {cardData.opening_hours}
                 </div>
               )}
@@ -765,11 +810,13 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
 
         <div
           style={{
-            padding: isDesktop ? '24px 26px 28px' : '18px 14px 22px',
+            padding: layoutStructure === 'compact_minimal'
+              ? (isDesktop ? '18px 22px 22px' : '15px 14px 18px')
+              : (isDesktop ? '24px 26px 28px' : '18px 14px 22px'),
             display: isDesktop ? 'grid' : 'flex',
             gridTemplateColumns: isDesktop ? '1fr 1fr' : undefined,
             flexDirection: isDesktop ? undefined : 'column',
-            gap: isDesktop ? '20px' : '18px',
+            gap: layoutStructure === 'compact_minimal' ? '15px' : (isDesktop ? '20px' : '18px'),
             background: surface,
           }}
         >
@@ -781,12 +828,12 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
             padding: '14px 16px 18px',
             textAlign: 'center',
             borderTop: `1px solid ${border}`,
-            background: '#F8FAFC',
+            background: footerBg,
             fontSize: '11px',
-            color: '#55708F',
+            color: mutedText,
           }}
         >
-          Powered by <strong style={{ color: '#102D52' }}>Vajra Tech</strong>
+          Powered by <strong style={{ color: isDarkSurface ? '#FFFFFF' : (isDefaultNavyTheme ? '#102D52' : primary) }}>Vajra Tech</strong>
         </footer>
       </div>
     </div>

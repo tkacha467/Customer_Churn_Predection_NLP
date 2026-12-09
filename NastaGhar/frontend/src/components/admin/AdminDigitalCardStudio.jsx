@@ -355,7 +355,7 @@ export default function AdminDigitalCardStudio({
             type="button"
             variant="primary"
             size="sm"
-            onClick={() => setConfirmAction('publish')}
+            onClick={handlePublish}
             disabled={isPublishing || isLoading}
             icon={<CheckIcon size={14} />}
             data-testid="card-studio-publish-btn"
@@ -447,6 +447,11 @@ export default function AdminDigitalCardStudio({
                       setTemplateId(tpl.id);
                       if (tpl.theme) setTheme((prev) => ({ ...prev, ...tpl.theme }));
                       if (tpl.layout) setLayout((prev) => ({ ...prev, ...tpl.layout }));
+                      setProfileForm((prev) => ({
+                        ...prev,
+                        background_preset: 'default_navy',
+                        primary_accent: tpl.theme?.button_color || tpl.theme?.primary_color || prev.primary_accent,
+                      }));
                       setHasUnpublishedChanges(true);
                     }}
                     style={{
@@ -493,6 +498,11 @@ export default function AdminDigitalCardStudio({
                       onChange={(e) => {
                         const val = e.target.value;
                         setTheme((prev) => ({ ...prev, [c.key]: val }));
+                        if (c.key === 'primary_color' || c.key === 'secondary_color') {
+                          setProfileForm((prev) => ({ ...prev, background_preset: 'default_navy' }));
+                        } else if (c.key === 'button_color') {
+                          setProfileForm((prev) => ({ ...prev, primary_accent: val }));
+                        }
                         setHasUnpublishedChanges(true);
                       }}
                       style={{ width: 28, height: 28, border: 'none', padding: 0, background: 'none', cursor: 'pointer' }}
@@ -521,6 +531,11 @@ export default function AdminDigitalCardStudio({
                         text_color: p.text,
                         button_color: p.button,
                         border_color: p.border,
+                      }));
+                      setProfileForm((prev) => ({
+                        ...prev,
+                        background_preset: 'default_navy',
+                        primary_accent: p.button || p.primary,
                       }));
                       setHasUnpublishedChanges(true);
                     }}
@@ -727,6 +742,57 @@ export default function AdminDigitalCardStudio({
               ))}
             </div>
           </AdminCard>
+
+          {/* Sticky Bottom Save & Publish Action Bar */}
+          <div
+            className="admin-studio-actions-bar"
+            style={{
+              position: 'sticky',
+              bottom: '12px',
+              zIndex: 25,
+              boxShadow: hasUnpublishedChanges
+                ? '0 10px 28px rgba(180, 83, 9, 0.22)'
+                : '0 8px 20px rgba(15, 23, 42, 0.1)',
+              borderColor: hasUnpublishedChanges ? '#F59E0B' : undefined,
+            }}
+          >
+            <span style={{ fontSize: '14px', color: '#26352F', fontWeight: 600 }}>
+              {hasUnpublishedChanges ? '⚠️ Unpublished design changes — click Publish Design to apply live' : `Live Card: ${profileForm.display_name || businessId}`}
+            </span>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <AdminButton
+                type="button"
+                variant="outline"
+                size="sm"
+                icon={<ExternalLinkIcon size={14} />}
+                onClick={() => onOpenCardPreview?.(businessId)}
+              >
+                Open Live Card
+              </AdminButton>
+              <AdminButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleSaveDraft}
+                disabled={isSavingDraft || isLoading}
+                icon={<SaveIcon size={14} />}
+                data-testid="card-studio-bottom-draft-btn"
+              >
+                {isSavingDraft ? 'Saving…' : 'Save Draft'}
+              </AdminButton>
+              <AdminButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={handlePublish}
+                disabled={isPublishing || isLoading}
+                icon={<CheckIcon size={14} />}
+                data-testid="card-studio-bottom-publish-btn"
+              >
+                {isPublishing ? 'Publishing…' : 'Publish Design'}
+              </AdminButton>
+            </div>
+          </div>
         </div>
 
         {/* RIGHT COLUMN: Live Digital Card Preview (Actual DigitalCard component) */}

@@ -829,6 +829,28 @@ export default function AdminTemplateStudio({
               >
                 Open Public Review URL
               </AdminButton>
+              <AdminButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleSaveDraft}
+                disabled={isSavingDraft || isPublishing}
+                icon={<SaveIcon size={13} />}
+                data-testid="studio-top-save-draft-btn"
+              >
+                {isSavingDraft ? 'Saving…' : 'Save Draft'}
+              </AdminButton>
+              <AdminButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={handlePublishDesign}
+                disabled={isPublishing || isSavingDraft}
+                icon={<CheckIcon size={13} />}
+                data-testid="studio-top-publish-btn"
+              >
+                {isPublishing ? 'Publishing…' : 'Publish Design'}
+              </AdminButton>
             </div>
           </div>
         </div>

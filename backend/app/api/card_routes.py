@@ -117,9 +117,11 @@ def _serve_logo_response(
 @router.get("/businesses/{business_id}/card", response_model=PublicDigitalCardResponse)
 async def get_public_digital_card(
     business_id: str,
+    response: Response,
     store: ReviewStore = Depends(get_store),
     doc_service: DocumentStorageService = Depends(get_document_storage),
 ):
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     valid_id = validate_business_id(business_id)
     target_id = canonical_tenant_id(valid_id)
 

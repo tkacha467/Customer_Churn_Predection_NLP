@@ -245,3 +245,20 @@ export function getViewportBackgroundStyle(presetId) {
     backgroundImage: preset.backgroundCss,
   };
 }
+
+export const FONT_FAMILY_MAP = {
+  playfair_display: "'Playfair Display', Georgia, 'Noto Serif Gujarati', 'Noto Serif Devanagari', serif",
+  cormorant_garamond: "'Cormorant Garamond', Georgia, 'Noto Serif Gujarati', 'Noto Serif Devanagari', serif",
+  space_grotesk: "'Space Grotesk', 'Plus Jakarta Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif",
+  dm_sans: "'DM Sans', 'Inter', 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif",
+  inter: "'Inter', system-ui, 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif",
+  nunito: "'Nunito', 'Nunito Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif",
+  lato: "'Lato', system-ui, 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif",
+  system_ui: "system-ui, -apple-system, 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif",
+};
+
+export function resolveFontFamily(fontKey) {
+  if (!fontKey) return FONT_FAMILY_MAP.inter;
+  const k = String(fontKey).trim().toLowerCase();
+  return FONT_FAMILY_MAP[k] || FONT_FAMILY_MAP.inter;
+}

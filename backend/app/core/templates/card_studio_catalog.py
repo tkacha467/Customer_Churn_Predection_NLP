@@ -274,6 +274,24 @@ def normalize_card_studio_config(raw: Any) -> Dict[str, Any]:
     base = build_default_card_studio_config(tpl_id)
 
     raw_theme = raw.get("theme") if isinstance(raw.get("theme"), dict) else {}
+    raw_layout = raw.get("layout") if isinstance(raw.get("layout"), dict) else {}
+
+    # Detect legacy pre-fix emerald seed on `premium_minimal` (when layout & font are also
+    # untouched legacy defaults) so existing tenants automatically display VAJRA Midnight (Default)
+    # matching the live Product B DigitalCard page, while intentional preset selections remain intact.
+    is_legacy_seed = (
+        tpl_id == "premium_minimal"
+        and str(raw_theme.get("primary_color") or "").strip().upper() == "#174F3D"
+        and str(raw_theme.get("secondary_color") or "").strip().upper() == "#286A53"
+        and str(raw_theme.get("background_color") or "").strip().upper() == "#F5F3EB"
+        and str(raw_theme.get("button_color") or "").strip().upper() == "#174F3D"
+        and str(raw_theme.get("heading_font_key") or "").strip() == "playfair_display"
+        and str(raw_layout.get("layout_structure") or "").strip() == "compact_minimal"
+    )
+    if is_legacy_seed:
+        raw_theme = {}
+        raw_layout = {}
+
     theme = base["theme"]
     for k in (
         "primary_color", "secondary_color", "background_color",
@@ -290,7 +308,6 @@ def normalize_card_studio_config(raw: Any) -> Dict[str, Any]:
     if raw_theme.get("body_size") in CARD_SIZE_KEYS:
         theme["body_size"] = raw_theme["body_size"]
 
-    raw_layout = raw.get("layout") if isinstance(raw.get("layout"), dict) else {}
     layout = base["layout"]
     if raw_layout.get("header_style") in CARD_HEADER_STYLE_KEYS:
         layout["header_style"] = raw_layout["header_style"]

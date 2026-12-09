@@ -401,6 +401,38 @@ def update_tenant_appearance(
     if profile_updates or not store.get_business_profile(target_id):
         store.upsert_business_profile(target_id, profile_updates)
 
+    # Keep Card Studio JSON accent/preset aligned with Business Appearance updates
+    if ("card_primary_accent" in fields_set or "background_preset" in fields_set) and hasattr(store, "_connect"):
+        import json as _json
+        import time as _time
+        with store._connect() as db:
+            row = db.execute(
+                "SELECT card_studio_draft_json, card_studio_published_json FROM business_profiles WHERE tenant_id = ?",
+                (target_id,),
+            ).fetchone()
+            if row:
+                new_vals = {}
+                for col_idx, col_name in enumerate(("card_studio_draft_json", "card_studio_published_json")):
+                    raw_col = row[col_idx]
+                    if raw_col:
+                        try:
+                            cfg = _json.loads(raw_col)
+                            t_cfg = cfg.setdefault("theme", {})
+                            if "card_primary_accent" in fields_set and req.card_primary_accent:
+                                t_cfg["button_color"] = req.card_primary_accent
+                            if "background_preset" in fields_set and req.background_preset:
+                                t_cfg["primary_color"] = "#0B1F43"
+                                t_cfg["secondary_color"] = "#153359"
+                            new_vals[col_name] = _json.dumps(cfg)
+                        except Exception:
+                            pass
+                if new_vals:
+                    set_clauses = [f"{k} = ?" for k in new_vals.keys()]
+                    db.execute(
+                        f"UPDATE business_profiles SET {', '.join(set_clauses)}, updated_at = ? WHERE tenant_id = ?",
+                        list(new_vals.values()) + [_time.time(), target_id],
+                    )
+
     if "brand_accent" in fields_set:
         store.update_shared_business_profile(target_id, {"brand_accent": req.brand_accent})
 

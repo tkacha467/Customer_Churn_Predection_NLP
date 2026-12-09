@@ -10,6 +10,7 @@ import {
   extractDomainLabel,
   getHeaderBackgroundStyle,
   getViewportBackgroundStyle,
+  resolveFontFamily,
 } from '../lib/appearancePresets';
 import './DigitalCard.css';
 
@@ -171,7 +172,27 @@ export default function DigitalCard({
         if (active) setIsLoading(false);
       });
 
-    return () => { active = false; };
+    const refreshOnFocus = () => {
+      if (document.visibilityState === 'hidden') return;
+      apiFetch(`/api/businesses/${encodeURIComponent(businessId)}/card`)
+        .then(async (res) => {
+          if (!active || !res.ok) return;
+          const fresh = await res.json();
+          if (active && fresh) {
+            setCardData(fresh);
+            setCardError('');
+          }
+        })
+        .catch(() => {});
+    };
+
+    window.addEventListener('focus', refreshOnFocus);
+    document.addEventListener('visibilitychange', refreshOnFocus);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshOnFocus);
+      document.removeEventListener('visibilitychange', refreshOnFocus);
+    };
   }, [businessId, previewData]);
 
   const showToast = (msg) => {
@@ -243,23 +264,110 @@ export default function DigitalCard({
     .join('')
     .toUpperCase() || 'VC';
 
-  // Appearance presets & accent theming
-  const safeAccent = sanitizeHexColor(cardData?.primary_accent, '#078BFF');
+  // Studio Config + Appearance presets & accent theming (WYSIWYG parity with Admin Studio)
+  const studio = cardData?.card_studio || {};
+  const studioTheme = studio.theme || {};
+  const studioLayout = studio.layout || {};
+  const studioSections = Array.isArray(studio.sections) ? studio.sections : [];
+  const templateId = studio.template_id || 'premium_minimal';
+  const headerStyle = studioLayout.header_style || 'centered_logo';
+  const layoutStructure = studioLayout.layout_structure || 'modern_profile';
+  const buttonStyle = studioLayout.button_style || 'solid';
+  const buttonShape = studioLayout.button_shape || 'medium_rounded';
+
+  const isSectionVisible = (key) => {
+    if (studioSections.length === 0) return true;
+    const found = studioSections.find((s) => s.key === key);
+    return found ? found.visible !== false : true;
+  };
+  const labelFor = (key, fallback) => studioSections.find((s) => s.key === key)?.label || fallback;
+
+  const studioPrimary = sanitizeHexColor(studioTheme.primary_color, '#0B1F43');
+  const studioSecondary = sanitizeHexColor(studioTheme.secondary_color, '#153359');
+  const studioBg = sanitizeHexColor(studioTheme.background_color, '#0C1524');
+  const studioSurface = sanitizeHexColor(studioTheme.card_surface_color, '#FFFFFF');
+  const studioText = sanitizeHexColor(studioTheme.text_color, '#0F172A');
+  const studioBorder = sanitizeHexColor(studioTheme.border_color, '#E2E8F0');
+  const isDarkSurface = getContrastTextColor(studioSurface) === '#FFFFFF';
+  const isDefaultNavyTheme = studioPrimary === '#0B1F43' || studioPrimary === '#061329' || studioPrimary === '#102D52';
+
+  const studioBtnColor = studioTheme.button_color;
+  const rawAccent = studioBtnColor
+    || ((cardData?.primary_accent && String(cardData.primary_accent).toUpperCase() !== '#174F3D')
+      ? cardData.primary_accent
+      : '#078BFF');
+  const safeAccent = sanitizeHexColor(rawAccent, '#078BFF');
+
+  const btnRadius = buttonShape === 'small_rounded' ? '8px' : buttonShape === 'pill' ? '9999px' : '14px';
+  const tileRadius = buttonShape === 'small_rounded' ? '10px' : buttonShape === 'pill' ? '22px' : '18px';
+  const headingFont = resolveFontFamily(studioTheme.heading_font_key || 'inter');
+  const bodyFont = resolveFontFamily(studioTheme.body_font_key || 'inter');
+
+  const safeCoverUrl = sanitizeAssetUrl(cardData?.cover_image_path);
+  const headerTextColor = (safeCoverUrl || templateId === 'modern_gradient' || templateId === 'creative_showcase' || isDefaultNavyTheme)
+    ? '#FFFFFF'
+    : getContrastTextColor(studioPrimary);
+
+  const headerBackgroundStyle = (() => {
+    if (safeCoverUrl) {
+      return {
+        ...getHeaderBackgroundStyle(safeCoverUrl, cardData?.background_preset, cardData?.overlay_opacity),
+        color: '#FFFFFF',
+      };
+    }
+    if (templateId === 'modern_gradient' || templateId === 'creative_showcase') {
+      return {
+        background: `linear-gradient(135deg, ${studioPrimary} 0%, ${studioSecondary} 100%)`,
+        color: '#FFFFFF',
+      };
+    }
+    if (isDefaultNavyTheme && !studioTheme.primary_color) {
+      return {
+        ...getHeaderBackgroundStyle('', cardData?.background_preset, cardData?.overlay_opacity),
+        color: '#FFFFFF',
+      };
+    }
+    if (isDefaultNavyTheme) {
+      return {
+        ...getHeaderBackgroundStyle('', cardData?.background_preset || 'default_navy', cardData?.overlay_opacity),
+        color: '#FFFFFF',
+      };
+    }
+    return {
+      background: `linear-gradient(180deg, ${studioPrimary} 0%, ${studioSecondary} 100%)`,
+      color: headerTextColor,
+    };
+  })();
+
+  const viewportBackgroundStyle = (() => {
+    if (_isPreview) return undefined;
+    if (studioTheme.background_color && studioBg !== '#0C1524' && studioBg !== '#061329') {
+      return { backgroundColor: studioBg, backgroundImage: 'none' };
+    }
+    return getViewportBackgroundStyle(cardData?.background_preset);
+  })();
+
   const shellThemeVars = {
+    '--vcard-primary': studioPrimary,
     '--vcard-accent': safeAccent,
     '--vcard-accent-soft': hexToRgba(safeAccent, 0.14),
     '--vcard-accent-border': hexToRgba(safeAccent, 0.35),
     '--vcard-accent-shadow': hexToRgba(safeAccent, 0.28),
     '--vcard-accent-contrast': getContrastTextColor(safeAccent),
+    '--vcard-surface': studioSurface,
+    '--vcard-tile-bg': isDarkSurface ? 'rgba(255, 255, 255, 0.05)' : `linear-gradient(180deg, ${studioSurface} 0%, #f8fafc 100%)`,
+    '--vcard-text': studioText,
+    '--vcard-muted-text': isDarkSurface ? 'rgba(255, 255, 255, 0.72)' : '#64748b',
+    '--vcard-section-title': isDarkSurface ? '#FFFFFF' : (isDefaultNavyTheme ? '#102D52' : studioPrimary),
+    '--vcard-border': studioBorder,
+    '--vcard-footer-bg': isDarkSurface ? 'rgba(0, 0, 0, 0.24)' : '#F8FAFC',
+    '--vcard-heading-font': headingFont,
+    '--vcard-body-font': bodyFont,
+    '--vcard-btn-radius': btnRadius,
+    '--vcard-tile-radius': tileRadius,
+    '--vcard-header-text': headerTextColor,
+    '--vcard-header-subtext': headerTextColor === '#0F172A' ? 'rgba(15, 23, 42, 0.8)' : 'rgba(255, 255, 255, 0.9)',
   };
-  const headerBackgroundStyle = getHeaderBackgroundStyle(
-    cardData?.cover_image_path,
-    cardData?.background_preset,
-    cardData?.overlay_opacity
-  );
-  const viewportBackgroundStyle = _isPreview
-    ? undefined
-    : getViewportBackgroundStyle(cardData?.background_preset);
   const safeLogoUrl = sanitizeAssetUrl(cardData?.logo_path);
 
   // Sanitized external URLs & contact channels
@@ -271,6 +379,7 @@ export default function DigitalCard({
   const safeInstagramUrl = sanitizeExternalUrl(cardData?.instagram_url);
   const safeFacebookUrl = sanitizeExternalUrl(cardData?.facebook_url);
   const safeYouTubeUrl = sanitizeExternalUrl(cardData?.youtube_url);
+  const safeLinkedInUrl = sanitizeExternalUrl(cardData?.linkedin_url);
   const safeGoogleReviewUrl = sanitizeExternalUrl(cardData?.google_review_url);
   const showReviewBanner = cardData?.show_review_button !== false && Boolean(safeGoogleReviewUrl);
 
@@ -293,6 +402,7 @@ export default function DigitalCard({
   const directionsHref = configuredMapUrl || (trimmedAddress
     ? `https://maps.google.com/?q=${encodeURIComponent(trimmedAddress)}`
     : '');
+  const hasLocationSection = Boolean(trimmedAddress || directionsHref);
 
   const visibleSocialChannels = [
     safeInstagramUrl && {
@@ -313,6 +423,12 @@ export default function DigitalCard({
       ariaLabel: 'Visit YouTube channel',
       href: safeYouTubeUrl,
     },
+    safeLinkedInUrl && {
+      key: 'linkedin',
+      label: 'LinkedIn',
+      ariaLabel: 'Visit LinkedIn profile',
+      href: safeLinkedInUrl,
+    },
   ].filter(Boolean);
 
   return (
@@ -330,11 +446,20 @@ export default function DigitalCard({
         aria-label="Digital Business Card"
         style={shellThemeVars}
         data-preset={cardData?.background_preset || 'default_navy'}
+        data-template={templateId}
+        data-header-style={headerStyle}
+        data-layout-structure={layoutStructure}
+        data-button-style={buttonStyle}
+        data-button-shape={buttonShape}
+        data-heading-size={studioTheme.heading_size || 'md'}
+        data-body-size={studioTheme.body_size || 'md'}
       >
 
         {/* 1. BUSINESS IDENTITY HEADER */}
+        {isSectionVisible('business_profile') && (
         <header
           className="vcard-redesign-header"
+          data-header-style={headerStyle}
           style={headerBackgroundStyle}
         >
           {/* Status Indicator (Open Now) */}
@@ -361,45 +486,48 @@ export default function DigitalCard({
             </div>
           </div>
 
-          {/* Business Title */}
-          <h1 className="vcard-biz-title">
-            {bizTitle}
-          </h1>
+          <div className="vcard-header-identity">
+            {/* Business Title */}
+            <h1 className="vcard-biz-title">
+              {bizTitle}
+            </h1>
 
-          {/* Category Badge */}
-          {cardData?.category && (
-            <span className="vcard-category-badge">
-              {cardData.category}
-            </span>
-          )}
+            {/* Category Badge */}
+            {cardData?.category && (
+              <span className="vcard-category-badge">
+                {cardData.category}
+              </span>
+            )}
 
-          {/* Introduction / Welcome text */}
-          {(cardData?.welcome_message || cardData?.tagline) && (
-            <p className="vcard-intro-text">
-              {cardData?.welcome_message || cardData?.tagline}
-            </p>
-          )}
+            {/* Introduction / Welcome text */}
+            {(cardData?.welcome_message || cardData?.tagline) && (
+              <p className="vcard-intro-text">
+                {cardData?.welcome_message || cardData?.tagline}
+              </p>
+            )}
 
-          {/* Operating Hours */}
-          {cardData?.opening_hours && (
-            <div className="vcard-hours-line">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-              <span>{cardData.opening_hours}</span>
-            </div>
-          )}
+            {/* Operating Hours */}
+            {cardData?.opening_hours && isSectionVisible('business_hours') && (
+              <div className="vcard-hours-line">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>{cardData.opening_hours}</span>
+              </div>
+            )}
+          </div>
         </header>
+        )}
 
         {/* MAIN BODY CONTENT */}
         <div className="vcard-content-body">
 
           {/* 2. CONNECT WITH US — SOCIAL MEDIA GRID */}
-          {visibleSocialChannels.length > 0 && (
-            <section className="vcard-section-social" aria-label="Social Media Channels">
+          {visibleSocialChannels.length > 0 && isSectionVisible('social_links') && (
+            <section className={`vcard-section-social ${!hasLocationSection || !isSectionVisible('location_map') ? 'vcard-section-social--full' : ''}`} aria-label="Social Media Channels">
               <div className="vcard-section-title">
-                <span>Connect with us</span>
+                <span>{labelFor('social_links', 'Connect with us')}</span>
               </div>
 
               <div className={`vcard-social-grid vcard-social-grid--cols-${visibleSocialChannels.length}`}>
@@ -430,6 +558,11 @@ export default function DigitalCard({
                           <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
                         </svg>
                       )}
+                      {ch.key === 'linkedin' && (
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="#ffffff">
+                          <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+                        </svg>
+                      )}
                     </div>
                     <span className="vcard-social-label">{ch.label}</span>
                   </a>
@@ -447,7 +580,7 @@ export default function DigitalCard({
             <div className="vcard-actions-grid">
 
               {/* ACTION A: VIEW DOCUMENTS / MENU */}
-              {docs.length > 0 && (
+              {docs.length > 0 && (isSectionVisible('menus_catalogues') || isSectionVisible('pdf_documents')) && (
                 <button
                   type="button"
                   onClick={() => setIsMenuModalOpen(true)}
@@ -469,6 +602,7 @@ export default function DigitalCard({
               )}
 
               {/* ACTION B: SAVE CONTACT */}
+              {isSectionVisible('download_vcard') && (
               <button
                 type="button"
                 onClick={handleSaveContact}
@@ -483,15 +617,16 @@ export default function DigitalCard({
                     <line x1="23" y1="11" x2="17" y2="11" />
                   </svg>
                 </div>
-                <h2 className="vcard-action-title">Save Contact</h2>
+                <h2 className="vcard-action-title">{labelFor('download_vcard', 'Save Contact')}</h2>
                 <p className="vcard-action-subtitle">Download vCard</p>
                 <span className="vcard-action-badge blue">Save Contact ⤓</span>
               </button>
+              )}
 
               {/* ACTION C: CALL US */}
-              {safePhoneHref && (
+              {safePhoneHref && isSectionVisible('contact_info') && (
                 <a
-                  href={`tel:${safePhoneHref}`}
+                  href={`tel:${safePhoneHref.replace(/\s+/g, '')}`}
                   onClick={() => showToast(`Dialing ${safePhoneHref}...`)}
                   className="vcard-action-tile"
                   aria-label={`Call ${safePhoneHref}`}
@@ -508,7 +643,7 @@ export default function DigitalCard({
               )}
 
               {/* ACTION D: WHATSAPP */}
-              {safeWhatsappUrl && (
+              {safeWhatsappUrl && isSectionVisible('whatsapp_contact') && (
                 <a
                   href={safeWhatsappUrl}
                   target="_blank"
@@ -530,7 +665,7 @@ export default function DigitalCard({
               )}
 
               {/* ACTION E: WHATSAPP GROUP */}
-              {safeWhatsappGroupUrl && (
+              {safeWhatsappGroupUrl && isSectionVisible('whatsapp_contact') && (
                 <a
                   href={safeWhatsappGroupUrl}
                   target="_blank"
@@ -554,7 +689,7 @@ export default function DigitalCard({
               )}
 
               {/* ACTION F: WEBSITE URL */}
-              {safeWebsiteUrl && (
+              {safeWebsiteUrl && isSectionVisible('contact_info') && (
                 <a
                   href={safeWebsiteUrl}
                   target="_blank"
@@ -585,17 +720,23 @@ export default function DigitalCard({
                 className="vcard-review-banner"
                 aria-label="Review us on Google Maps"
               >
-                <span className="vcard-review-star">★</span>
-                <span>Review us on Google Maps</span>
+                <div className="vcard-review-banner-left">
+                  <span className="vcard-review-star-box" aria-hidden="true">★</span>
+                  <div className="vcard-review-text-group">
+                    <span className="vcard-review-title">Review us on Google Maps</span>
+                    <span className="vcard-review-sub">Loved visiting us? Share a quick ★★★★★ rating</span>
+                  </div>
+                </div>
+                <span className="vcard-review-cta-pill">Write Review ↗</span>
               </a>
             )}
           </section>
 
           {/* 4. CUSTOM EXTERNAL LINKS SECTION */}
-          {safeCustomLinks.length > 0 && (
+          {safeCustomLinks.length > 0 && isSectionVisible('featured_links') && (
             <section className="vcard-section-links" aria-label="Featured Links">
               <div className="vcard-section-title">
-                <span>Featured Links</span>
+                <span>{labelFor('featured_links', 'Featured Links')}</span>
               </div>
 
               <div className="vcard-custom-links-list">
@@ -625,10 +766,10 @@ export default function DigitalCard({
           )}
 
           {/* 5. FIND US SECTION */}
-          {(trimmedAddress || directionsHref) && (
-            <section className="vcard-section-location" aria-label="Location and Directions">
+          {hasLocationSection && isSectionVisible('location_map') && (
+            <section className={`vcard-section-location ${visibleSocialChannels.length === 0 || !isSectionVisible('social_links') ? 'vcard-section-location--full' : ''}`} aria-label="Location and Directions">
               <div className="vcard-section-title">
-                <span>Find Us</span>
+                <span>{labelFor('location_map', 'Find Us')}</span>
               </div>
 
               <div className="vcard-find-us-card">

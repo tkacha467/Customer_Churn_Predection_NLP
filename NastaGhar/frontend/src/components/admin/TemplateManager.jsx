@@ -2,22 +2,56 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../../lib/api';
 import TemplateRenderer from '../../templates/TemplateRenderer';
 
-export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
+export default function TemplateManager({
+  tenants = [],
+  selectedBusinessId = '',
+  onChangeBusinessId,
+  onOpenReviewPreview,
+  onAssignmentSuccess,
+}) {
   const [industries, setIndustries] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [selectedIndustry, setSelectedIndustry] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Assign Modal state
+  // Assign Modal & Active Assignment state
   const [assignModalTemplate, setAssignModalTemplate] = useState(null);
-  const [targetBusinessId, setTargetBusinessId] = useState(tenants[0]?.id || 'default_business');
+  const [targetBusinessId, setTargetBusinessId] = useState(
+    selectedBusinessId || tenants.find((t) => t.id === 'default_business')?.id || tenants[0]?.id || 'default_business'
+  );
+  const [activeAssignmentId, setActiveAssignmentId] = useState('');
   const [isAssigning, setIsAssigning] = useState(false);
   const [assignMessage, setAssignMessage] = useState({ type: '', text: '' });
 
   // Preview Modal state
   const [previewTemplate, setPreviewTemplate] = useState(null);
   const [previewViewport, setPreviewViewport] = useState('mobile'); // mobile, tablet, desktop
+
+  useEffect(() => {
+    if (selectedBusinessId) {
+      setTargetBusinessId(selectedBusinessId);
+    }
+  }, [selectedBusinessId]);
+
+  const loadActiveAssignment = useCallback(async (bid) => {
+    if (!bid) return;
+    try {
+      const res = await apiFetch(`/api/platform/businesses/${encodeURIComponent(bid)}/assignment`);
+      if (res.ok) {
+        const data = await res.json();
+        setActiveAssignmentId(data?.template_id || '');
+      } else {
+        setActiveAssignmentId('');
+      }
+    } catch {
+      setActiveAssignmentId('');
+    }
+  }, []);
+
+  useEffect(() => {
+    loadActiveAssignment(targetBusinessId);
+  }, [targetBusinessId, loadActiveAssignment]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -53,7 +87,9 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
 
   const handleOpenAssignModal = (tpl) => {
     setAssignModalTemplate(tpl);
-    setTargetBusinessId(tenants[0]?.id || 'default_business');
+    if (!targetBusinessId && tenants[0]?.id) {
+      setTargetBusinessId(tenants[0].id);
+    }
     setAssignMessage({ type: '', text: '' });
   };
 
@@ -72,7 +108,9 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
       });
 
       if (res.ok) {
+        setActiveAssignmentId(assignModalTemplate.id);
         setAssignMessage({ type: 'success', text: `Template "${assignModalTemplate.name}" successfully assigned to ${targetBusinessId}!` });
+        if (onChangeBusinessId) onChangeBusinessId(targetBusinessId);
         if (onAssignmentSuccess) onAssignmentSuccess(targetBusinessId, assignModalTemplate);
         setTimeout(() => {
           setAssignModalTemplate(null);
@@ -98,14 +136,47 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
             Controlled, database-driven templates across Restaurant, Hotel, Salon, and Clinic industries.
           </p>
         </div>
-        <button
-          type="button"
-          className="admin-btn admin-btn-secondary"
-          onClick={loadData}
-          disabled={loading}
-        >
-          🔄 Refresh Catalog
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+          <select
+            aria-label="Target Business Tenant"
+            className="admin-select"
+            style={{ minWidth: '210px', width: 'auto' }}
+            value={targetBusinessId}
+            onChange={(e) => {
+              setTargetBusinessId(e.target.value);
+              onChangeBusinessId?.(e.target.value);
+            }}
+          >
+            {tenants.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.business_name || t.id} ({t.id})
+              </option>
+            ))}
+            {!tenants.some((t) => t.id === 'default_business') && (
+              <option value="default_business">Nasta Ghar (default_business)</option>
+            )}
+          </select>
+          {onOpenReviewPreview && (
+            <button
+              type="button"
+              className="admin-btn admin-btn-secondary"
+              onClick={() => onOpenReviewPreview(targetBusinessId)}
+            >
+              🔗 Open Live Review
+            </button>
+          )}
+          <button
+            type="button"
+            className="admin-btn admin-btn-secondary"
+            onClick={() => {
+              loadData();
+              loadActiveAssignment(targetBusinessId);
+            }}
+            disabled={loading}
+          >
+            🔄 Refresh Catalog
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -164,7 +235,17 @@ export default function TemplateManager({ tenants = [], onAssignmentSuccess }) {
                     <span>{tpl.industry_icon}</span>
                     <span>{tpl.industry_name}</span>
                   </div>
-                  <span className="tm-version-tag">v{tpl.active_version || '1.0.0'}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    {activeAssignmentId === tpl.id && (
+                      <span
+                        className="tm-version-tag"
+                        style={{ backgroundColor: '#DCFCE7', color: '#166534', border: '1px solid #86EFAC' }}
+                      >
+                        ✓ Active
+                      </span>
+                    )}
+                    <span className="tm-version-tag">v{tpl.active_version || '1.0.0'}</span>
+                  </div>
                 </div>
 
                 <h3 className="tm-card-title">{tpl.name}</h3>

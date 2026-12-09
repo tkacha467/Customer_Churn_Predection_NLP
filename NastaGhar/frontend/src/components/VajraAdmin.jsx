@@ -776,6 +776,9 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
         ) : adminTab === 'templates' ? (
           <TemplateManager
             tenants={tenants}
+            selectedBusinessId={studioTenantId}
+            onChangeBusinessId={(tid) => setStudioTenantId(tid)}
+            onOpenReviewPreview={(tid) => onNavigateToReview && onNavigateToReview(tid)}
             onAssignmentSuccess={(tid, tpl) => {
               setActionMessage({
                 type: 'success',

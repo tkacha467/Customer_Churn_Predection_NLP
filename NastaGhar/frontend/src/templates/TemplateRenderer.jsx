@@ -44,10 +44,22 @@ class TemplateErrorBoundary extends Component {
  * passing the complete 7-stage review journey state and callbacks.
  */
 export default function TemplateRenderer({ templateData, journeyState, previewViewport }) {
+  const branding = templateData?.branding;
+  const hasStudioBranding = Boolean(
+    branding &&
+    (
+      branding.logo_url ||
+      branding.logoUrl ||
+      branding.cover_image_url ||
+      branding.coverImageUrl ||
+      branding.tagline ||
+      branding.badge_text
+    )
+  );
   const isStudio = Boolean(
     templateData?.template?.is_studio_template ||
     templateData?.layout?.layout_variant ||
-    templateData?.branding
+    hasStudioBranding
   );
   const ResolvedComponent = isStudio ? DynamicStudioTemplate : resolveTemplateComponent(templateData);
 

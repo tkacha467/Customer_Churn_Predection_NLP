@@ -111,7 +111,10 @@ function App() {
   };
 
   const navigateToView = (view, preview = false, targetBusinessId = null) => {
-    const resolvedBusinessId = targetBusinessId || businessId;
+    const resolvedBusinessId = targetBusinessId || businessId || 'default_business';
+    if (targetBusinessId && targetBusinessId !== businessId) {
+      setBusinessId(targetBusinessId);
+    }
     if (view === 'card') {
       navigateToProductB(resolvedBusinessId);
       return;
@@ -147,15 +150,9 @@ function App() {
   if (activeView === 'admin') {
     return (
       <VajraAdmin
-        onNavigateToOwner={(tid) => {
-          setBusinessId(tid);
-          navigateToView('owner', false, tid);
-        }}
+        onNavigateToOwner={(tid) => navigateToView('owner', false, tid)}
         onNavigateToCard={(tid) => navigateToProductB(tid)}
-        onNavigateToReview={(tid) => {
-          setBusinessId(tid);
-          navigateToView('customer', false, tid);
-        }}
+        onNavigateToReview={(tid) => navigateToView('customer', false, tid)}
       />
     );
   }

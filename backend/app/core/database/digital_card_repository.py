@@ -374,7 +374,7 @@ class DigitalCardRepository:
                     (
                         serialized,
                         serialized,
-                        normalized["theme"]["primary_color"],
+                        normalized["theme"].get("button_color") or normalized["theme"]["primary_color"],
                         now,
                         target_id,
                     ),

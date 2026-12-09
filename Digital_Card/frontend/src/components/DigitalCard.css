@@ -40,9 +40,11 @@
 .vcard-redesign-shell {
   width: 100%;
   max-width: 440px;
-  background: #ffffff;
+  background: var(--vcard-surface, #ffffff);
+  color: var(--vcard-text, #0f172a);
+  font-family: var(--vcard-body-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif);
   border-radius: 28px;
-  box-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--vcard-border, rgba(255, 255, 255, 0.1));
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -59,7 +61,7 @@
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  color: #ffffff;
+  color: var(--vcard-header-text, #ffffff);
   padding: 28px 20px 24px;
   margin-bottom: 0;
   animation: none;
@@ -73,6 +75,48 @@
   border-bottom-left-radius: 20px;
   border-bottom-right-radius: 20px;
   overflow: hidden;
+}
+
+.vcard-header-identity {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Studio Header Architecture Variants */
+.vcard-redesign-header[data-header-style="left_aligned"],
+.vcard-redesign-header[data-header-style="split_showcase"] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 16px;
+  padding: 46px 20px 24px;
+}
+
+.vcard-redesign-header[data-header-style="split_showcase"] {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
+.vcard-redesign-header[data-header-style="left_aligned"] .vcard-avatar-wrap,
+.vcard-redesign-header[data-header-style="split_showcase"] .vcard-avatar-wrap {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.vcard-redesign-header[data-header-style="left_aligned"] .vcard-header-identity,
+.vcard-redesign-header[data-header-style="split_showcase"] .vcard-header-identity {
+  flex: 1;
+}
+
+.vcard-redesign-header[data-header-style="left_aligned"] .vcard-intro-text,
+.vcard-redesign-header[data-header-style="split_showcase"] .vcard-intro-text {
+  margin: 0;
+}
+
+.vcard-redesign-header[data-header-style="banner_header"] {
+  padding-top: 52px;
+  padding-bottom: 28px;
 }
 
 /* Status Indicator (Open Now) */
@@ -161,13 +205,15 @@
 /* Business Title */
 .vcard-biz-title,
 header.vcard-redesign-header h1.vcard-biz-title {
+  font-family: var(--vcard-heading-font, inherit);
   font-size: clamp(20px, 5.2vw, 24px);
   font-weight: 800;
-  color: #ffffff;
+  color: var(--vcard-header-text, #ffffff);
   background: none;
   -webkit-background-clip: initial;
   background-clip: initial;
   -webkit-text-fill-color: #ffffff;
+  -webkit-text-fill-color: var(--vcard-header-text, #ffffff);
   letter-spacing: -0.3px;
   margin: 0 0 6px;
   line-height: 1.22;
@@ -175,12 +221,21 @@ header.vcard-redesign-header h1.vcard-biz-title {
   max-width: 100%;
 }
 
+/* Studio Typography Size Variants */
+.vcard-redesign-shell[data-heading-size="sm"] header.vcard-redesign-header h1.vcard-biz-title {
+  font-size: clamp(18px, 4.4vw, 20px);
+}
+
+.vcard-redesign-shell[data-heading-size="lg"] header.vcard-redesign-header h1.vcard-biz-title {
+  font-size: clamp(22px, 5.8vw, 27px);
+}
+
 /* Category Badge */
 .vcard-category-badge {
   display: inline-block;
   background: var(--vcard-accent-soft, rgba(21, 86, 154, 0.6));
   border: 1px solid var(--vcard-accent-border, rgba(142, 197, 252, 0.35));
-  color: #f8fafc;
+  color: var(--vcard-header-text, #f8fafc);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
@@ -196,8 +251,8 @@ header.vcard-redesign-header h1.vcard-biz-title {
 
 /* Tagline / Intro */
 .vcard-intro-text {
-  font-size: clamp(12px, 2.9vw, 13px);
-  color: rgba(255, 255, 255, 0.9);
+  font-size: clamp(12px, 2.9vw, 13.5px);
+  color: var(--vcard-header-subtext, rgba(255, 255, 255, 0.9));
   line-height: 1.45;
   max-width: 320px;
   margin: 0 auto;
@@ -205,11 +260,19 @@ header.vcard-redesign-header h1.vcard-biz-title {
   word-break: break-word;
 }
 
+.vcard-redesign-shell[data-body-size="sm"] .vcard-intro-text {
+  font-size: 12px;
+}
+
+.vcard-redesign-shell[data-body-size="lg"] .vcard-intro-text {
+  font-size: 14.5px;
+}
+
 /* Operating Hours line */
 .vcard-hours-line {
   margin-top: 10px;
   font-size: clamp(10.5px, 2.5vw, 11.5px);
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--vcard-header-subtext, rgba(255, 255, 255, 0.75));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -230,9 +293,14 @@ header.vcard-redesign-header h1.vcard-biz-title {
   display: flex;
   flex-direction: column;
   gap: 22px;
-  background: #ffffff;
+  background: var(--vcard-surface, #ffffff);
   box-sizing: border-box;
   width: 100%;
+}
+
+.vcard-redesign-shell[data-layout-structure="compact_minimal"] .vcard-content-body {
+  padding: 16px 16px 20px;
+  gap: 16px;
 }
 
 /* Section Header Titles */
@@ -241,7 +309,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.8px;
-  color: #102D52;
+  color: var(--vcard-section-title, #102D52);
   margin: 0 0 10px;
   display: flex;
   align-items: center;
@@ -267,9 +335,9 @@ header.vcard-redesign-header h1.vcard-biz-title {
 }
 
 .vcard-social-tile {
-  background: linear-gradient(180deg, #ffffff 0%, #f9fafb 100%);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: 18px;
+  background: var(--vcard-tile-bg, linear-gradient(180deg, #ffffff 0%, #f9fafb 100%));
+  border: 1px solid var(--vcard-border, rgba(226, 232, 240, 0.9));
+  border-radius: var(--vcard-tile-radius, 18px);
   padding: 14px 6px 12px;
   display: flex;
   flex-direction: column;
@@ -329,6 +397,11 @@ header.vcard-redesign-header h1.vcard-biz-title {
   box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.45), 0 6px 16px -3px rgba(217, 4, 22, 0.42);
 }
 
+.vcard-social-icon-box.linkedin {
+  background: linear-gradient(145deg, #38bdf8 0%, #0a66c2 100%);
+  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.45), 0 6px 16px -3px rgba(10, 102, 194, 0.42);
+}
+
 .vcard-social-icon-box svg {
   width: 24px;
   height: 24px;
@@ -338,7 +411,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
 .vcard-social-label {
   font-size: clamp(11.5px, 2.7vw, 12.5px);
   font-weight: 700;
-  color: #0f172a;
+  color: var(--vcard-text, #0f172a);
   text-align: center;
   line-height: 1.2;
   letter-spacing: -0.1px;
@@ -359,9 +432,9 @@ header.vcard-redesign-header h1.vcard-biz-title {
 }
 
 .vcard-action-tile {
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: 18px;
+  background: var(--vcard-tile-bg, linear-gradient(180deg, #ffffff 0%, #f8fafc 100%));
+  border: 1px solid var(--vcard-border, rgba(226, 232, 240, 0.9));
+  border-radius: var(--vcard-tile-radius, 18px);
   padding: 15px 12px 14px;
   display: flex;
   flex-direction: column;
@@ -445,7 +518,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
 .vcard-action-title {
   font-size: clamp(13.5px, 3.2vw, 15px);
   font-weight: 800;
-  color: #0f172a;
+  color: var(--vcard-text, #0f172a);
   margin: 0;
   line-height: 1.2;
   white-space: nowrap;
@@ -457,7 +530,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
 .vcard-action-subtitle {
   font-size: clamp(10.5px, 2.4vw, 11.5px);
   font-weight: 500;
-  color: #64748b;
+  color: var(--vcard-muted-text, #64748b);
   margin: 3px 0 0;
   line-height: 1.25;
   white-space: nowrap;
@@ -533,15 +606,15 @@ header.vcard-redesign-header h1.vcard-biz-title {
 }
 
 .vcard-custom-link-row {
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  border-radius: 16px;
+  background: var(--vcard-tile-bg, linear-gradient(180deg, #ffffff 0%, #f8fafc 100%));
+  border: 1px solid var(--vcard-border, rgba(226, 232, 240, 0.95));
+  border-radius: var(--vcard-tile-radius, 16px);
   padding: 12px 14px;
   display: flex;
   align-items: center;
   gap: 12px;
   text-decoration: none;
-  color: #0f172a;
+  color: var(--vcard-text, #0f172a);
   box-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.05);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
   -webkit-tap-highlight-color: transparent;
@@ -579,7 +652,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
 .vcard-custom-link-title {
   font-size: 13.5px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--vcard-text, #0f172a);
   line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
@@ -589,7 +662,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
 .vcard-custom-link-domain {
   font-size: 11px;
   font-weight: 500;
-  color: #64748b;
+  color: var(--vcard-muted-text, #64748b);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -604,47 +677,98 @@ header.vcard-redesign-header h1.vcard-biz-title {
 
 /* Product A Review Action Banner */
 .vcard-review-banner {
-  margin-top: 10px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 14px;
-  padding: 11px 14px;
+  margin-top: 14px;
+  background: linear-gradient(135deg, #fffdf5 0%, #fef6dd 100%);
+  border: 1px solid #f6d57a;
+  border-radius: 16px;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   text-decoration: none;
-  color: #92400e;
-  font-size: 12.5px;
-  font-weight: 700;
-  transition: all 0.15s ease;
-  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.08);
+  color: #78350f;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  box-shadow: 0 4px 14px -2px rgba(217, 119, 6, 0.12);
   -webkit-tap-highlight-color: transparent;
   width: 100%;
   box-sizing: border-box;
 }
 
 .vcard-review-banner:hover {
-  background: #fef3c7;
-  border-color: #fcd34d;
+  transform: translateY(-2px);
+  border-color: #eab308;
+  box-shadow: 0 10px 22px -4px rgba(217, 119, 6, 0.2);
 }
 
 .vcard-review-banner:active {
-  transform: scale(0.98);
+  transform: scale(0.99);
 }
 
-.vcard-review-star {
-  color: #f59e0b;
-  font-size: 15px;
+.vcard-review-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.vcard-review-star-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #fbbf24 0%, #d97706 100%);
+  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.55), 0 4px 12px rgba(217, 119, 6, 0.32);
+  color: #ffffff;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vcard-review-text-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vcard-review-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #78350f;
+  line-height: 1.25;
+}
+
+.vcard-review-sub {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #92400e;
+  opacity: 0.88;
+  line-height: 1.3;
+}
+
+.vcard-review-cta-pill {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.28);
 }
 
 /* ==========================================================================
    4. FIND US SECTION
    ========================================================================== */
 .vcard-find-us-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 18px;
+  background: var(--vcard-surface, #ffffff);
+  border: 1px solid var(--vcard-border, #e2e8f0);
+  border-radius: var(--vcard-tile-radius, 18px);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -688,7 +812,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
 .vcard-address-main {
   font-size: 13px;
   font-weight: 700;
-  color: #102D52;
+  color: var(--vcard-text, #102D52);
   line-height: 1.35;
   margin: 0;
   word-break: break-word;
@@ -696,7 +820,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
 
 .vcard-address-sub {
   font-size: 11.5px;
-  color: #55708F;
+  color: var(--vcard-muted-text, #55708F);
   margin: 3px 0 0;
   line-height: 1.3;
   word-break: break-word;
@@ -705,7 +829,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
 .vcard-directions-btn {
   background: var(--vcard-accent, #15569A);
   color: var(--vcard-accent-contrast, #ffffff);
-  border-radius: 14px;
+  border-radius: var(--vcard-btn-radius, 14px);
   padding: 12px 16px;
   font-size: clamp(12.5px, 3vw, 13.5px);
   font-weight: 700;
@@ -722,6 +846,24 @@ header.vcard-redesign-header h1.vcard-biz-title {
   min-height: 44px;
   width: 100%;
   box-sizing: border-box;
+}
+
+.vcard-redesign-shell[data-button-style="outline"] .vcard-directions-btn {
+  background: transparent;
+  color: var(--vcard-accent, #078BFF);
+  border: 2px solid var(--vcard-accent, #078BFF);
+  box-shadow: none;
+}
+
+.vcard-redesign-shell[data-button-style="soft"] .vcard-directions-btn {
+  background: var(--vcard-accent-soft, rgba(7, 139, 255, 0.14));
+  color: var(--vcard-accent, #078BFF);
+  border: 1px solid var(--vcard-accent-border, rgba(7, 139, 255, 0.38));
+  box-shadow: none;
+}
+
+.vcard-redesign-shell[data-button-style="elevated"] .vcard-directions-btn {
+  box-shadow: 0 8px 20px -4px var(--vcard-accent-shadow, rgba(7, 139, 255, 0.45));
 }
 
 .vcard-directions-btn:hover {
@@ -745,8 +887,8 @@ header.vcard-redesign-header h1.vcard-biz-title {
 .vcard-redesign-footer {
   padding: 16px 14px 20px;
   text-align: center;
-  border-top: 1px solid #D8E4F1;
-  background: #F8FAFC;
+  border-top: 1px solid var(--vcard-border, #D8E4F1);
+  background: var(--vcard-footer-bg, #F8FAFC);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -757,20 +899,20 @@ header.vcard-redesign-header h1.vcard-biz-title {
 .vcard-redesign-footer p {
   font-size: 11px;
   font-weight: 500;
-  color: #55708F;
+  color: var(--vcard-muted-text, #55708F);
   margin: 0;
   letter-spacing: 0.3px;
 }
 
 .vcard-redesign-footer strong {
-  color: #102D52;
+  color: var(--vcard-section-title, #102D52);
   font-weight: 700;
 }
 
 .vcard-footer-editor-link {
   background: none;
   border: none;
-  color: #15569A;
+  color: var(--vcard-accent, #15569A);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -1190,6 +1332,18 @@ header.vcard-redesign-header h1.vcard-biz-title {
     justify-content: center;
   }
 
+  .vcard-redesign-header[data-header-style="left_aligned"],
+  .vcard-redesign-header[data-header-style="split_showcase"] {
+    padding: 40px 36px 34px;
+    min-height: 200px;
+    gap: 22px;
+  }
+
+  .vcard-redesign-header[data-header-style="banner_header"] {
+    padding: 54px 36px 40px;
+    min-height: 290px;
+  }
+
   .vcard-status-pill {
     top: 22px;
     right: 28px;
@@ -1204,10 +1358,19 @@ header.vcard-redesign-header h1.vcard-biz-title {
     margin-bottom: 14px;
   }
 
-  .vcard-biz-title {
-    font-size: 30px;
+  .vcard-biz-title,
+  header.vcard-redesign-header h1.vcard-biz-title {
+    font-size: 26px;
     margin-bottom: 8px;
     letter-spacing: -0.4px;
+  }
+
+  .vcard-redesign-shell[data-heading-size="sm"] header.vcard-redesign-header h1.vcard-biz-title {
+    font-size: 22px;
+  }
+
+  .vcard-redesign-shell[data-heading-size="lg"] header.vcard-redesign-header h1.vcard-biz-title {
+    font-size: 30px;
   }
 
   .vcard-category-badge {
@@ -1217,9 +1380,17 @@ header.vcard-redesign-header h1.vcard-biz-title {
   }
 
   .vcard-intro-text {
-    font-size: 14.5px;
+    font-size: 13.5px;
     max-width: 620px;
     line-height: 1.55;
+  }
+
+  .vcard-redesign-shell[data-body-size="sm"] .vcard-intro-text {
+    font-size: 12.5px;
+  }
+
+  .vcard-redesign-shell[data-body-size="lg"] .vcard-intro-text {
+    font-size: 14.5px;
   }
 
   .vcard-hours-line {
@@ -1260,14 +1431,14 @@ header.vcard-redesign-header h1.vcard-biz-title {
 
   /* Responsive Action Tiles on Desktop */
   .vcard-actions-grid {
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+    gap: 14px;
   }
 
   .vcard-action-tile {
     padding: 18px 14px 16px;
-    min-height: 135px;
-    border-radius: 18px;
+    min-height: 148px;
+    border-radius: var(--vcard-tile-radius, 18px);
   }
 
   .vcard-action-icon-circle {
@@ -1288,8 +1459,9 @@ header.vcard-redesign-header h1.vcard-biz-title {
 
   .vcard-action-badge {
     font-size: 11px;
-    padding: 4px 8px;
-    margin-top: 12px;
+    padding: 4px 9px;
+    line-height: 1.2;
+    margin-top: auto;
   }
 
   /* Left Column: Social Media */
@@ -1306,7 +1478,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
 
   .vcard-social-tile {
     padding: 20px 10px 16px;
-    border-radius: 18px;
+    border-radius: var(--vcard-tile-radius, 18px);
   }
 
   .vcard-social-icon-box {
@@ -1328,13 +1500,31 @@ header.vcard-redesign-header h1.vcard-biz-title {
     gap: 14px;
   }
 
+  .vcard-section-location--full,
+  .vcard-section-social--full {
+    grid-column: 1 / -1;
+  }
+
+  .vcard-section-location--full .vcard-find-us-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .vcard-section-location--full .vcard-directions-btn {
+    width: auto;
+    min-width: 220px;
+    flex-shrink: 0;
+  }
+
   .vcard-find-us-card {
     flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     padding: 20px;
-    border-radius: 18px;
+    border-radius: var(--vcard-tile-radius, 18px);
     gap: 14px;
   }
 
@@ -1349,14 +1539,26 @@ header.vcard-redesign-header h1.vcard-biz-title {
   .vcard-directions-btn {
     padding: 13px 20px;
     font-size: 13.5px;
-    border-radius: 14px;
+    border-radius: var(--vcard-btn-radius, 14px);
   }
 
   .vcard-review-banner {
-    margin-top: 0;
-    padding: 13px 18px;
-    font-size: 13px;
-    border-radius: 14px;
+    margin-top: 20px;
+    padding: 15px 22px;
+    border-radius: 18px;
+  }
+
+  .vcard-review-title {
+    font-size: 14.5px;
+  }
+
+  .vcard-review-sub {
+    font-size: 12.5px;
+  }
+
+  .vcard-review-cta-pill {
+    font-size: 12.5px;
+    padding: 9px 16px;
   }
 
   .vcard-redesign-footer {
@@ -1369,7 +1571,7 @@ header.vcard-redesign-header h1.vcard-biz-title {
 .editor-preview-modal-body .vcard-redesign-viewport {
   min-height: 100%;
   padding: 0;
-  background: #ffffff;
+  background: var(--vcard-surface, #ffffff);
   background-image: none;
 }
 
