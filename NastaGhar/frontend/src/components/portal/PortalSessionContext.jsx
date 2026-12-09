@@ -23,6 +23,19 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
   const [isSigningIn, setIsSigningIn] = useState(false);
 
   /**
+   * Intercepts 401 Unauthorized API responses across the portal.
+   */
+  const handleSessionExpired = useCallback(() => {
+    setIsAuthenticated(false);
+    setUser(null);
+    setActiveTenant(null);
+    setAvailableTenants([]);
+    setSharedProfile(null);
+    setEntitlements([]);
+    setAuthError('Your session has expired. Please sign in again.');
+  }, []);
+
+  /**
    * Stage 2: Fetches canonical shared profile & authoritative entitlements for the active tenant.
    * If the profile returns 404 (e.g. unmigrated or newly initialized bare tenant),
    * falls back safely to empty entitlements without throwing errors.
@@ -52,7 +65,7 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
       setEntitlements([]);
       return null;
     }
-  }, []);
+  }, [handleSessionExpired]);
 
   /**
    * Stage 1: Verifies session cookie against GET /api/auth/session.
@@ -201,19 +214,6 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
       setIsLoading(false);
     }
   };
-
-  /**
-   * Intercepts 401 Unauthorized API responses across the portal.
-   */
-  const handleSessionExpired = useCallback(() => {
-    setIsAuthenticated(false);
-    setUser(null);
-    setActiveTenant(null);
-    setAvailableTenants([]);
-    setSharedProfile(null);
-    setEntitlements([]);
-    setAuthError('Your session has expired. Please sign in again.');
-  }, []);
 
   /**
    * Manually refreshes both session and shared profile.

@@ -592,7 +592,125 @@ const getIndustryVisitNoun = (indId = '', normLang = 'english') => {
 };
 
 // ─── STRICT GROUNDED MULTI-CATEGORY FALLBACK SUGGESTIONS (EN + Romanized HI/GU) ──
-export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', aspects = [], indId = '') => {
+const FALLBACK_KEYWORD_EMOJI_POOLS = [
+  [/coffee|cafe|espresso|latte|cappuccino|brew|chai|tea/i, ['☕', '🍵', '🥐']],
+  [/dessert|sweet|cake|pastry|mithai|ice\s?cream|chocolate|bakery/i, ['🍰', '🍨', '🍯']],
+  [/pizza|burger|pasta|biryani|thali|curry|spicy|taste|flavo[u]?r|food|dish|meal|breakfast|lunch|dinner|snack|menu|portion/i, ['🍽️', '😋', '🍲', '👌']],
+  [/clean|hygiene|sanit|fresh|neat|tidy/i, ['✨', '🌿', '🧼']],
+  [/ambien|decor|vibe|atmosphere|music|seating|comfort|cozy|warmth/i, ['🏡', '💫', '✨']],
+  [/staff|service|hospitality|polite|friendly|waiter|crew|doctor|nurse|trainer|stylist|teacher/i, ['🙌', '😊', '🤝']],
+  [/fast|quick|speed|wait|prompt|timely|delivery|packaging/i, ['⚡', '👌', '👍']],
+  [/price|value|worth|affordable|budget|portion/i, ['💯', '👍', '🌟']],
+  [/parking|location|access/i, ['📍', '👍', '✨']],
+];
+
+const FALLBACK_INDUSTRY_EMOJI_POOLS = {
+  fitness: ['💪', '🏋️', '⚡', '🔥', '🙌'],
+  gym: ['💪', '🏋️', '⚡', '🔥', '🙌'],
+  healthcare: ['🩺', '💚', '🙏', '✨', '👍'],
+  clinic: ['🩺', '💚', '🙏', '✨', '👍'],
+  dental: ['😁', '🩺', '💚', '✨', '👍'],
+  salon: ['💆', '💅', '✨', '🌿', '💖'],
+  spa: ['💆', '🌿', '✨', '🕯️', '💖'],
+  retail: ['🛍️', '✨', '👍', '😊', '🌟'],
+  automotive: ['🚗', '🔧', '⚡', '👍', '✨'],
+  hotel: ['🏨', '🛎️', '✨', '🌟', '😊'],
+  education: ['📚', '🎓', '💡', '✨', '👍'],
+  default: ['🍽️', '😊', '✨', '🌟', '👍'],
+};
+
+const pickFallbackEmojiCandidates = (ratingNum, aspects, note, indId) => {
+  if (ratingNum <= 2) return [];
+  if (ratingNum === 3) return ['🙂', '👍', '👌'];
+
+  const textInputs = [...(aspects || []), note || ''].map((x) => String(x || '').trim()).filter(Boolean);
+  const candidates = [];
+  const pushUnique = (emoji) => {
+    if (emoji && !candidates.includes(emoji)) candidates.push(emoji);
+  };
+
+  textInputs.forEach((entry) => {
+    FALLBACK_KEYWORD_EMOJI_POOLS.forEach(([regex, pool]) => {
+      if (regex.test(entry)) {
+        pool.forEach(pushUnique);
+      }
+    });
+  });
+
+  const normalizedInd = String(indId || '').toLowerCase();
+  const indKey = Object.keys(FALLBACK_INDUSTRY_EMOJI_POOLS).find((k) => k !== 'default' && normalizedInd.includes(k)) || 'default';
+  FALLBACK_INDUSTRY_EMOJI_POOLS[indKey].forEach(pushUnique);
+  ['✨', '🌟', '👍', '😊', '💛'].forEach(pushUnique);
+  return candidates;
+};
+
+const computeProtectedRanges = (text, protectedStrings) => {
+  const ranges = [];
+  (protectedStrings || []).forEach((token) => {
+    const clean = String(token || '').trim();
+    if (!clean) return;
+    let start = 0;
+    while (start < text.length) {
+      const idx = text.indexOf(clean, start);
+      if (idx === -1) break;
+      ranges.push([idx, idx + clean.length]);
+      start = idx + clean.length;
+    }
+  });
+  return ranges;
+};
+
+const isIndexProtected = (idx, ranges) => ranges.some(([s, e]) => idx > s && idx < e);
+
+const insertFallbackEmojiSlot = (text, slot, emoji, protectedStrings) => {
+  if (!text || !emoji) return text;
+  if (text.includes(emoji)) return text;
+  const trimmed = text.trim();
+  const ranges = computeProtectedRanges(trimmed, protectedStrings);
+
+  if (slot === 'prefix') {
+    return `${emoji} ${trimmed}`;
+  }
+
+  if (slot === 'after_sentence_1') {
+    const match = /([.!])(\s+)(\S)/.exec(trimmed);
+    if (match) {
+      const insertAt = match.index + 1;
+      if (!isIndexProtected(insertAt, ranges)) {
+        return `${trimmed.slice(0, insertAt)} ${emoji}${trimmed.slice(insertAt)}`;
+      }
+    }
+  }
+
+  if (slot === 'mid') {
+    const sepRegex = /(?:;\s+|,\s+(?:and|with|though|par|pan|ane|aur)\s+|\s+(?:ane|aur|and|with)\s+)/gi;
+    let m;
+    while ((m = sepRegex.exec(trimmed)) !== null) {
+      const insertAt = m.index + (m[0].startsWith(';') || m[0].startsWith(',') ? 1 : 0);
+      if (insertAt >= 12 && insertAt <= trimmed.length - 12 && !isIndexProtected(insertAt, ranges)) {
+        const before = trimmed.slice(0, insertAt).replace(/\s+$/, '');
+        const after = trimmed.slice(insertAt).replace(/^\s+/, '');
+        return `${before} ${emoji} ${after}`;
+      }
+    }
+  }
+
+  return `${trimmed} ${emoji}`;
+};
+
+const applyFallbackEmojiSlots = (text, slots, protectedStrings) => {
+  let out = text.trim();
+  (slots || []).forEach(([slot, emoji]) => {
+    const next = insertFallbackEmojiSlot(out, slot, emoji, protectedStrings);
+    // Guard against adjacent emojis (including variation selector U+FE0F)
+    if (!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\uFE0F?\s*[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(next)) {
+      out = next;
+    }
+  });
+  return out;
+};
+
+export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', aspects = [], indId = '', variationSeed = 0) => {
   const cleanNote = note && note.trim() ? note.trim().replace(/[.!]+$/, '') : '';
   const noteFragment = cleanNote ? ` ${cleanNote}.` : '';
   const l = (lang || 'english').toLowerCase();
@@ -612,8 +730,23 @@ export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', a
   const primaryTopics = joinLocalizedTopics(localized.slice(0, mid), normLang);
   const secondaryTopics = localized.length >= 4 ? joinLocalizedTopics(localized.slice(mid), normLang) : '';
 
-  const emojiOpt1 = ratingNum >= 4 ? ' 😊' : (ratingNum === 3 ? ' 🙂' : '');
-  const emojiOpt2 = ratingNum === 5 ? ' ✨' : (ratingNum === 4 ? ' 👍' : '');
+  const emojiPool = pickFallbackEmojiCandidates(ratingNum, deduped, cleanNote, indId);
+  const seed = Math.abs(Number(variationSeed) || 0);
+  const pickAt = (offset) => (emojiPool.length > 0 ? emojiPool[(seed + offset) % emojiPool.length] : '');
+  const e1 = pickAt(0);
+  const e2 = pickAt(1) || e1;
+  const e3 = pickAt(2) || e1;
+  const e4 = pickAt(3) || e2;
+
+  const opt1Slots = ratingNum >= 4
+    ? [[seed % 2 === 0 ? 'end' : 'prefix', e1]]
+    : (ratingNum === 3 ? [['end', e1]] : []);
+  const opt2Slots = ratingNum === 5
+    ? [['after_sentence_1', e2], ['mid', e3 !== e2 ? e3 : e1]]
+    : (ratingNum === 4 ? [['after_sentence_1', e2]] : []);
+  const opt3Slots = ratingNum === 5
+    ? [['prefix', e3 !== e2 && e3 !== e1 ? e3 : e4], ['end', e4 !== e3 ? e4 : e1]]
+    : (ratingNum === 4 ? [['mid', e3], ['end', e4 !== e3 ? e4 : e1]] : (ratingNum === 3 ? [['after_sentence_1', e2]] : []));
 
   let shortText = '';
   let mediumText = '';
@@ -627,34 +760,34 @@ export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', a
       : '';
     if (ratingNum === 5) {
       shortText = primaryTopics
-        ? `${name} nu ${primaryTopics} khub saras hatu, maro ${visit} sachche gamyo.${noteFragment}${emojiOpt1}`
-        : `${name} par maro ${visit} sachche khub saras ane yaadgar rahyo!${noteFragment}${emojiOpt1}`;
+        ? `${name} nu ${primaryTopics} khub saras hatu, maro ${visit} sachche gamyo.${noteFragment}`
+        : `${name} par maro ${visit} sachche khub saras ane yaadgar rahyo!${noteFragment}`;
       mediumText = primaryTopics
-        ? `${name} ma ${visit} khub j saras rahyo! Ahi nu ${primaryTopics} kharekhar pasand aavyu.${secClause}${noteFragment} Fari thi zarur mulakat laish.${emojiOpt2}`
-        : `${name} ma ${visit} ekandare khub saras rahyo ane badhi vyavastha saras hati.${noteFragment} Fari thi zarur mulakat laish.${emojiOpt2}`;
+        ? `${name} ma ${visit} khub j saras rahyo! Ahi nu ${primaryTopics} kharekhar pasand aavyu.${secClause}${noteFragment} Fari thi zarur mulakat laish.`
+        : `${name} ma ${visit} ekandare khub saras rahyo ane badhi vyavastha saras hati.${noteFragment} Fari thi zarur mulakat laish.`;
       detailedText = primaryTopics
-        ? `Mane ${name} no ${visit} khub pasand aavyo. Khas kari ne ahi nu ${primaryTopics} kharekhar saras hatu ane aakhi mulakat aramdayak rahi.${secClause}${noteFragment} Jo tamne bharosemand jagya pasand hoy to aa jagya tamne pan gamse.${emojiOpt1}`
-        : `Mane ${name} no ${visit} khub pasand aavyo. Ahi nu aakhu vatavaran ane vyavastha mara mate khub sukhmay ane yaadgar rahi.${noteFragment} Aavi sari jagya par fari thi aavvanu jarur man thase.${emojiOpt1}`;
+        ? `Mane ${name} no ${visit} khub pasand aavyo. Khas kari ne ahi nu ${primaryTopics} kharekhar saras hatu ane aakhi mulakat aramdayak rahi.${secClause}${noteFragment} Jo tamne bharosemand jagya pasand hoy to aa jagya tamne pan gamse.`
+        : `Mane ${name} no ${visit} khub pasand aavyo. Ahi nu aakhu vatavaran ane vyavastha mara mate khub sukhmay ane yaadgar rahi.${noteFragment} Aavi sari jagya par fari thi aavvanu jarur man thase.`;
     } else if (ratingNum === 4) {
       shortText = primaryTopics
-        ? `${name} ma ${visit} saras rahyo ane ${primaryTopics} pasand aavyu.${noteFragment}${emojiOpt2}`
-        : `${name} ma ${visit} ekandare khub saro rahyo.${noteFragment}${emojiOpt2}`;
+        ? `${name} ma ${visit} saras rahyo ane ${primaryTopics} pasand aavyu.${noteFragment}`
+        : `${name} ma ${visit} ekandare khub saro rahyo.${noteFragment}`;
       mediumText = primaryTopics
-        ? `${name} par saru anubhav thayo. ${primaryTopics} dhyan thi sachvaya ane samay saras thayo.${secClause}${noteFragment} Ekandare santoshkarak mulakat rahi.${emojiOpt1}`
-        : `${name} par ekandare santoshkarak ${visit} rahi ane badhu vyavasthit hatu.${noteFragment} Ek saro anubhav rahyo.${emojiOpt1}`;
+        ? `${name} par saru anubhav thayo. ${primaryTopics} dhyan thi sachvaya ane samay saras thayo.${secClause}${noteFragment} Ekandare santoshkarak mulakat rahi.`
+        : `${name} par ekandare santoshkarak ${visit} rahi ane badhu vyavasthit hatu.${noteFragment} Ek saro anubhav rahyo.`;
       detailedText = primaryTopics
-        ? `Mari najar ma ${name} ma ${primaryTopics} khub saru hatu ane badhu samay par vyavasthit rahyu.${secClause}${noteFragment} Ekandare ${visit} ma koi taklif na padi ane saro santosh thayo.${emojiOpt2}`
-        : `Samagra ${visit} daramyana ${name} par badhu shanti thi ane saras rite par padyu.${noteFragment} Ek visvasniya jagya tarike aa anubhav mane khub saro lagyo.${emojiOpt2}`;
+        ? `Mari najar ma ${name} ma ${primaryTopics} khub saru hatu ane badhu samay par vyavasthit rahyu.${secClause}${noteFragment} Ekandare ${visit} ma koi taklif na padi ane saro santosh thayo.`
+        : `Samagra ${visit} daramyana ${name} par badhu shanti thi ane saras rite par padyu.${noteFragment} Ek visvasniya jagya tarike aa anubhav mane khub saro lagyo.`;
     } else if (ratingNum === 3) {
       shortText = primaryTopics
-        ? `${name} ma ${visit} thik rahyo; ${primaryTopics} samanya hatu.${noteFragment}${emojiOpt1}`
-        : `${name} ma aaj ni ${visit} thik-thak rahi.${noteFragment}${emojiOpt1}`;
+        ? `${name} ma ${visit} thik rahyo; ${primaryTopics} samanya hatu.${noteFragment}`
+        : `${name} ma aaj ni ${visit} thik-thak rahi.${noteFragment}`;
       mediumText = primaryTopics
         ? `${name} ma ${visit} samanya rahyo. ${primaryTopics} thik hatu, pan thoda sudhara ni jagya che.${secClause}${noteFragment}`
         : `${name} ma ekandare samanya ${visit} rahi.${noteFragment} Thoda sudhara thi anubhav vadhu saro bani shake.`;
       detailedText = primaryTopics
-        ? `Mari ${visit} daramyana ${name} ma ${primaryTopics} thik-thak rahyu, pan ketlik babto haju vadhu sari thai shake.${secClause}${noteFragment} Samanya ritiye ek thik anubhav rahyo pan consistency vadhu sari hoi shake.${emojiOpt1}`
-        : `Ekandare mari ${visit} ${name} par samanya rahi ane koi khas complain na hati.${noteFragment} Thoda sudhara thi aa jagya haju vadhu sari bani shake.${emojiOpt1}`;
+        ? `Mari ${visit} daramyana ${name} ma ${primaryTopics} thik-thak rahyu, pan ketlik babto haju vadhu sari thai shake.${secClause}${noteFragment} Samanya ritiye ek thik anubhav rahyo pan consistency vadhu sari hoi shake.`
+        : `Ekandare mari ${visit} ${name} par samanya rahi ane koi khas complain na hati.${noteFragment} Thoda sudhara thi aa jagya haju vadhu sari bani shake.`;
     } else if (ratingNum === 2) {
       shortText = primaryTopics
         ? `${name} ma ${visit} karta ${primaryTopics} par vadhare dhyan jaruri hatu.${noteFragment}`
@@ -684,34 +817,34 @@ export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', a
       : '';
     if (ratingNum === 5) {
       shortText = primaryTopics
-        ? `${name} ka ${primaryTopics} bahut achha tha, ${visit} pasand aaya.${noteFragment}${emojiOpt1}`
-        : `${name} par mera ${visit} sach me bahut hi shandar aur badhiya raha!${noteFragment}${emojiOpt1}`;
+        ? `${name} ka ${primaryTopics} bahut achha tha, ${visit} pasand aaya.${noteFragment}`
+        : `${name} par mera ${visit} sach me bahut hi shandar aur badhiya raha!${noteFragment}`;
       mediumText = primaryTopics
-        ? `${name} me ${visit} bahut hi shandar raha! Yahan ka ${primaryTopics} waakai bahut pasand aaya.${secClause}${noteFragment} Dubara zaroor aana chahunga.${emojiOpt2}`
-        : `${name} me yeh ${visit} kaafi shandar rahi aur sab kuch badhiya tha.${noteFragment} Dubara zaroor aana chahunga.${emojiOpt2}`;
+        ? `${name} me ${visit} bahut hi shandar raha! Yahan ka ${primaryTopics} waakai bahut pasand aaya.${secClause}${noteFragment} Dubara zaroor aana chahunga.`
+        : `${name} me yeh ${visit} kaafi shandar rahi aur sab kuch badhiya tha.${noteFragment} Dubara zaroor aana chahunga.`;
       detailedText = primaryTopics
-        ? `Mujhe ${name} ka ${visit} bahut pasand aaya. Khaaskar yahan ka ${primaryTopics} mujhe dil se achha laga aur poori visit aaramdayak rahi.${secClause}${noteFragment} Apne doston aur parivar ko bhi yahan aane ki salah zaroor dunga.${emojiOpt1}`
-        : `Mujhe ${name} ka ${visit} bahut pasand aaya. Yahan ka poora mahol aur vyavastha mere liye sach me sukhad aur yaadgar rahi.${noteFragment} Itne achhe anubhav ke baad main dubara yahan zaroor aana chahunga.${emojiOpt1}`;
+        ? `Mujhe ${name} ka ${visit} bahut pasand aaya. Khaaskar yahan ka ${primaryTopics} mujhe dil se achha laga aur poori visit aaramdayak rahi.${secClause}${noteFragment} Apne doston aur parivar ko bhi yahan aane ki salah zaroor dunga.`
+        : `Mujhe ${name} ka ${visit} bahut pasand aaya. Yahan ka poora mahol aur vyavastha mere liye sach me sukhad aur yaadgar rahi.${noteFragment} Itne achhe anubhav ke baad main dubara yahan zaroor aana chahunga.`;
     } else if (ratingNum === 4) {
       shortText = primaryTopics
-        ? `${name} me ${visit} achha raha aur ${primaryTopics} pasand aaya.${noteFragment}${emojiOpt2}`
-        : `${name} me ${visit} kul milakar achha raha.${noteFragment}${emojiOpt2}`;
+        ? `${name} me ${visit} achha raha aur ${primaryTopics} pasand aaya.${noteFragment}`
+        : `${name} me ${visit} kul milakar achha raha.${noteFragment}`;
       mediumText = primaryTopics
-        ? `${name} ka ${visit} kaafi sukhad raha. ${primaryTopics} dhang se sambhala gaya.${secClause}${noteFragment} Kul milakar badhiya anubhav raha.${emojiOpt1}`
-        : `${name} me ek santoshjanak ${visit} rahi.${noteFragment} Yahan aakar achha laga.${emojiOpt1}`;
+        ? `${name} ka ${visit} kaafi sukhad raha. ${primaryTopics} dhang se sambhala gaya.${secClause}${noteFragment} Kul milakar badhiya anubhav raha.`
+        : `${name} me ek santoshjanak ${visit} rahi.${noteFragment} Yahan aakar achha laga.`;
       detailedText = primaryTopics
-        ? `Mere hisaab se ${name} me ${primaryTopics} ka star kaafi achha tha aur poora anubhav bina kisi pareshani ke raha.${secClause}${noteFragment} Ek sukhad ${visit} rahi jahan sab kuch dhang se sambhala gaya.${emojiOpt2}`
-        : `Poori ${visit} ke dauran ${name} me sab kuch aaram se aur dhang se chala, jisse mujhe santosh mila.${noteFragment} Mere hisaab se yeh ek bharosemand aur aaramdayak jagah hai.${emojiOpt2}`;
+        ? `Mere hisaab se ${name} me ${primaryTopics} ka star kaafi achha tha aur poora anubhav bina kisi pareshani ke raha.${secClause}${noteFragment} Ek sukhad ${visit} rahi jahan sab kuch dhang se sambhala gaya.`
+        : `Poori ${visit} ke dauran ${name} me sab kuch aaram se aur dhang se chala, jisse mujhe santosh mila.${noteFragment} Mere hisaab se yeh ek bharosemand aur aaramdayak jagah hai.`;
     } else if (ratingNum === 3) {
       shortText = primaryTopics
-        ? `${name} me ${visit} thik raha aur ${primaryTopics} samanya laga.${noteFragment}${emojiOpt1}`
-        : `${name} me aaj ki ${visit} samanya rahi.${noteFragment}${emojiOpt1}`;
+        ? `${name} me ${visit} thik raha aur ${primaryTopics} samanya laga.${noteFragment}`
+        : `${name} me aaj ki ${visit} samanya rahi.${noteFragment}`;
       mediumText = primaryTopics
         ? `${name} ka ${visit} samanya raha. ${primaryTopics} thik tha, par thode sudhar ki gunjaish hai.${secClause}${noteFragment}`
         : `${name} me kul milakar samanya ${visit} rahi.${noteFragment} Thode sudhar se anubhav aur achha ho sakta hai.`;
       detailedText = primaryTopics
-        ? `Is ${visit} ke dauran ${name} me ${primaryTopics} samanya raha, halanki kuch chhoti cheezein aur behtar ho sakti thin.${secClause}${noteFragment} Kul milakar thik anubhav raha par consistency ki kami lagi.${emojiOpt1}`
-        : `Kul milakar meri ${visit} ${name} me thik rahi, halanki anubhav samanya tha aur kuch khaas nahi laga.${noteFragment} Thode dhyan se yahan ki quality aur behtar ho sakti hai.${emojiOpt1}`;
+        ? `Is ${visit} ke dauran ${name} me ${primaryTopics} samanya raha, halanki kuch chhoti cheezein aur behtar ho sakti thin.${secClause}${noteFragment} Kul milakar thik anubhav raha par consistency ki kami lagi.`
+        : `Kul milakar meri ${visit} ${name} me thik rahi, halanki anubhav samanya tha aur kuch khaas nahi laga.${noteFragment} Thode dhyan se yahan ki quality aur behtar ho sakti hai.`;
     } else if (ratingNum === 2) {
       shortText = primaryTopics
         ? `${name} me ${visit} par ${primaryTopics} me aur dhyan zaroori tha.${noteFragment}`
@@ -741,34 +874,34 @@ export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', a
       : '';
     if (ratingNum === 5) {
       shortText = primaryTopics
-        ? `Loved my ${visit} at ${name}; the ${primaryTopics} really stood out.${noteFragment}${emojiOpt1}`
-        : `Had a wonderful ${visit} at ${name} today and would happily return!${noteFragment}${emojiOpt1}`;
+        ? `Loved my ${visit} at ${name}; the ${primaryTopics} really stood out.${noteFragment}`
+        : `Had a wonderful ${visit} at ${name} today and would happily return!${noteFragment}`;
       mediumText = primaryTopics
-        ? `Really enjoyed my ${visit} at ${name}! The ${primaryTopics} left a great impression.${secClause}${noteFragment} Would happily recommend.${emojiOpt2}`
-        : `Really enjoyed my ${visit} at ${name}! Everything felt welcoming and well kept from start to finish.${noteFragment} Would happily recommend.${emojiOpt2}`;
+        ? `Really enjoyed my ${visit} at ${name}! The ${primaryTopics} left a great impression.${secClause}${noteFragment} Would happily recommend.`
+        : `Really enjoyed my ${visit} at ${name}! Everything felt welcoming and well kept from start to finish.${noteFragment} Would happily recommend.`;
       detailedText = primaryTopics
-        ? `Very pleased with my recent ${visit} at ${name}. Specifically, the ${primaryTopics} stood out from start to finish and made my visit genuinely memorable.${secClause}${noteFragment} Everything felt thoughtfully handled, which made the time spent here worthwhile.${emojiOpt1}`
-        : `Very pleased with my recent ${visit} at ${name}. From start to finish, the atmosphere felt welcoming and every part of my visit came together effortlessly.${noteFragment} It is rare to leave feeling this pleased, and I would gladly visit again soon.${emojiOpt1}`;
+        ? `Very pleased with my recent ${visit} at ${name}. Specifically, the ${primaryTopics} stood out from start to finish and made my visit genuinely memorable.${secClause}${noteFragment} Everything felt thoughtfully handled, which made the time spent here worthwhile.`
+        : `Very pleased with my recent ${visit} at ${name}. From start to finish, the atmosphere felt welcoming and every part of my visit came together effortlessly.${noteFragment} It is rare to leave feeling this pleased, and I would gladly visit again soon.`;
     } else if (ratingNum === 4) {
       shortText = primaryTopics
-        ? `Had a pleasant ${visit} at ${name} with nice ${primaryTopics}.${noteFragment}${emojiOpt2}`
-        : `Very pleasant ${visit} at ${name} overall; glad I visited today.${noteFragment}${emojiOpt2}`;
+        ? `Had a pleasant ${visit} at ${name} with nice ${primaryTopics}.${noteFragment}`
+        : `Very pleasant ${visit} at ${name} overall; glad I visited today.${noteFragment}`;
       mediumText = primaryTopics
-        ? `A pleasant ${visit} at ${name}. The ${primaryTopics} came together nicely and smoothly.${secClause}${noteFragment} Happy with the experience overall.${emojiOpt1}`
-        : `A pleasant and smooth ${visit} at ${name} with attentive service throughout.${noteFragment} Happy with the experience overall.${emojiOpt1}`;
+        ? `A pleasant ${visit} at ${name}. The ${primaryTopics} came together nicely and smoothly.${secClause}${noteFragment} Happy with the experience overall.`
+        : `A pleasant and smooth ${visit} at ${name} with attentive service throughout.${noteFragment} Happy with the experience overall.`;
       detailedText = primaryTopics
-        ? `Looking back on my ${visit} at ${name}, the ${primaryTopics} stood out cleanly and helped create a comfortable experience.${secClause}${noteFragment} Only minor details keep it from a perfect score, and I left satisfied.${emojiOpt2}`
-        : `Throughout my ${visit} at ${name}, things ran smoothly and left a genuinely positive impression overall.${noteFragment} It was a reliable, comfortable experience that makes it easy to visit again soon.${emojiOpt2}`;
+        ? `Looking back on my ${visit} at ${name}, the ${primaryTopics} stood out cleanly and helped create a comfortable experience.${secClause}${noteFragment} Only minor details keep it from a perfect score, and I left satisfied.`
+        : `Throughout my ${visit} at ${name}, things ran smoothly and left a genuinely positive impression overall.${noteFragment} It was a reliable, comfortable experience that makes it easy to visit again soon.`;
     } else if (ratingNum === 3) {
       shortText = primaryTopics
-        ? `Decent ${visit} at ${name}; the ${primaryTopics} felt fairly average.${noteFragment}${emojiOpt1}`
-        : `Had a fairly average ${visit} at ${name} overall with mixed moments.${noteFragment}${emojiOpt1}`;
+        ? `Decent ${visit} at ${name}; the ${primaryTopics} felt fairly average.${noteFragment}`
+        : `Had a fairly average ${visit} at ${name} overall with mixed moments.${noteFragment}`;
       mediumText = primaryTopics
         ? `My ${visit} at ${name} was average. The ${primaryTopics} were fine, though there is room for improvement.${secClause}${noteFragment}`
         : `Overall a fair ${visit} at ${name} that covered the basics reasonably.${noteFragment} Worth another try if minor areas improve.`;
       detailedText = primaryTopics
-        ? `During this ${visit} at ${name}, the ${primaryTopics} felt satisfactory overall, though a couple of moments felt uneven.${secClause}${noteFragment} It met basic expectations, and with tighter consistency it could easily become a favorite.${emojiOpt1}`
-        : `Overall my ${visit} at ${name} was decent, though nothing felt especially memorable and there was room for polish.${noteFragment} Adding a bit more consistency would turn this into a much stronger experience.${emojiOpt1}`;
+        ? `During this ${visit} at ${name}, the ${primaryTopics} felt satisfactory overall, though a couple of moments felt uneven.${secClause}${noteFragment} It met basic expectations, and with tighter consistency it could easily become a favorite.`
+        : `Overall my ${visit} at ${name} was decent, though nothing felt especially memorable and there was room for polish.${noteFragment} Adding a bit more consistency would turn this into a much stronger experience.`;
     } else if (ratingNum === 2) {
       shortText = primaryTopics
         ? `Expected better ${primaryTopics} during my ${visit} at ${name}.${noteFragment}`
@@ -792,10 +925,11 @@ export const getFallbackIdeas = (r, note = '', lang = 'english', bizName = '', a
     }
   }
 
+  const protectedStrings = [name, primaryTopics, secondaryTopics, cleanNote];
   return [
-    { id: 'opt1', focus: getStyleLabel('Short & Natural', normLang), text: shortText.trim() },
-    { id: 'opt2', focus: getStyleLabel('Medium & Expressive', normLang), text: mediumText.trim() },
-    { id: 'opt3', focus: getStyleLabel('Detailed & Personal', normLang), text: detailedText.trim() },
+    { id: 'opt1', focus: getStyleLabel('Short & Natural', normLang), text: applyFallbackEmojiSlots(shortText, opt1Slots, protectedStrings) },
+    { id: 'opt2', focus: getStyleLabel('Medium & Expressive', normLang), text: applyFallbackEmojiSlots(mediumText, opt2Slots, protectedStrings) },
+    { id: 'opt3', focus: getStyleLabel('Detailed & Personal', normLang), text: applyFallbackEmojiSlots(detailedText, opt3Slots, protectedStrings) },
   ];
 };
 
@@ -871,7 +1005,9 @@ export default function CustomerReview({
   const [ideasOverloaded, setIdeasOverloaded] = useState(false);
   const isFetchingIdeasRef = useRef(false);
   const latestIdeasRequestIdRef = useRef(0);
+  const ideasVariationSeedRef = useRef(0);
   const latestGenerateRequestIdRef = useRef(0);
+  const generateVariationIndexRef = useRef(0);
   const isDraftManuallyEditedRef = useRef(false);
   const [selectedIdeaId, setSelectedIdeaId] = useState(() => initialDraft?.selectedIdeaId || null);
   const fetchIdeasDebounceRef = useRef(null);
@@ -1101,7 +1237,15 @@ export default function CustomerReview({
     apiFetch(`/api/public/businesses/${encodeURIComponent(businessId)}/config`)
       .then(async (r) => {
         if (r.ok) return r.json();
-        // Fallback to legacy endpoint if public config not yet provisioned
+        if (r.status === 403) {
+          const errData = await r.json().catch(() => ({}));
+          if (active) {
+            setIsRestricted(true);
+            setRestrictionMessage(errData?.detail || 'This review service is currently unavailable for this business category.');
+          }
+          return null;
+        }
+        // Fallback to legacy endpoint only when public studio config is unavailable/unprovisioned
         const legacy = await apiFetch(`/api/businesses/${encodeURIComponent(businessId)}/review-link`);
         if (!legacy.ok) {
           if (legacy.status === 404 || legacy.status === 422) {
@@ -1111,8 +1255,8 @@ export default function CustomerReview({
             }
             return null;
           }
-          if (r.status === 403) {
-            const errData = await r.json().catch(() => ({}));
+          if (legacy.status === 403) {
+            const errData = await legacy.json().catch(() => ({}));
             if (active) {
               setIsRestricted(true);
               setRestrictionMessage(errData?.detail || 'This review service is currently unavailable for this business category.');
@@ -1199,24 +1343,8 @@ export default function CustomerReview({
       bootstrapPromiseRef.current.promise.then(applySessionResponse).catch(() => {});
     } else {
       const bootstrapPromise = (async () => {
-        let resolvedPreviewToken = previewToken || '';
-        if (isPreviewMode && !resolvedPreviewToken) {
-          try {
-            const ptRes = await apiFetch(`/api/reviews/preview-token`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ business_id: businessId }),
-            });
-            if (ptRes.ok) {
-              const ptData = await ptRes.json();
-              if (ptData?.preview_token) {
-                resolvedPreviewToken = ptData.preview_token;
-              }
-            }
-          } catch {
-            // Non-fatal fallback to standard session check
-          }
-        }
+        // Server issues signed preview_token directly on /reviews/session when admin/owner session cookies are present.
+        const resolvedPreviewToken = previewToken || '';
 
         const sessionHeaders = { 'Content-Type': 'application/json' };
         if (resolvedPreviewToken) {
@@ -1446,6 +1574,7 @@ export default function CustomerReview({
       ideasAbortRef.current.abort();
     }
     const reqId = ++latestIdeasRequestIdRef.current;
+    const variationSeed = (ideasVariationSeedRef.current = (ideasVariationSeedRef.current + 1) % 1000000);
     const controller = new AbortController();
     ideasAbortRef.current = controller;
 
@@ -1472,6 +1601,7 @@ export default function CustomerReview({
           language,
           category: businessCategory,
           industry_id: industryId || undefined,
+          variation_seed: variationSeed,
         }),
       });
       if (reqId !== latestIdeasRequestIdRef.current || controller.signal.aborted) {
@@ -1535,7 +1665,7 @@ export default function CustomerReview({
       triggerSessionExpiry();
       return;
     }
-    setIdeas(getFallbackIdeas(rating, personalNote, language, businessName || BRAND.name, nothingSpecific ? [] : selectedTopics, industryId));
+    setIdeas(getFallbackIdeas(rating, personalNote, language, businessName || BRAND.name, nothingSpecific ? [] : selectedTopics, industryId, ideasVariationSeedRef.current + 1));
     setIdeasError(false);
 
     if (fetchIdeasDebounceRef.current) {
@@ -1607,6 +1737,7 @@ export default function CustomerReview({
       generateAbortRef.current.abort();
     }
     const genReqId = ++latestGenerateRequestIdRef.current;
+    const variationIndex = (generateVariationIndexRef.current = (generateVariationIndexRef.current + 1) % 1000000);
     const controller = new AbortController();
     generateAbortRef.current = controller;
 
@@ -1631,6 +1762,7 @@ export default function CustomerReview({
           emoji_preference: 'light',
           language,
           category: businessCategory,
+          variation_index: variationIndex,
         }),
       });
       if (genReqId !== latestGenerateRequestIdRef.current || controller.signal.aborted) {

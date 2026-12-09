@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { resolveFontFamily, getContrastTextColor } from '../../templates/studioCatalog';
 import {
   BACKGROUND_PRESETS,
@@ -85,6 +86,10 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
   const initials = bizTitle.split(' ').filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || 'VC';
   const safeLogo = sanitizeAssetUrl(cardData?.logo_path);
   const safeCover = sanitizeAssetUrl(cardData?.cover_image_path);
+  const [failedLogoUrl, setFailedLogoUrl] = useState('');
+  const [failedCoverUrl, setFailedCoverUrl] = useState('');
+  const effectiveLogo = safeLogo && failedLogoUrl !== safeLogo ? safeLogo : '';
+  const effectiveCover = safeCover && failedCoverUrl !== safeCover ? safeCover : '';
   const presetId = cardData?.background_preset || 'default_navy';
   const overlayOpacity = cardData?.overlay_opacity ?? 0.75;
 
@@ -137,9 +142,9 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
 
   const isDefaultNavyTheme = primary === '#0B1F43' || primary === '#061329' || primary === '#102D52';
   const headerStyleCss = (() => {
-    if (safeCover) {
+    if (effectiveCover) {
       return {
-        ...getHeaderBackgroundStyle(safeCover, presetId, overlayOpacity),
+        ...getHeaderBackgroundStyle(effectiveCover, presetId, overlayOpacity),
         color: '#FFFFFF',
       };
     }
@@ -580,13 +585,14 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
         );
 
       case 'gallery_images':
-        if (!safeCover) return null;
+        if (!effectiveCover) return null;
         return (
           <div key={key} data-section={key} style={{ gridColumn: isDesktop ? '1 / -1' : undefined }}>
             <div style={sectionHeaderStyle}>{labelFor(key, 'Gallery')}</div>
             <img
-              src={safeCover}
+              src={effectiveCover}
               alt={`${bizTitle} gallery`}
+              onError={() => setFailedCoverUrl(safeCover)}
               style={{
                 width: '100%',
                 maxHeight: '160px',
@@ -689,7 +695,7 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                   width: '100%',
                   height: '100%',
                   borderRadius: '50%',
-                  background: safeLogo ? '#FFFFFF' : 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+                  background: effectiveLogo ? '#FFFFFF' : 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -699,7 +705,14 @@ export default function AdminDigitalCardPreview({ cardData, viewport = 'mobile' 
                   color: '#FFFFFF',
                 }}
               >
-                {safeLogo ? <img src={safeLogo} alt={bizTitle} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}
+                {effectiveLogo ? (
+                  <img
+                    src={effectiveLogo}
+                    alt={bizTitle}
+                    onError={() => setFailedLogoUrl(safeLogo)}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : initials}
               </div>
             </div>
 

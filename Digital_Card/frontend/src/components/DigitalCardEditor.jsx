@@ -79,6 +79,8 @@ export default function DigitalCardEditor({
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [imageUploadError, setImageUploadError] = useState('');
+  const [failedLogoUrl, setFailedLogoUrl] = useState('');
+  const [failedCoverUrl, setFailedCoverUrl] = useState('');
 
   // Documents State
   const [documents, setDocuments] = useState([]);
@@ -908,8 +910,13 @@ export default function DigitalCardEditor({
                       className="image-preview-thumb"
                       style={{ borderColor: primaryAccent }}
                     >
-                      {logoPath ? (
-                        <img src={logoPath} alt="Logo preview" className="thumb-img" />
+                      {logoPath && failedLogoUrl !== logoPath ? (
+                        <img
+                          src={logoPath}
+                          alt="Logo preview"
+                          className="thumb-img"
+                          onError={() => setFailedLogoUrl(logoPath)}
+                        />
                       ) : (
                         <div className="thumb-placeholder">{businessId.charAt(0).toUpperCase()}</div>
                       )}
@@ -997,8 +1004,13 @@ export default function DigitalCardEditor({
 
                   <div className="image-upload-dropzone">
                     <div className="image-preview-thumb banner">
-                      {coverImagePath ? (
-                        <img src={coverImagePath} alt="Cover preview" className="thumb-img" />
+                      {coverImagePath && failedCoverUrl !== coverImagePath ? (
+                        <img
+                          src={coverImagePath}
+                          alt="Cover preview"
+                          className="thumb-img"
+                          onError={() => setFailedCoverUrl(coverImagePath)}
+                        />
                       ) : (
                         <div className="thumb-placeholder">🖼️ No Photo</div>
                       )}

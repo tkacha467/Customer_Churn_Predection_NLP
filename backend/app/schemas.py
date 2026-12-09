@@ -17,6 +17,7 @@ class ReviewIdeasRequest(BaseModel):
     user_note: Optional[str] = Field(default="", max_length=2000, description="Guest freeform notes or mentioned dishes/drinks")
     language: Optional[str] = Field(default="english", description="Customer language: english, hindi, gujarati")
     category: Optional[str] = Field(default=None, description="Hospitality category, e.g. Cafe, Restaurant, Hotel, Salon")
+    variation_seed: Optional[int] = Field(default=0, ge=0, le=1000000, description="Optional seed to rotate emoji and phrasing combinations")
 
 class ReviewIdeasResponse(BaseModel):
     ideas: List[ReviewIdeaItem]

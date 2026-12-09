@@ -23,19 +23,24 @@ class ReviewGenerator:
         language: str = "english",
         category: Optional[str] = None,
         industry_id: Optional[str] = None,
-        effective_topics: Optional[List[str]] = None
+        effective_topics: Optional[List[str]] = None,
+        variation_seed: int = 0
     ) -> List[Dict[str, str]]:
         """Generates 3-5 distinct candidate review ideas."""
-        return self.provider.generate_review_ideas(
-            rating=rating,
-            aspects=aspects,
-            user_note=user_note,
-            business_name=business_name,
-            language=language,
-            category=category,
-            industry_id=industry_id,
-            effective_topics=effective_topics
-        )
+        sig = inspect.signature(self.provider.generate_review_ideas)
+        kwargs = {
+            "rating": rating,
+            "aspects": aspects,
+            "user_note": user_note,
+            "business_name": business_name,
+            "language": language,
+            "category": category,
+            "industry_id": industry_id,
+            "effective_topics": effective_topics,
+        }
+        if "variation_seed" in sig.parameters:
+            kwargs["variation_seed"] = variation_seed
+        return self.provider.generate_review_ideas(**kwargs)
 
     def generate(
         self,

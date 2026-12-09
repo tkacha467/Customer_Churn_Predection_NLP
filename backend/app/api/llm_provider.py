@@ -43,7 +43,8 @@ class ReviewLLMProvider(ABC):
         language: str = "english",
         category: Optional[str] = None,
         industry_id: Optional[str] = None,
-        effective_topics: Optional[List[str]] = None
+        effective_topics: Optional[List[str]] = None,
+        variation_seed: int = 0
     ) -> List[Dict[str, str]]:
         """Generates 3-5 distinct, natural review candidate ideas."""
         pass
@@ -65,7 +66,8 @@ class LocalLLMProvider(ReviewLLMProvider):
         language: str = "english",
         category: Optional[str] = None,
         industry_id: Optional[str] = None,
-        effective_topics: Optional[List[str]] = None
+        effective_topics: Optional[List[str]] = None,
+        variation_seed: int = 0
     ) -> List[Dict[str, str]]:
         from backend.app.api.prompts import generate_candidate_ideas
         return generate_candidate_ideas(
@@ -76,7 +78,8 @@ class LocalLLMProvider(ReviewLLMProvider):
             language=language,
             category=category,
             industry_id=industry_id,
-            effective_topics=effective_topics
+            effective_topics=effective_topics,
+            variation_seed=variation_seed
         )
 
     def generate_review(
@@ -137,7 +140,8 @@ class CloudLLMProvider(ReviewLLMProvider):
         language: str = "english",
         category: Optional[str] = None,
         industry_id: Optional[str] = None,
-        effective_topics: Optional[List[str]] = None
+        effective_topics: Optional[List[str]] = None,
+        variation_seed: int = 0
     ) -> List[Dict[str, str]]:
         # Fast, deterministic ideas are consistent and instant
         return self.local_fallback.generate_review_ideas(
@@ -148,7 +152,8 @@ class CloudLLMProvider(ReviewLLMProvider):
             language=language,
             category=category,
             industry_id=industry_id,
-            effective_topics=effective_topics
+            effective_topics=effective_topics,
+            variation_seed=variation_seed
         )
 
     def _post_json_with_retry(

@@ -26,6 +26,16 @@ function hexToRgba(hex, alpha = 1) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function buildTranslucentGlassGradient(hexOrCss, topAlpha = 0.56, bottomAlpha = 0.70, isDark = false) {
+  const cleanHex = sanitizeHex(hexOrCss);
+  if (cleanHex) {
+    return `linear-gradient(180deg, ${hexToRgba(cleanHex, topAlpha)} 0%, ${hexToRgba(cleanHex, bottomAlpha)} 100%)`;
+  }
+  return isDark
+    ? `linear-gradient(180deg, rgba(16, 20, 30, ${topAlpha}) 0%, rgba(16, 20, 30, ${bottomAlpha}) 100%)`
+    : `linear-gradient(180deg, rgba(255, 250, 242, ${topAlpha}) 0%, rgba(255, 248, 238, ${bottomAlpha}) 100%)`;
+}
+
 /**
  * DynamicStudioTemplate — 70% Full-Bleed Hero Image + 30% Light Frosted-Glass Panel
  *
@@ -203,24 +213,25 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
         stageBg: 'linear-gradient(180deg, #FBF4E8 0%, #F5E8D5 100%)',
         outerBackdrop: 'radial-gradient(circle at 50% 15%, rgba(194, 109, 45, 0.14) 0%, transparent 58%), #EFE4D2',
         heroOverlay:
-          'linear-gradient(180deg, rgba(67,20,7,0.10) 0%, rgba(255,250,242,0.0) 54%, rgba(92,38,14,0.34) 100%)',
-        glassBg: 'rgba(255, 249, 238, 0.88)',
-        glassBorder: 'rgba(214, 174, 130, 0.62)',
-        stepGlassBg: 'rgba(255, 250, 242, 0.92)',
+          'linear-gradient(180deg, rgba(28,12,5,0.10) 0%, rgba(28,12,5,0.02) 40%, rgba(42,18,8,0.34) 72%, rgba(26,11,5,0.58) 100%)',
+        glassBg: 'rgba(255, 249, 238, 0.64)',
+        glassBackground: buildTranslucentGlassGradient('#FFF9EE', 0.56, 0.70, false),
+        glassBorder: 'rgba(255, 255, 255, 0.58)',
+        stepGlassBg: 'rgba(255, 250, 242, 0.90)',
         stepBorder: 'rgba(154, 52, 18, 0.18)',
         subtleFill: 'rgba(154, 52, 18, 0.055)',
-        headingInk: '#2B160C',
-        textInk: '#3A1F13',
-        mutedInk: '#73503C',
-        accentInk: '#9A3412',
+        headingInk: '#24120A',
+        textInk: '#331A0E',
+        mutedInk: '#614231',
+        accentInk: '#92400E',
         starLit: '#EA580C',
-        starOff: 'rgba(154, 52, 18, 0.22)',
+        starOff: 'rgba(154, 52, 18, 0.24)',
         ctaBg: '#9A3412',
         ctaSolid: '#9A3412',
         ctaText: '#FFFFFF',
         ctaRadius: resolveBorderRadius(buttonShape || 'pill'),
         ctaShadow: '0 8px 20px -4px rgba(154, 52, 18, 0.44)',
-        panelRadius: '28px',
+        panelRadius: '24px',
         emblemDark: false,
       }
     : isModernTheme
@@ -228,18 +239,19 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
           stageBg: 'linear-gradient(180deg, #F4F5F7 0%, #E7EAF0 100%)',
           outerBackdrop: 'radial-gradient(circle at 50% 15%, rgba(15, 23, 42, 0.10) 0%, transparent 58%), #E2E5EC',
           heroOverlay:
-            'linear-gradient(180deg, rgba(9,9,11,0.18) 0%, rgba(9,9,11,0.02) 48%, rgba(15,23,42,0.44) 100%)',
-          glassBg: 'rgba(252, 252, 254, 0.86)',
-          glassBorder: 'rgba(255, 255, 255, 0.90)',
-          stepGlassBg: 'rgba(255, 255, 255, 0.92)',
+            'linear-gradient(180deg, rgba(9,9,11,0.14) 0%, rgba(9,9,11,0.02) 42%, rgba(15,23,42,0.36) 72%, rgba(9,9,11,0.62) 100%)',
+          glassBg: 'rgba(252, 252, 254, 0.64)',
+          glassBackground: buildTranslucentGlassGradient('#FCFCFE', 0.56, 0.70, false),
+          glassBorder: 'rgba(255, 255, 255, 0.62)',
+          stepGlassBg: 'rgba(255, 255, 255, 0.90)',
           stepBorder: 'rgba(15, 23, 42, 0.13)',
           subtleFill: 'rgba(15, 23, 42, 0.05)',
           headingInk: '#09090B',
           textInk: '#18181B',
-          mutedInk: '#52525B',
-          accentInk: '#B45309',
+          mutedInk: '#475569',
+          accentInk: '#92400E',
           starLit: '#EAB308',
-          starOff: 'rgba(15, 23, 42, 0.18)',
+          starOff: 'rgba(15, 23, 42, 0.20)',
           ctaBg: '#09090B',
           ctaSolid: '#09090B',
           ctaText: '#FFFFFF',
@@ -252,24 +264,25 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
           stageBg: 'linear-gradient(180deg, #FBF5EC 0%, #F1E5D3 100%)',
           outerBackdrop: 'radial-gradient(circle at 50% 15%, rgba(217, 119, 6, 0.14) 0%, transparent 58%), #EADFCE',
           heroOverlay:
-            'linear-gradient(180deg, rgba(16,10,6,0.18) 0%, rgba(16,10,6,0.03) 46%, rgba(24,14,8,0.44) 100%)',
-          glassBg: 'rgba(255, 250, 242, 0.85)',
-          glassBorder: 'rgba(255, 246, 230, 0.86)',
-          stepGlassBg: 'rgba(255, 251, 245, 0.92)',
+            'linear-gradient(180deg, rgba(16,10,6,0.14) 0%, rgba(16,10,6,0.02) 42%, rgba(18,11,6,0.34) 72%, rgba(14,8,5,0.60) 100%)',
+          glassBg: 'rgba(255, 250, 242, 0.64)',
+          glassBackground: buildTranslucentGlassGradient('#FFFAF2', 0.56, 0.70, false),
+          glassBorder: 'rgba(255, 255, 255, 0.56)',
+          stepGlassBg: 'rgba(255, 251, 245, 0.90)',
           stepBorder: 'rgba(217, 119, 6, 0.22)',
           subtleFill: 'rgba(180, 83, 9, 0.06)',
           headingInk: '#1E120B',
           textInk: '#2B1B12',
-          mutedInk: '#6B4C38',
-          accentInk: '#B45309',
+          mutedInk: '#5B3F2E',
+          accentInk: '#92400E',
           starLit: '#F59E0B',
-          starOff: 'rgba(146, 64, 14, 0.22)',
+          starOff: 'rgba(146, 64, 14, 0.24)',
           ctaBg: 'linear-gradient(180deg, #F59E0B 0%, #D97706 100%)',
           ctaSolid: '#D97706',
           ctaText: '#FFFFFF',
           ctaRadius: resolveBorderRadius(buttonShape || 'pill'),
           ctaShadow: '0 10px 24px -4px rgba(217, 119, 6, 0.45), inset 0 1px 0 rgba(255,255,255,0.28)',
-          panelRadius: '28px',
+          panelRadius: '24px',
           emblemDark: true,
         };
 
@@ -294,18 +307,23 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
   const usableSurface = surfaceConflictsWithText ? '' : explicitSurface;
 
   const effectiveGlassBg = usableSurface
-    ? (hexToRgba(usableSurface, 0.90) || usableSurface)
+    ? (hexToRgba(usableSurface, 0.66) || usableSurface)
     : (explicitBg || isTextLight)
       ? (isTextLight
-          ? (explicitBg ? (hexToRgba(explicitBg, 0.86) || 'rgba(20, 24, 34, 0.88)') : 'rgba(20, 24, 34, 0.88)')
-          : 'rgba(255, 255, 255, 0.90)')
+          ? (explicitBg ? (hexToRgba(explicitBg, 0.64) || 'rgba(20, 24, 34, 0.66)') : 'rgba(20, 24, 34, 0.66)')
+          : 'rgba(255, 255, 255, 0.66)')
       : basePalette.glassBg;
+  const effectiveGlassBackground = usableSurface
+    ? buildTranslucentGlassGradient(usableSurface, 0.56, 0.72, isTextLight)
+    : (explicitBg || isTextLight)
+      ? buildTranslucentGlassGradient(isTextLight ? (explicitBg || '') : '#FFFFFF', 0.56, 0.72, isTextLight)
+      : basePalette.glassBackground;
   const effectiveStepGlassBg = usableSurface
-    ? (hexToRgba(usableSurface, 0.95) || usableSurface)
+    ? (hexToRgba(usableSurface, 0.92) || usableSurface)
     : (explicitBg || isTextLight)
       ? (isTextLight
-          ? (explicitBg ? (hexToRgba(explicitBg, 0.92) || 'rgba(24, 28, 38, 0.94)') : 'rgba(24, 28, 38, 0.94)')
-          : 'rgba(255, 255, 255, 0.95)')
+          ? (explicitBg ? (hexToRgba(explicitBg, 0.90) || 'rgba(24, 28, 38, 0.92)') : 'rgba(24, 28, 38, 0.92)')
+          : 'rgba(255, 255, 255, 0.92)')
       : basePalette.stepGlassBg;
   const effectiveBorder = explicitBorder
     || (explicitPrimary ? `${explicitPrimary}33` : basePalette.stepBorder);
@@ -327,12 +345,14 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
             ? `radial-gradient(circle at 50% 15%, ${hexToRgba(explicitPrimary, 0.16)} 0%, transparent 58%), ${explicitBg}`
             : explicitBg,
           glassBg: effectiveGlassBg,
+          glassBackground: effectiveGlassBackground,
           stepGlassBg: effectiveStepGlassBg,
-          glassBorder: explicitBorder || (isBgDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.86)'),
+          glassBorder: explicitBorder || (isBgDark ? 'rgba(255,255,255,0.20)' : 'rgba(255,255,255,0.58)'),
         }
       : explicitSurface
         ? {
             glassBg: effectiveGlassBg,
+            glassBackground: effectiveGlassBackground,
             stepGlassBg: effectiveStepGlassBg,
           }
         : {}),
@@ -711,17 +731,19 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
 
   // ── UNIFIED HERO + GLASS PANEL (RESPONDS TO LAYOUT STRUCTURE & HEADER STYLE) ──
   const isCompactHeroLayout = layoutVariant === 'minimal_zen' || headerStyle === 'left_minimal';
-  const heroHeightOverride = isCompactHeroLayout
-    ? { height: isForcedMobile ? '210px' : '230px' }
-    : headerStyle === 'hero_banner'
-      ? { height: isForcedMobile ? '520px' : '580px' }
-      : undefined;
+  const heroHeightOverride = isJourneyExpanded
+    ? (isCompactHeroLayout
+        ? { height: isForcedMobile ? '190px' : '210px' }
+        : headerStyle === 'hero_banner'
+          ? { height: isForcedMobile ? '280px' : '310px' }
+          : undefined)
+    : undefined;
 
   const isHorizontalHeader = headerStyle === 'left_minimal' || headerStyle === 'split_showcase';
 
   const renderInitialHeroAndGlass = () => (
     <div className="vt-initial-hero-layout" data-testid="studio-initial-screen">
-      {/* TOP: Full-bleed edge-to-edge business photograph */}
+      {/* FULL-BLEED BACKGROUND: Spans entire initial frame behind floating translucent card */}
       <div
         className="vt-split70-hero"
         data-testid="studio-hero-banner"
@@ -739,17 +761,15 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
         />
       </div>
 
-      {/* BOTTOM: Frosted-glass panel overlapping hero lower edge */}
+      {/* COMPACT FLOATING FROSTED-GLASS OVERLAY */}
       <div
         className="vt-glass-panel"
         data-testid="studio-glass-panel"
         style={{
           backgroundColor: palette.glassBg,
-          borderTop: `1px solid ${palette.glassBorder}`,
-          borderLeft: `1px solid ${palette.glassBorder}`,
-          borderRight: `1px solid ${palette.glassBorder}`,
-          borderTopLeftRadius: palette.panelRadius,
-          borderTopRightRadius: palette.panelRadius,
+          backgroundImage: palette.glassBackground,
+          border: `1px solid ${palette.glassBorder}`,
+          borderRadius: palette.panelRadius,
         }}
       >
         <header
@@ -773,7 +793,7 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
             <h1
               style={{
                 fontFamily: headingFont,
-                fontSize: 'clamp(1.26rem, 4.8vw, 1.54rem)',
+                fontSize: 'clamp(1.22rem, 4.6vw, 1.48rem)',
                 fontWeight: isModernTheme ? 800 : 700,
                 color: palette.headingInk,
                 margin: 0,
@@ -787,7 +807,7 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
               <p
                 style={{
                   margin: '2px 0 0',
-                  fontSize: '0.76rem',
+                  fontSize: '0.75rem',
                   fontWeight: isTraditionalTheme ? 600 : 500,
                   fontStyle: isTraditionalTheme ? 'italic' : 'normal',
                   color: palette.accentInk,
@@ -805,24 +825,20 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
         </header>
 
         {renderStarsAndPrompt()}
-
-        {!isJourneyExpanded && (
-          <footer
-            data-testid="vajra-tech-footer"
-            style={{
-              marginTop: 'auto',
-              paddingTop: '8px',
-              textAlign: 'center',
-              fontSize: '0.68rem',
-              color: palette.mutedInk,
-              letterSpacing: '0.02em',
-              opacity: 0.85,
-            }}
-          >
-            <span>Powered by Vajra Tech</span>
-          </footer>
-        )}
       </div>
+
+      {!isJourneyExpanded && (
+        <footer
+          data-testid="vajra-tech-footer"
+          className="vt-glass-footer-outside"
+          style={{
+            color: 'rgba(255, 255, 255, 0.90)',
+            textShadow: '0 1px 4px rgba(0, 0, 0, 0.55)',
+          }}
+        >
+          <span>Powered by Vajra Tech</span>
+        </footer>
+      )}
     </div>
   );
 

@@ -8,8 +8,8 @@ Strictly adheres to:
 5. Review idea generation (3 distinct perspectives: Short & Natural, Detailed & Expressive, Simple & Personal).
 """
 
-import random
-from typing import List, Dict, Any, Optional
+import hashlib
+from typing import List, Dict, Any, Optional, Sequence, Tuple
 
 SYSTEM_HUMANIZED_PROMPT = """You are helping a customer write a short, genuine review to post on Google Maps.
 
@@ -48,133 +48,267 @@ def normalize_language(lang: Optional[str]) -> str:
         return "hindi"
     return "english"
 
-# Contextual emoji mapping across all supported industries
+# Contextual emoji pools across categories, content keywords, and industries
 EMOJI_MAP = {
-    # Food & Restaurant
     "coffee": "☕",
     "chai": "☕",
     "tea": "☕",
-    "drinks": "☕",
-    "beverage": "☕",
-    "food": "😋",
+    "drinks": "🥤",
+    "beverage": "🧋",
+    "food": "🍽️",
     "breakfast": "🍳",
     "snacks": "🥪",
     "taste": "😋",
-    "flavour": "😋",
+    "flavour": "🤤",
     "bakery": "🥐",
     "dessert": "🍰",
-    # Hotel & Accommodation
     "room": "🛏️",
     "stay": "🏨",
     "hotel": "🏨",
     "resort": "🌴",
     "bed": "🛏️",
-    # Fitness & Wellness
     "gym": "💪",
     "fitness": "🏋️",
     "workout": "💪",
-    "trainer": "🏃",
+    "trainer": "🙌",
     "equipment": "🏋️",
-    # Salon & Spa
     "hair": "💇",
     "salon": "✂️",
     "spa": "💆",
     "beauty": "✨",
     "facial": "✨",
-    # Retail
     "shopping": "🛍️",
     "store": "🛍️",
     "collection": "✨",
     "billing": "🧾",
-    # Automotive
     "car": "🚗",
     "vehicle": "🚗",
     "repair": "🔧",
-    "service": "🔧",
     "mechanic": "🔧",
-    # Education
     "teaching": "📚",
     "class": "🎓",
     "learning": "📖",
-    "faculty": "👨‍🏫",
-    # Events
+    "faculty": "🎓",
     "event": "🎉",
     "banquet": "🎊",
     "wedding": "✨",
     "celebration": "🎉",
-    # Travel
     "travel": "✈️",
-    "tour": "🧳",
+    "tour": "🧭",
     "trip": "🌍",
-    # Common / Shared
     "atmosphere": "✨",
-    "ambience": "✨",
-    "vibe": "✨",
+    "ambience": "🪴",
+    "vibe": "🌟",
     "service": "😊",
-    "staff": "😊",
+    "staff": "🙌",
     "cleanliness": "✨",
     "value": "👍",
-    "price": "👍",
+    "price": "👌",
     "love": "❤️",
-    "return": "❤️",
+    "return": "🥰",
     "happy": "😊",
 }
 
-def pick_tasteful_emojis(rating: int, aspects: List[str], preference: str = "light", industry_id: Optional[str] = None) -> str:
+_CULINARY_EMOJIS = frozenset({"🍳", "🥐", "🍽️", "😋", "🤤", "☕", "🥤", "🧋", "🥪", "🍰"})
+
+_KEYWORD_EMOJI_POOLS: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], bool], ...] = (
+    # (keywords, emoji pool, is_culinary)
+    (("chai", "tea", "coffee", "espresso", "latte", "drink", "beverage", "juice", "shake"), ("☕", "🥤", "🧋"), True),
+    (("breakfast", "nashta", "nasta", "nashto", "brunch", "poha", "paratha", "idli", "dosa"), ("🍳", "🥐", "🍽️"), True),
+    (("bakery", "cake", "pastry", "dessert", "sweet", "snack", "sandwich", "baked"), ("🍰", "🍨", "🥐"), True),
+    (("food", "taste", "flavour", "flavor", "dish", "meal", "dining", "dinner", "lunch", "catering", "khana", "swad"), ("🍽️", "😋", "🤤"), True),
+    (("ambience", "ambiance", "atmosphere", "vibe", "seating", "decor", "music", "interior", "quiet", "peaceful", "vatavaran", "mahol"), ("✨", "🪴", "🌟"), False),
+    (("clean", "hygiene", "sanit", "tidy", "swachh", "safai"), ("✨", "🌟", "👌"), False),
+    (("staff", "service", "hospitality", "friendly", "waiter", "team", "courteous", "advisor", "barista", "vyavahar"), ("😊", "🙌", "🤝"), False),
+    (("quick", "fast", "speed", "turnaround", "timel", "wait", "billing", "checkout", "zadap", "tez"), ("⚡", "👌", "😊"), False),
+    (("packaging", "parcel", "delivery", "takeaway", "takeout", "box", "packed"), ("📦", "🛍️", "👌"), False),
+    (("value", "price", "pricing", "offer", "worth", "money", "fair", "budget", "bhav", "daam"), ("👍", "👌", "💯"), False),
+    (("room", "stay", "bed", "hotel", "resort", "check-in", "suite", "amenities"), ("🏨", "🛏️", "✨", "🌟"), False),
+    (("gym", "fitness", "workout", "trainer", "equipment", "weights", "yoga", "pilates", "cardio"), ("💪", "🏋️", "🙌", "⭐"), False),
+    (("hair", "salon", "barber", "stylist", "spa", "facial", "massage", "nail", "lash", "skin", "groom"), ("✂️", "💆", "✨", "🌟"), False),
+    (("store", "shop", "shopping", "product", "variety", "collection", "fashion", "apparel", "shoe", "retail", "grocery"), ("🛍️", "✨", "👍", "💯"), False),
+    (("car", "vehicle", "repair", "mechanic", "workshop", "auto", "handover"), ("🚗", "🔧", "🤝", "👍"), False),
+    (("faculty", "teaching", "study", "class", "coaching", "course", "doubt", "mentor", "curriculum"), ("📚", "🎓", "⭐", "🙌"), False),
+    (("event", "banquet", "wedding", "party", "celebration", "venue", "sound", "stage"), ("🎉", "🎊", "✨", "🌟"), False),
+    (("travel", "tour", "trip", "itinerary", "guide", "flight", "transport", "cab"), ("✈️", "🧭", "🌍", "✨"), False),
+)
+
+_INDUSTRY_EMOJI_POOLS: Dict[str, Tuple[str, ...]] = {
+    "restaurant": ("🍽️", "😋", "☕", "✨", "😊", "🙌"),
+    "hotel": ("🏨", "🛏️", "✨", "😊", "🌟", "⭐"),
+    "fitness": ("💪", "🏋️", "🙌", "⭐", "💯", "✨"),
+    "salon": ("✂️", "💆", "✨", "😊", "🌟", "❤️"),
+    "retail": ("🛍️", "✨", "👍", "😊", "💯", "⭐"),
+    "automotive": ("🚗", "🔧", "🤝", "👍", "⭐", "💯"),
+    "education": ("📚", "🎓", "⭐", "🙌", "💯", "✨"),
+    "events": ("🎉", "🎊", "✨", "🌟", "🙌", "❤️"),
+    "travel": ("✈️", "🧭", "🌍", "✨", "😊", "⭐"),
+    "unclassified": ("😊", "✨", "👍", "⭐", "❤️", "💯"),
+}
+
+_OVERALL_POSITIVE_POOL: Tuple[str, ...] = ("🎉", "⭐", "💯", "❤️", "🥰", "😊", "✨", "🌟")
+_NEUTRAL_RATING_POOL: Tuple[str, ...] = ("🙂", "👍", "👌")
+
+
+def _collect_contextual_emoji_candidates(
+    rating: int,
+    aspects: Sequence[str],
+    user_note: str = "",
+    industry_id: Optional[str] = None,
+) -> List[str]:
+    """Build an ordered, deduplicated list of contextual emojis across matched categories & content."""
+    if rating <= 2:
+        return []
+
+    combined_text = " ".join([*(a.lower() for a in (aspects or [])), (user_note or "").lower()])
+    is_restaurant = (industry_id or "restaurant").strip().lower() == "restaurant"
+    has_culinary_context = is_restaurant or any(
+        k in combined_text for k in ("food", "dining", "catering", "coffee", "chai", "tea", "breakfast", "snack", "dessert", "cake", "bakery")
+    )
+
+    if rating == 3:
+        pool: List[str] = list(_NEUTRAL_RATING_POOL)
+        for kw_list, emojis, is_culinary in _KEYWORD_EMOJI_POOLS:
+            if is_culinary and not has_culinary_context:
+                continue
+            if any(k in combined_text for k in kw_list):
+                for e in emojis:
+                    if e not in ("🤤", "❤️", "🥰", "🎉") and e not in pool:
+                        pool.append(e)
+        return pool
+
+    matched_pools: List[Tuple[str, ...]] = []
+    # Match each aspect individually first so multiple selected categories interleave cleanly
+    for item in [*(aspects or []), user_note or ""]:
+        low = item.lower().strip()
+        if not low:
+            continue
+        for kw_list, emojis, is_culinary in _KEYWORD_EMOJI_POOLS:
+            if is_culinary and not has_culinary_context:
+                continue
+            if any(k in low for k in kw_list) and emojis not in matched_pools:
+                matched_pools.append(emojis)
+
+    ordered: List[str] = []
+    if matched_pools:
+        max_len = max(len(p) for p in matched_pools)
+        for idx in range(max_len):
+            for group in matched_pools:
+                em = group[idx % len(group)]
+                if em not in ordered:
+                    ordered.append(em)
+
+    ind_key = (industry_id or "unclassified").strip().lower()
+    for em in _INDUSTRY_EMOJI_POOLS.get(ind_key, _INDUSTRY_EMOJI_POOLS["unclassified"]):
+        if not has_culinary_context and em in _CULINARY_EMOJIS:
+            continue
+        if em not in ordered:
+            ordered.append(em)
+
+    for em in _OVERALL_POSITIVE_POOL:
+        if em not in ordered:
+            ordered.append(em)
+
+    return ordered
+
+
+def select_varied_emoji_plan(
+    rating: int,
+    aspects: Sequence[str],
+    user_note: str = "",
+    industry_id: Optional[str] = None,
+    seed: int = 0,
+    preference: str = "light",
+) -> Dict[str, Any]:
+    """
+    Selects independent, non-repeating contextual emojis and placement slots
+    for Short, Medium, Detailed review suggestions and single review drafts.
+    """
+    if preference == "none" or rating <= 2:
+        return {"ideas": [[], [], []], "positions": [[], [], []], "draft": []}
+
+    pool = _collect_contextual_emoji_candidates(rating, aspects, user_note, industry_id)
+    if not pool:
+        return {"ideas": [[], [], []], "positions": [[], [], []], "draft": []}
+
+    # Deterministic rotation controlled by caller seed + input hash
+    ctx_digest = hashlib.sha256(
+        f"{industry_id or ''}|{rating}|{'|'.join(sorted(a.lower() for a in aspects))}|{user_note.strip()}|{seed}".encode("utf-8")
+    ).digest()
+    rot = ctx_digest[0] + int(seed or 0)
+
+    if rating == 3:
+        e1 = pool[rot % len(pool)]
+        e2 = pool[(rot + 1) % len(pool)]
+        return {
+            "ideas": [[e1], [], [e2]] if rot % 2 == 0 else [[e1], [e2], []],
+            "positions": [["end"], [], ["after_sentence_1"]] if rot % 2 == 0 else [["mid"], ["end"], []],
+            "draft": [e1],
+        }
+
+    # Rotate candidate pool across the top curated category/industry emojis so contextual relevance stays high
+    picks: List[str] = []
+    focus_span = min(len(pool), 3 if seed == 0 else 6)
+    start_offset = rot % focus_span
+    for i in range(len(pool)):
+        candidate = pool[(start_offset + i) % len(pool)]
+        if candidate not in picks:
+            picks.append(candidate)
+        if len(picks) >= 5:
+            break
+
+    while len(picks) < 5:
+        for em in _OVERALL_POSITIVE_POOL:
+            if em not in picks:
+                picks.append(em)
+            if len(picks) >= 5:
+                break
+        if len(picks) < 5:
+            picks.append(_OVERALL_POSITIVE_POOL[len(picks) % len(_OVERALL_POSITIVE_POOL)])
+
+    short_pos_choices = ("prefix", "mid", "end")
+    med_pos_choices = (("after_sentence_1", "end"), ("prefix", "end"), ("mid", "end"))
+    det_pos_choices = (("mid", "after_sentence_1"), ("prefix", "after_sentence_2"), ("after_sentence_1", "end"))
+
+    p_idx = (rot + ctx_digest[1]) % 3
+    # Ensure distinct position patterns across the 3 variations
+    pos_short = [short_pos_choices[p_idx]]
+    pos_med = [med_pos_choices[(p_idx + 1) % 3][0]] if len(picks) < 3 else list(med_pos_choices[(p_idx + 1) % 3])
+    pos_det = list(det_pos_choices[(p_idx + 2) % 3])
+
+    # Avoid exact same emoji across Short, Medium, and Detailed
+    idea_1_emojis = [picks[0]]
+    idea_2_emojis = [picks[1], picks[2]] if len(pos_med) == 2 else [picks[1]]
+    idea_3_emojis = [picks[3], picks[4]]
+
+    return {
+        "ideas": [idea_1_emojis, idea_2_emojis, idea_3_emojis],
+        "positions": [pos_short, pos_med, pos_det],
+        "draft": [picks[0]] if preference == "single" else [picks[0], picks[1]],
+    }
+
+
+def pick_tasteful_emojis(
+    rating: int,
+    aspects: List[str],
+    preference: str = "light",
+    industry_id: Optional[str] = None,
+    user_note: str = "",
+    seed: int = 0,
+) -> str:
     """Selects 1-2 tasteful contextual emojis based on rating, industry, and mentioned aspects."""
-    if preference == "none" or rating <= 1:
+    if preference == "none" or rating <= 2:
         return ""
-
-    emojis = []
-    aspect_text = " ".join([a.lower() for a in aspects])
-
-    # Industry or aspect-first emoji selection
-    if "breakfast" in aspect_text or "nasta" in aspect_text:
-        emojis.append(EMOJI_MAP["breakfast"])
-    elif any(k in aspect_text for k in ("chai", "tea", "coffee", "drink", "beverage")):
-        emojis.append(EMOJI_MAP["chai"])
-    elif any(k in aspect_text for k in ("snack", "sandwich")):
-        emojis.append(EMOJI_MAP["snacks"])
-    elif any(k in aspect_text for k in ("food", "taste", "flavour", "dish")):
-        emojis.append(EMOJI_MAP["taste"])
-    elif any(k in aspect_text for k in ("gym", "workout", "fitness", "trainer", "machine")):
-        emojis.append(EMOJI_MAP.get("fitness", "💪"))
-    elif any(k in aspect_text for k in ("room", "stay", "bed")):
-        emojis.append(EMOJI_MAP.get("room", "🛏️"))
-    elif any(k in aspect_text for k in ("hair", "salon", "facial", "spa", "styling")):
-        emojis.append(EMOJI_MAP.get("salon", "✂️"))
-    elif any(k in aspect_text for k in ("car", "repair", "vehicle", "mechanic")):
-        emojis.append(EMOJI_MAP.get("repair", "🔧"))
-    elif any(k in aspect_text for k in ("class", "teaching", "learning", "course")):
-        emojis.append(EMOJI_MAP.get("teaching", "📚"))
-    elif any(k in aspect_text for k in ("event", "banquet", "wedding")):
-        emojis.append(EMOJI_MAP.get("event", "🎉"))
-    elif any(k in aspect_text for k in ("tour", "travel", "trip")):
-        emojis.append(EMOJI_MAP.get("travel", "✈️"))
-    elif any(k in aspect_text for k in ("store", "shop", "product", "collection")):
-        emojis.append(EMOJI_MAP.get("shopping", "🛍️"))
-    elif any(k in aspect_text for k in ("value", "price")):
-        emojis.append(EMOJI_MAP["value"])
-
-    if any(k in aspect_text for k in ("ambience", "atmosphere", "vibe")):
-        emojis.append(EMOJI_MAP["atmosphere"])
-    elif any(k in aspect_text for k in ("service", "staff", "hospitality")):
-        emojis.append(EMOJI_MAP["service"])
-
-    if not emojis:
-        if rating == 5:
-            emojis = ["😊", "❤️"]
-        elif rating == 4:
-            emojis = ["😊"]
-        elif rating == 3:
-            emojis = ["🙂"]
-        elif rating == 2:
-            emojis = ["😕"]
-        else:
-            emojis = ["😞"]
-
-    selected = emojis[:2] if preference == "light" else emojis[:1]
-    return " " + "".join(selected) if selected else ""
+    plan = select_varied_emoji_plan(
+        rating=rating,
+        aspects=aspects,
+        user_note=user_note,
+        industry_id=industry_id,
+        seed=seed,
+        preference=preference,
+    )
+    selected = plan["draft"]
+    return " " + " ".join(selected) if selected else ""
 
 def _clean_business_name(name: str, lang: str) -> str:
     n = (name or "").strip()
@@ -190,7 +324,8 @@ def generate_candidate_ideas(
     language: str = "english",
     category: Optional[str] = None,
     industry_id: Optional[str] = None,
-    effective_topics: Optional[List[str]] = None
+    effective_topics: Optional[List[str]] = None,
+    variation_seed: int = 0,
 ) -> List[Dict[str, str]]:
     """
     Generates up to 3 distinct, strictly factually grounded review candidate ideas
@@ -206,6 +341,7 @@ def generate_candidate_ideas(
         category=category,
         industry_id=industry_id,
         effective_topics=effective_topics,
+        variation_seed=variation_seed,
     )
     return [{"id": item["id"], "focus": item["focus"], "text": item["text"]} for item in raw]
 

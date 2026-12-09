@@ -22,6 +22,7 @@ from backend.app.api.document_storage import DocumentStorageService, get_documen
 from backend.app.api.routes import _detect_and_validate_raster_image, validate_business_id
 from backend.app.api.template_schemas import HEX_COLOR_REGEX, validate_no_injection
 from backend.app.core.auth.auth import (
+    ADMIN_COOKIE,
     OWNER_COOKIE,
     TenantContext,
     get_store,
@@ -74,18 +75,26 @@ def _is_request_from_platform_admin(request: Optional[Request], store: ReviewSto
     """Checks whether an incoming asset GET request carries a valid platform admin session."""
     if not request:
         return False
-    token = request.cookies.get(OWNER_COOKIE)
-    if not token:
-        auth_header = request.headers.get("authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
-    if not token:
-        return False
-    session = store.get_session(hash_token(token))
-    if not session or session.get("revoked_at") is not None or session.get("expires_at", 0) < time.time():
-        return False
-    user = store.get_user_by_id(session["user_id"])
-    return bool(user and user.get("is_active") == 1 and user.get("is_platform_admin") == 1)
+    candidate_tokens: List[str] = []
+    for cookie_name in (ADMIN_COOKIE, OWNER_COOKIE):
+        cookie_tok = request.cookies.get(cookie_name)
+        if cookie_tok and cookie_tok not in candidate_tokens:
+            candidate_tokens.append(cookie_tok)
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.startswith("Bearer "):
+        bearer_tok = auth_header[7:].strip()
+        if bearer_tok and bearer_tok not in candidate_tokens:
+            candidate_tokens.append(bearer_tok)
+
+    now = time.time()
+    for token in candidate_tokens:
+        session = store.get_session(hash_token(token))
+        if not session or session.get("revoked_at") is not None or session.get("expires_at", 0) < now:
+            continue
+        user = store.get_user_by_id(session["user_id"])
+        if user and user.get("is_active") == 1 and user.get("is_platform_admin") == 1:
+            return True
+    return False
 
 
 # ─── STRICT REQUEST SCHEMAS ──────────────────────────────────────────────────

@@ -752,3 +752,43 @@ class ReviewStudioRepository:
                 "published_version": int(rec.get("published_version") or 1),
                 "config": merged_cfg,
             }
+
+    def is_asset_url_referenced(self, business_id: str, asset_url: str) -> bool:
+        """Return True if a logo or cover URL is still referenced by draft/published studio configs."""
+        clean_url = (asset_url or "").strip()
+        if not clean_url:
+            return False
+        target_id = "default_business" if business_id in ("default_business", "nasta_ghar", "nasta-ghar") else business_id
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            if self._table_exists(db, "review_ui_studios"):
+                row = db.execute(
+                    "SELECT draft_config_json, published_config_json FROM review_ui_studios WHERE business_id = ?",
+                    (target_id,),
+                ).fetchone()
+                if row:
+                    for col in ("draft_config_json", "published_config_json"):
+                        raw = row[col]
+                        if not raw:
+                            continue
+                        try:
+                            cfg = json.loads(raw)
+                        except Exception:
+                            continue
+                        branding = cfg.get("branding") if isinstance(cfg, dict) else None
+                        if isinstance(branding, dict) and clean_url in (
+                            (branding.get("logo_url") or "").strip(),
+                            (branding.get("cover_image_url") or "").strip(),
+                        ):
+                            return True
+            if self._table_exists(db, "business_configurations"):
+                cfg_row = db.execute(
+                    "SELECT logo_url, cover_image_url FROM business_configurations WHERE business_id = ?",
+                    (target_id,),
+                ).fetchone()
+                if cfg_row and clean_url in (
+                    (cfg_row["logo_url"] or "").strip(),
+                    (cfg_row["cover_image_url"] or "").strip(),
+                ):
+                    return True
+        return False

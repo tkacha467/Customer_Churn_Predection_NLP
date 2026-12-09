@@ -417,7 +417,8 @@ class ReviewService:
         sorted_aspect_keys = sorted(a.lower() for a in clean_req_aspects)
         topics_key = ",".join(sorted(str(t).strip().lower() for t in (effective_topics or []) if str(t).strip()))
         provider_name = type(review_generator.provider).__name__
-        CACHE_VERSION = "v2_multicat"
+        CACHE_VERSION = "v3_contextual_emojis"
+        variation_seed = int(getattr(req, "variation_seed", 0) or 0)
         ideas_cache_key = inference_guard.make_cache_key(
             CACHE_VERSION,
             "ideas",
@@ -432,6 +433,7 @@ class ReviewService:
             (req.user_note or "").strip(),
             norm_lang,
             provider_name,
+            variation_seed,
         )
         dict_ideas_cache_key = f"dict:{ideas_cache_key}"
 
@@ -447,6 +449,7 @@ class ReviewService:
                 category=req.category,
                 industry_id=resolved_industry,
                 effective_topics=effective_topics,
+                variation_seed=variation_seed,
             )
             cleaned_items = [{"id": it["id"], "focus": it["focus"], "text": it["text"]} for it in raw_items]
             return {
@@ -458,7 +461,7 @@ class ReviewService:
 
         def _exec_ai_ideas() -> Dict[str, Any]:
             _, supported_lang = normalize_language_with_status(req.language or "english")
-            raw_ideas = review_generator.generate_ideas(
+            gen_kwargs: Dict[str, Any] = dict(
                 rating=req.rating,
                 aspects=clean_req_aspects,
                 user_note=req.user_note or "",
@@ -466,8 +469,15 @@ class ReviewService:
                 language=req.language or "english",
                 category=req.category,
                 industry_id=resolved_industry,
-                effective_topics=effective_topics
+                effective_topics=effective_topics,
             )
+            try:
+                import inspect
+                if "variation_seed" in inspect.signature(review_generator.generate_ideas).parameters:
+                    gen_kwargs["variation_seed"] = variation_seed
+            except (TypeError, ValueError):
+                pass
+            raw_ideas = review_generator.generate_ideas(**gen_kwargs)
             fallback_items = None
             out = []
             for item in raw_ideas:

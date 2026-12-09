@@ -14,6 +14,7 @@ Covers:
 from __future__ import annotations
 
 import json
+import re
 import types
 from unittest.mock import patch
 
@@ -465,3 +466,156 @@ def test_healthcare_compliance_restriction_still_enforced():
     hc = CANONICAL_INDUSTRIES["healthcare"]
     assert hc.is_restricted is True
     assert hc.is_available is False or hc.restriction_notice
+
+
+_EMOJI_FIND_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\u2764\u2B50]\uFE0F?")
+_ADJACENT_EMOJI_RE = re.compile(
+    r"[\U0001F300-\U0001FAFF\u2600-\u27BF\u2764\u2B50]\uFE0F?\s*[\U0001F300-\U0001FAFF\u2600-\u27BF\u2764\u2B50]"
+)
+
+
+def _extract_emojis(text: str) -> list[str]:
+    return _EMOJI_FIND_RE.findall(text or "")
+
+
+def _classify_emoji_positions(text: str) -> set[str]:
+    stripped = (text or "").strip()
+    matches = list(_EMOJI_FIND_RE.finditer(stripped))
+    positions: set[str] = set()
+    for m in matches:
+        if m.start() <= 2:
+            positions.add("prefix")
+        elif m.end() >= len(stripped) - 1:
+            positions.add("end")
+        else:
+            before = stripped[:m.start()]
+            if "." in before or "!" in before:
+                positions.add("after_sentence_or_mid")
+            else:
+                positions.add("mid")
+    return positions
+
+
+@pytest.mark.parametrize("language", ["english", "hindi", "gujarati"])
+def test_contextual_emoji_variation_and_placement_across_12_category_combos(language):
+    """
+    Verify >=10 single and multi-category combinations produce contextual, distinct,
+    non-adjacent emojis in varied natural positions without breaking category coverage.
+    """
+    combos = [
+        (["Coffee"], "cafe", "Aroma Cafe"),
+        (["Ambience"], "restaurant", "Courtland Kitchen"),
+        (["Desserts"], "bakery", "Sugar Craft"),
+        (["Service"], "restaurant", "Nasta Ghar"),
+        (["Food Quality", "Service"], "restaurant", "Spice Villa"),
+        (["Coffee", "Ambience", "Value for Money"], "cafe", "Bean House"),
+        (["Pizza", "Cleanliness", "Fast Service"], "restaurant", "Brick Oven"),
+        (["Tea", "Snacks", "Staff friendliness"], "cafe", "Chai Kettle"),
+        (["Workout Equipment", "Trainer Support"], "fitness", "Iron Pulse Gym"),
+        (["Haircut & Styling", "Cleanliness"], "salon", "Aura Studio"),
+        (["Product Quality", "Billing Speed", "Store Ambience"], "retail", "Urban Mart"),
+        (["Room Cleanliness", "Check-in Speed", "Breakfast"], "hotel", "Haven Stay"),
+    ]
+    assert len(combos) >= 10
+
+    observed_positions: set[str] = set()
+
+    for idx, (aspects, industry_id, biz_name) in enumerate(combos):
+        ideas = compose_dictionary_ideas(
+            rating=5,
+            aspects=aspects,
+            business_name=biz_name,
+            language=language,
+            industry_id=industry_id,
+            variation_seed=idx % 3,
+        )
+        assert len(ideas) == 3
+
+        option_first_emojis: list[str] = []
+        for idea in ideas:
+            text = idea["text"]
+            assert not _has_devanagari(text) and not _has_gujarati(text)
+            assert evaluate_category_coverage(text, aspects, language)["all_covered"], (
+                f"Coverage failed ({language}, {aspects}): {text}"
+            )
+            assert not _ADJACENT_EMOJI_RE.search(text), f"Adjacent emojis detected in: {text}"
+            emojis = _extract_emojis(text)
+            assert 1 <= len(emojis) <= 3, f"Unexpected emoji count {emojis} in: {text}"
+            option_first_emojis.append(emojis[0])
+            observed_positions |= _classify_emoji_positions(text)
+
+        # Short / Medium / Detailed options must use independent, non-identical primary emojis
+        assert len(set(option_first_emojis)) >= 2, (
+            f"All options repeated {option_first_emojis} for {aspects} ({language})"
+        )
+
+        # Negative ratings must never include emojis
+        neg_ideas = compose_dictionary_ideas(
+            rating=1,
+            aspects=aspects,
+            business_name=biz_name,
+            language=language,
+            industry_id=industry_id,
+        )
+        for idea in neg_ideas:
+            assert _extract_emojis(idea["text"]) == [], f"Unexpected emoji in 1-star review: {idea['text']}"
+
+    assert "end" in observed_positions
+    assert "prefix" in observed_positions or "after_sentence_or_mid" in observed_positions or "mid" in observed_positions
+    assert len(observed_positions) >= 2
+
+
+def test_variation_seed_rotates_emoji_plans_via_api_and_generators():
+    """Verify explicit variation_seed rotates combinations across engine, LocalLLMProvider, and HTTP API."""
+    from backend.app.api.prompts import generate_candidate_ideas
+
+    client = TestClient(app)
+    headers = _create_customer_headers(client, "test_cafe")
+    _set_resource(cpu=30.0, ram=40.0)
+
+    aspects = ["Coffee", "Service", "Ambience"]
+    seed_outputs = []
+    for seed in (0, 1, 2, 3):
+        resp = client.post(
+            "/api/reviews/ideas",
+            headers=headers,
+            json={
+                "business_id": "test_cafe",
+                "rating": 5,
+                "aspects": aspects,
+                "language": "english",
+                "variation_seed": seed,
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        ideas = resp.json()["ideas"]
+        assert len(ideas) == 3
+        for it in ideas:
+            assert evaluate_category_coverage(it["text"], aspects, "english")["all_covered"]
+        seed_outputs.append(tuple(it["text"] for it in ideas))
+
+    assert len(set(seed_outputs)) >= 2
+
+    gen_outputs = {
+        tuple(it["text"] for it in generate_candidate_ideas(
+            rating=5,
+            aspects=aspects,
+            business_name="Test Cafe",
+            language="english",
+            industry_id="cafe",
+            variation_seed=seed,
+        ))
+        for seed in (0, 1, 2)
+    }
+    assert len(gen_outputs) >= 2
+
+    provider_ideas = LocalLLMProvider().generate_review_ideas(
+        rating=5,
+        aspects=aspects,
+        business_name="Test Cafe",
+        language="english",
+        industry_id="cafe",
+        variation_seed=2,
+    )
+    assert len(provider_ideas) >= 3
+    assert any(_extract_emojis(it["text"]) for it in provider_ideas)

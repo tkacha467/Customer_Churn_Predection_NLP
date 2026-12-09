@@ -110,14 +110,15 @@ function App() {
     window.open(`${base}${route}`, '_blank', 'noopener,noreferrer');
   };
 
-  const navigateToView = (view, preview = false) => {
+  const navigateToView = (view, preview = false, targetBusinessId = null) => {
+    const resolvedBusinessId = targetBusinessId || businessId;
     if (view === 'card') {
-      navigateToProductB(businessId);
+      navigateToProductB(resolvedBusinessId);
       return;
     }
     if (view === 'card-editor') {
-      const targetPath = businessId !== 'default_business'
-        ? `/owner/${encodeURIComponent(businessId)}?tab=card-editor`
+      const targetPath = resolvedBusinessId !== 'default_business'
+        ? `/owner/${encodeURIComponent(resolvedBusinessId)}?tab=card-editor`
         : '/owner?tab=card-editor';
       window.history.pushState({}, '', targetPath);
       setActiveView('owner');
@@ -130,9 +131,9 @@ function App() {
     if (view === 'admin') {
       newPath = '/admin';
     } else if (view === 'owner') {
-      newPath = businessId !== 'default_business' ? `/owner/${encodeURIComponent(businessId)}` : '/owner';
+      newPath = resolvedBusinessId !== 'default_business' ? `/owner/${encodeURIComponent(resolvedBusinessId)}` : '/owner';
     } else {
-      newPath = businessId !== 'default_business' ? `/b/${encodeURIComponent(businessId)}/review` : '/review';
+      newPath = resolvedBusinessId !== 'default_business' ? `/b/${encodeURIComponent(resolvedBusinessId)}/review` : '/review';
     }
 
     const params = new URLSearchParams();
@@ -148,12 +149,12 @@ function App() {
       <VajraAdmin
         onNavigateToOwner={(tid) => {
           setBusinessId(tid);
-          navigateToView('owner');
+          navigateToView('owner', false, tid);
         }}
         onNavigateToCard={(tid) => navigateToProductB(tid)}
         onNavigateToReview={(tid) => {
           setBusinessId(tid);
-          navigateToView('customer');
+          navigateToView('customer', false, tid);
         }}
       />
     );

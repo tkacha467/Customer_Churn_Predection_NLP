@@ -107,6 +107,7 @@ export default function DigitalCard({
   const [isLoading, setIsLoading] = useState(!previewData);
   const [toastMessage, setToastMessage] = useState('');
   const [isMenuModalOpen, setIsMenuModalOpen] = useState(false);
+  const [failedLogoUrl, setFailedLogoUrl] = useState('');
 
   // Initialize Product B Client-Side Security Shield (Anti-Inspect, Anti-Tamper)
   useEffect(() => {
@@ -345,25 +346,18 @@ export default function DigitalCard({
           {/* Avatar / Company Logo */}
           <div className="vcard-avatar-wrap">
             <div className="vcard-avatar-inner">
-              {safeLogoUrl ? (
+              {safeLogoUrl && failedLogoUrl !== safeLogoUrl ? (
                 <img
                   src={safeLogoUrl}
                   alt={bizTitle}
                   className="vcard-avatar-img"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                    if (e.currentTarget.nextSibling) {
-                      e.currentTarget.nextSibling.style.display = 'flex';
-                    }
-                  }}
+                  onError={() => setFailedLogoUrl(safeLogoUrl)}
                 />
-              ) : null}
-              <div
-                className="vcard-avatar-fallback"
-                style={{ display: safeLogoUrl ? 'none' : 'flex' }}
-              >
-                {fallbackInitials}
-              </div>
+              ) : (
+                <div className="vcard-avatar-fallback" style={{ display: 'flex' }}>
+                  {fallbackInitials}
+                </div>
+              )}
             </div>
           </div>
 

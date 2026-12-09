@@ -500,7 +500,6 @@ async def save_tenant_brand_image(
 
     current_profile = store.get_business_profile(target_id) or {}
     old_path = current_profile.get("logo_path" if norm_type == "logo" else "cover_image_path", "")
-    cleanup_tenant_brand_image(old_path, target_id, doc_service)
 
     unique_name = f"{norm_type}_{uuid.uuid4().hex[:12]}{ext}"
     final_file = images_dir / unique_name
@@ -520,7 +519,19 @@ async def save_tenant_brand_image(
 
     image_url = f"/api/businesses/{valid_id}/images/{unique_name}"
     field_name = "logo_path" if norm_type == "logo" else "cover_image_path"
-    store.upsert_business_profile(target_id, {field_name: image_url})
+    try:
+        store.upsert_business_profile(target_id, {field_name: image_url})
+    except Exception as db_err:
+        if final_file.exists():
+            try:
+                final_file.unlink()
+            except OSError:
+                pass
+        print(f"[Images] Database update failed during image upload: {db_err}")
+        raise HTTPException(status_code=500, detail="Database update failed; image upload aborted.")
+
+    if old_path != image_url:
+        cleanup_tenant_brand_image(old_path, target_id, doc_service)
 
     return {
         "image_url": image_url,

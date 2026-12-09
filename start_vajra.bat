@@ -81,6 +81,7 @@ if errorlevel 10 (
 )
 
 echo  [1/4] Checking Shared FastAPI Backend (port 8000)...
+if not defined ENVIRONMENT set "ENVIRONMENT=development"
 "%PY_CMD%" -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)" >nul 2>&1
 if errorlevel 1 (
     powershell -NoProfile -Command "$p = Start-Process -WindowStyle Hidden -FilePath 'cmd.exe' -ArgumentList '/c','title VAJRA AI Shared Backend & cd /d ""%ROOT_DIR%"" & set HF_HUB_OFFLINE=1 & set TRANSFORMERS_OFFLINE=1 & ""%PY_CMD%"" -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000' -PassThru; Set-Content -Path '%RUNTIME_DIR%\backend.pid' -Value $p.Id"

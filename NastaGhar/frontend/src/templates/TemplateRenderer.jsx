@@ -7,7 +7,14 @@ import './templates.css';
 class TemplateErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, lastTemplateData: props.templateData };
+  }
+
+  static getDerivedStateFromProps(nextProps, prevState) {
+    if (nextProps.templateData !== prevState.lastTemplateData) {
+      return { hasError: false, error: null, lastTemplateData: nextProps.templateData };
+    }
+    return null;
   }
 
   static getDerivedStateFromError(error) {

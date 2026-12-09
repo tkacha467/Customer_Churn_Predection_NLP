@@ -17,6 +17,7 @@ from backend.app.core.auth.auth import (
     OWNER_COOKIE,
     SESSION_TTL_SECONDS,
     TenantContext,
+    _extract_session_token,
     generate_session_token,
     get_store,
     hash_password,
@@ -274,11 +275,7 @@ def switch_active_tenant(
     if not membership:
         raise HTTPException(status_code=403, detail="You do not have access to this business.")
 
-    token = request.cookies.get(OWNER_COOKIE)
-    if not token:
-        auth_header = request.headers.get("authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
+    token = _extract_session_token(request)
     if token:
         store.update_session_active_tenant(hash_token(token), target_tenant)
 

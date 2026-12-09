@@ -60,6 +60,32 @@ _RASTER_MEDIA_MAP = {
 }
 
 
+def _cleanup_superseded_shared_logo_file(
+    *,
+    store: ReviewStore,
+    doc_service: DocumentStorageService,
+    target_id: str,
+    old_logo_path: str,
+    new_filename: str = "",
+) -> None:
+    """Unlinks a superseded shared logo unless it is still referenced by a studio config."""
+    if not old_logo_path or "/shared-profile/logo/" not in old_logo_path:
+        return
+    old_filename = old_logo_path.split("/")[-1]
+    if not SHARED_LOGO_FILENAME_REGEX.match(old_filename) or old_filename == new_filename:
+        return
+    if store.studio_repo.is_asset_url_referenced(target_id, old_logo_path):
+        return
+    clean_tenant = canonical_tenant_id(target_id)
+    logos_dir = (doc_service._resolve_tenant_dir(clean_tenant) / "logos").resolve()
+    old_file = (logos_dir / old_filename).resolve()
+    if old_file.is_file() and not old_file.is_symlink() and old_file.is_relative_to(logos_dir):
+        try:
+            old_file.unlink()
+        except OSError:
+            pass
+
+
 def _serve_logo_response(
     target_id: str,
     filename: str,
@@ -433,15 +459,13 @@ async def upload_shared_business_logo(
         print(f"[SharedProfile] Database update failed during logo upload: {db_err}")
         raise HTTPException(status_code=500, detail="Database update failed; logo upload aborted.")
 
-    if old_logo_path and "/shared-profile/logo/" in old_logo_path:
-        old_filename = old_logo_path.split("/")[-1]
-        if SHARED_LOGO_FILENAME_REGEX.match(old_filename) and old_filename != unique_name:
-            old_file = (logos_dir / old_filename).resolve()
-            if old_file.is_file() and not old_file.is_symlink() and old_file.is_relative_to(logos_dir):
-                try:
-                    old_file.unlink()
-                except OSError:
-                    pass
+    _cleanup_superseded_shared_logo_file(
+        store=store,
+        doc_service=doc_service,
+        target_id=target_id,
+        old_logo_path=old_logo_path,
+        new_filename=unique_name,
+    )
 
     return SharedBusinessLogoUploadResponse(
         success=True,
@@ -506,15 +530,10 @@ async def delete_shared_business_logo(
     old_logo_path = (current_profile.get("logo_path") or "").strip()
 
     store.update_shared_business_logo(target_id, "")
-    if old_logo_path and "/shared-profile/logo/" in old_logo_path:
-        old_filename = old_logo_path.split("/")[-1]
-        if SHARED_LOGO_FILENAME_REGEX.match(old_filename):
-            clean_tenant = canonical_tenant_id(target_id)
-            logos_dir = (doc_service._resolve_tenant_dir(clean_tenant) / "logos").resolve()
-            old_file = (logos_dir / old_filename).resolve()
-            if old_file.is_file() and not old_file.is_symlink() and old_file.is_relative_to(logos_dir):
-                try:
-                    old_file.unlink()
-                except OSError:
-                    pass
+    _cleanup_superseded_shared_logo_file(
+        store=store,
+        doc_service=doc_service,
+        target_id=target_id,
+        old_logo_path=old_logo_path,
+    )
     return {"success": True, "logo_path": ""}

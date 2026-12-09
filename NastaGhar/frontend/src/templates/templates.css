@@ -41,7 +41,7 @@
   }
 }
 
-/* ─── Studio 70/30 Full-Screen Mobile-App Templates & Light Glassmorphism ── */
+/* ─── Studio Full-Bleed Backdrop + Compact Translucent Glass Overlay ─────── */
 .vt-page-container.vt-studio-template {
   padding: 0;
   justify-content: flex-start;
@@ -58,43 +58,55 @@
 }
 
 .vt-forced-mobile .vt-studio-stage {
-  min-height: 760px;
+  min-height: 660px;
 }
 
 .vt-initial-hero-layout {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   width: 100%;
   flex: 1 0 auto;
   position: relative;
+  overflow: hidden;
+}
+
+.vt-studio-template.vt-expanded .vt-initial-hero-layout {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  overflow: visible;
 }
 
 .vt-split70-hero {
   position: relative;
   width: 100%;
   overflow: hidden;
-  /* Occupies ~70% of mobile viewport (e.g. ~599px at 844px, ~568px at 800px) */
-  height: clamp(430px, 71dvh, 665px);
   flex-shrink: 0;
 }
 
-@media (max-width: 340px), (max-height: 735px) {
-  .vt-split70-hero {
-    height: clamp(395px, 67dvh, 520px);
-  }
+.vt-studio-template:not(.vt-expanded) .vt-split70-hero {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.vt-studio-template.vt-expanded .vt-split70-hero {
+  height: clamp(210px, 32dvh, 300px);
 }
 
 .vt-glass-panel {
   position: relative;
   z-index: 3;
-  flex: 1 0 auto;
-  margin-top: -36px;
-  border-top-left-radius: 28px;
-  border-top-right-radius: 28px;
-  padding: 14px 20px 12px;
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  box-shadow: 0 -10px 34px rgba(15, 10, 6, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  flex: 0 0 auto;
+  width: calc(100% - 24px);
+  margin: auto 12px 6px;
+  border-radius: 24px;
+  padding: 15px 18px 14px;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 14px 36px rgba(10, 8, 6, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.56);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -102,40 +114,61 @@
 }
 
 .vt-studio-template.vt-expanded .vt-glass-panel {
+  margin: -34px 12px 0;
+  padding-bottom: 14px;
+}
+
+.vt-glass-footer-outside {
+  position: relative;
+  z-index: 3;
   flex: 0 0 auto;
-  padding-bottom: 16px;
+  width: 100%;
+  padding: 2px 16px 10px;
+  text-align: center;
+  font-size: 0.68rem;
+  letter-spacing: 0.025em;
 }
 
 @media (max-width: 350px) {
   .vt-glass-panel {
-    margin-top: -28px;
-    border-top-left-radius: 24px;
-    border-top-right-radius: 24px;
-    padding: 12px 14px 10px;
+    width: calc(100% - 16px);
+    margin: auto 8px 4px;
+    border-radius: 20px;
+    padding: 12px 14px 12px;
+  }
+
+  .vt-studio-template.vt-expanded .vt-glass-panel {
+    margin: -28px 8px 0;
   }
 }
 
 @media (min-width: 840px) {
   .vt-page-container.vt-studio-template:not(.vt-forced-mobile) {
-    padding: 24px 20px 32px;
+    padding: 20px 20px 24px;
+    justify-content: center;
   }
 
   .vt-studio-template:not(.vt-forced-mobile) .vt-studio-stage {
-    max-width: 440px;
-    min-height: min(844px, calc(100dvh - 56px));
+    max-width: 430px;
+    min-height: min(740px, calc(100dvh - 48px));
     border-radius: 30px;
     border: 1px solid var(--vt-stage-border, rgba(0, 0, 0, 0.1));
     overflow: hidden;
     box-shadow: 0 28px 72px rgba(0, 0, 0, 0.28);
   }
 
-  .vt-studio-template:not(.vt-forced-mobile) .vt-split70-hero {
-    height: 550px;
+  .vt-studio-template.vt-expanded:not(.vt-forced-mobile) .vt-studio-stage {
+    min-height: auto;
+  }
+
+  .vt-studio-template.vt-expanded:not(.vt-forced-mobile) .vt-split70-hero {
+    height: 250px;
   }
 }
 
-.vt-forced-mobile .vt-split70-hero {
-  height: 495px;
+.vt-forced-mobile .vt-studio-template.vt-expanded .vt-split70-hero,
+.vt-forced-mobile.vt-expanded .vt-split70-hero {
+  height: 240px;
 }
 
 @keyframes vtStarPulse {

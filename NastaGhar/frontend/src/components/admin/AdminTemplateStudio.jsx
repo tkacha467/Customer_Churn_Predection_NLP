@@ -168,6 +168,8 @@ export default function AdminTemplateStudio({
   const [tagline, setTagline] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
+  const [failedLogoUrl, setFailedLogoUrl] = useState('');
+  const [failedCoverUrl, setFailedCoverUrl] = useState('');
   const [coverPosition, setCoverPosition] = useState('50% 50%');
   const [coverZoom, setCoverZoom] = useState(1.0);
   const [coverHeight, setCoverHeight] = useState('standard');
@@ -269,6 +271,8 @@ export default function AdminTemplateStudio({
     setTagline(branding.tagline || '');
     setLogoUrl(branding.logo_url || studio.shared_logo_url || '');
     setCoverImageUrl(branding.cover_image_url || '');
+    setFailedLogoUrl('');
+    setFailedCoverUrl('');
     setCoverPosition(branding.cover_position || '50% 50%');
     setCoverZoom(Number(branding.cover_zoom ?? 1.0) || 1.0);
     setCoverHeight(branding.cover_height || 'standard');
@@ -558,9 +562,11 @@ export default function AdminTemplateStudio({
       }
       if (isLogo) {
         setLogoUrl(data.url);
+        setFailedLogoUrl('');
         setShowLogo(true);
       } else {
         setCoverImageUrl(data.url);
+        setFailedCoverUrl('');
         setShowCoverImage(true);
         setCoverPosition('50% 50%');
         setCoverZoom(1.0);
@@ -646,8 +652,8 @@ export default function AdminTemplateStudio({
     },
     branding: {
       tagline,
-      logo_url: logoUrl,
-      cover_image_url: coverImageUrl,
+      logo_url: failedLogoUrl === logoUrl ? '' : logoUrl,
+      cover_image_url: failedCoverUrl === coverImageUrl ? '' : coverImageUrl,
       cover_position: coverPosition,
       cover_zoom: coverZoom,
       cover_height: coverHeight,
@@ -684,10 +690,11 @@ export default function AdminTemplateStudio({
     },
   }), [
     businessId, businessName, currentClient, currentCategoryObj, googleReviewUrl, selectedCategory,
-    selectedTemplateId, designDirection, tagline, logoUrl, coverImageUrl, coverPosition, coverZoom,
-    coverHeight, showLogo, showCoverImage, badgeText, primaryColor, secondaryColor, backgroundColor,
-    cardSurfaceColor, textColor, buttonColor, borderColor, headingFontKey, bodyFontKey,
-    layoutVariant, headerStyle, ratingStyle, topicStyle, buttonStyle, buttonShape, cardDensity,
+    selectedTemplateId, designDirection, tagline, logoUrl, failedLogoUrl, coverImageUrl, failedCoverUrl,
+    coverPosition, coverZoom, coverHeight, showLogo, showCoverImage, badgeText, primaryColor,
+    secondaryColor, backgroundColor, cardSurfaceColor, textColor, buttonColor, borderColor,
+    headingFontKey, bodyFontKey, layoutVariant, headerStyle, ratingStyle, topicStyle,
+    buttonStyle, buttonShape, cardDensity,
   ]);
 
   const previewJourneyState = useMemo(() => {
@@ -1053,11 +1060,12 @@ export default function AdminTemplateStudio({
                         padding: '4px',
                       }}
                     >
-                      {logoUrl ? (
+                      {logoUrl && failedLogoUrl !== logoUrl ? (
                         <img
                           src={logoUrl}
                           alt="Client logo preview"
                           data-testid="studio-uploaded-logo-preview"
+                          onError={() => setFailedLogoUrl(logoUrl)}
                           style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain' }}
                         />
                       ) : (
@@ -1069,6 +1077,11 @@ export default function AdminTemplateStudio({
                       <div style={{ fontSize: '13px', color: '#718078', lineHeight: 1.45 }}>
                         PNG, JPG, JPEG, or WebP (up to 5 MiB; large files auto-optimized). Aspect ratio preserved cleanly without distortion.
                       </div>
+                      {logoUrl && failedLogoUrl === logoUrl && (
+                        <div style={{ fontSize: '12px', color: '#B45309', marginTop: '4px', fontWeight: 600 }}>
+                          Stored logo asset could not be loaded — displaying fallback emblem until replaced or removed.
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1126,11 +1139,12 @@ export default function AdminTemplateStudio({
                         color: '#718078',
                       }}
                     >
-                      {coverImageUrl ? (
+                      {coverImageUrl && failedCoverUrl !== coverImageUrl ? (
                         <img
                           src={coverImageUrl}
                           alt="Cover photograph preview"
                           data-testid="studio-uploaded-cover-preview"
+                          onError={() => setFailedCoverUrl(coverImageUrl)}
                           style={{
                             width: '100%',
                             height: '100%',

@@ -39,6 +39,7 @@ export default function AdminBusinessAppearance({
   const [backgroundPreset, setBackgroundPreset] = useState('default_navy');
   const [overlayOpacity, setOverlayOpacity] = useState(0.75);
   const [coverImagePath, setCoverImagePath] = useState('');
+  const [failedLogoUrl, setFailedLogoUrl] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -486,10 +487,11 @@ export default function AdminBusinessAppearance({
             </div>
 
             <div style={{ padding: '24px 16px', textAlign: 'center', color: '#FFFFFF', ...previewHeaderStyle }}>
-              {safeLogoUrl ? (
+              {safeLogoUrl && failedLogoUrl !== safeLogoUrl ? (
                 <img
                   src={safeLogoUrl}
                   alt="Tenant logo"
+                  onError={() => setFailedLogoUrl(safeLogoUrl)}
                   style={{
                     width: '64px',
                     height: '64px',

@@ -17,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.core.auth.auth import (
+    ADMIN_COOKIE,
     OWNER_COOKIE,
     SESSION_TTL_SECONDS,
     _login_attempts,
@@ -814,3 +815,177 @@ def test_cover_upload_accepts_large_6mib_image_and_rejects_over_20mib_with_413(s
     res_413 = _req_with_cookies(client, 'post', "/api/platform/businesses/biz_cafe_1/studio/cover-image", files={"file": ("huge_cover.png", oversized_payload, "image/png")}, cookies=admin)
     assert res_413.status_code == 413
     assert "20 MiB" in res_413.json()["detail"]
+
+
+def test_admin_cookie_draft_studio_logo_and_cover_retrieval_and_dual_session_isolation(studio_env):
+    """
+    Root-cause regression test for studio asset 404s in Admin Preview:
+    Admin login sets ADMIN_COOKIE (nasta_admin_session), NOT OWNER_COOKIE.
+    GET /api/businesses/{id}/studio/logo/{file} & cover-image/{file} must recognize ADMIN_COOKIE
+    for unpublished draft assets even when paired with an ordinary owner's OWNER_COOKIE,
+    while keeping unpublished drafts hidden (404) from non-admin callers and missing files 404.
+    """
+    client = TestClient(app)
+
+    # Real /api/auth/login flow with session_scope="admin"
+    login_res = client.post(
+        "/api/auth/login",
+        json={
+            "email": "superadmin@vajra.ai",
+            "password": "SuperAdminPass!2026",
+            "session_scope": "admin",
+        },
+    )
+    assert login_res.status_code == 200
+    assert ADMIN_COOKIE in login_res.cookies
+    real_admin_cookie = login_res.cookies[ADMIN_COOKIE]
+
+    admin_only = {ADMIN_COOKIE: real_admin_cookie}
+    owner_only = {OWNER_COOKIE: studio_env["owner1_cookie"]}
+    dual_cookies = {OWNER_COOKIE: studio_env["owner1_cookie"], ADMIN_COOKIE: real_admin_cookie}
+
+    png_logo = _make_valid_png(128, 128, (27, 67, 50, 255))
+    png_cover = _make_valid_png(320, 160, (120, 60, 20, 255))
+
+    up_logo = _req_with_cookies(
+        client,
+        "post",
+        "/api/platform/businesses/biz_cafe_1/studio/logo",
+        files={"file": ("admin_draft_logo.png", png_logo, "image/png")},
+        cookies=admin_only,
+    )
+    assert up_logo.status_code == 200
+    logo_url = up_logo.json()["url"]
+    assert "slogo_biz_cafe_1_" in logo_url
+
+    up_cover = _req_with_cookies(
+        client,
+        "post",
+        "/api/platform/businesses/biz_cafe_1/studio/cover-image",
+        files={"file": ("admin_draft_cover.png", png_cover, "image/png")},
+        cookies=admin_only,
+    )
+    assert up_cover.status_code == 200
+    cover_url = up_cover.json()["url"]
+
+    # Admin using ADMIN_COOKIE only OR dual browser cookies can preview unpublished draft assets (200 OK)
+    assert _req_with_cookies(client, "get", logo_url, cookies=admin_only).status_code == 200
+    assert _req_with_cookies(client, "get", logo_url, cookies=dual_cookies).status_code == 200
+    assert _req_with_cookies(client, "get", cover_url, cookies=admin_only).status_code == 200
+    assert _req_with_cookies(client, "get", cover_url, cookies=dual_cookies).status_code == 200
+
+    # Anonymous and non-admin owner must still receive 404 for unpublished drafts
+    assert client.get(logo_url).status_code == 404
+    assert _req_with_cookies(client, "get", logo_url, cookies=owner_only).status_code == 404
+    assert _req_with_cookies(client, "get", cover_url, cookies=owner_only).status_code == 404
+
+    # Missing file on disk still returns genuine 404 even for authenticated admin
+    missing_url = logo_url.rsplit("/", 1)[0] + "/slogo_biz_cafe_1_deadbeef1234_1796700000_abcd1234.png"
+    assert _req_with_cookies(client, "get", missing_url, cookies=admin_only).status_code == 404
+
+
+def test_shared_logo_replacement_preserves_file_referenced_by_published_studio(studio_env):
+    """
+    Regression test: Replacing or deleting Shared Business Logo must not unlink a logo file
+    that is still referenced in Product A Review Studio's published or draft configuration.
+    """
+    client = TestClient(app)
+    owner_cookies = {OWNER_COOKIE: studio_env["owner1_cookie"]}
+    admin_cookies = {ADMIN_COOKIE: studio_env["admin_cookie"]}
+
+    png1 = _make_valid_png(128, 128, (20, 80, 50, 255))
+    png2 = _make_valid_png(128, 128, (180, 70, 20, 255))
+
+    up1 = _req_with_cookies(
+        client,
+        "post",
+        "/api/businesses/biz_cafe_1/shared-profile/logo",
+        files={"file": ("shared_v1.png", png1, "image/png")},
+        cookies=owner_cookies,
+    )
+    assert up1.status_code == 200
+    logo1_url = up1.json()["logo_path"]
+
+    # Admin publishes studio capturing logo1_url in published_config_json
+    pub_res = _req_with_cookies(
+        client,
+        "post",
+        "/api/platform/businesses/biz_cafe_1/studio/publish",
+        json={"category_slug": "cafe", "template_id": "cafe_modern_bakery", "config": {}},
+        cookies=admin_cookies,
+    )
+    assert pub_res.status_code == 200
+    assert pub_res.json()["studio"]["published_config"]["branding"]["logo_url"] == logo1_url
+
+    # Owner replaces shared logo with logo2 -> logo1 file MUST remain accessible for published review UI
+    up2 = _req_with_cookies(
+        client,
+        "post",
+        "/api/businesses/biz_cafe_1/shared-profile/logo",
+        files={"file": ("shared_v2.png", png2, "image/png")},
+        cookies=owner_cookies,
+    )
+    assert up2.status_code == 200
+    logo2_url = up2.json()["logo_path"]
+    assert logo2_url != logo1_url
+    assert client.get(logo1_url).status_code == 200
+    assert client.get(logo2_url).status_code == 200
+
+    # Once Studio republishes with logo2, deleting shared logo no longer holds logo2 hostage,
+    # Wait: published still points to logo2 until changed; verify published link stays 200 even on DELETE
+    pub2 = _req_with_cookies(
+        client,
+        "post",
+        "/api/platform/businesses/biz_cafe_1/studio/publish",
+        json={
+            "category_slug": "cafe",
+            "template_id": "cafe_modern_bakery",
+            "config": {"branding": {"logo_url": logo2_url}},
+        },
+        cookies=admin_cookies,
+    )
+    assert pub2.status_code == 200
+
+    del_res = _req_with_cookies(
+        client,
+        "delete",
+        "/api/businesses/biz_cafe_1/shared-profile/logo",
+        cookies=owner_cookies,
+    )
+    assert del_res.status_code == 200
+    assert client.get(logo2_url).status_code == 200
+
+
+def test_brand_image_upload_preserves_old_image_on_db_error(studio_env, monkeypatch):
+    """Regression: save_tenant_brand_image must not delete old image before DB update succeeds."""
+    client = TestClient(app)
+    owner_cookies = {OWNER_COOKIE: studio_env["owner1_cookie"]}
+    png1 = _make_valid_png(96, 96, (10, 40, 120, 255))
+    png2 = _make_valid_png(96, 96, (200, 100, 20, 255))
+
+    up1 = _req_with_cookies(
+        client,
+        "post",
+        "/api/businesses/biz_cafe_1/images",
+        data={"image_type": "logo"},
+        files={"file": ("card_v1.png", png1, "image/png")},
+        cookies=owner_cookies,
+    )
+    assert up1.status_code == 200
+    img1_url = up1.json()["image_url"]
+    assert client.get(img1_url).status_code == 200
+
+    def _fail_upsert(*_args, **_kwargs):
+        raise RuntimeError("Simulated DB failure")
+
+    monkeypatch.setattr(studio_env["store"], "upsert_business_profile", _fail_upsert)
+    up2 = _req_with_cookies(
+        client,
+        "post",
+        "/api/businesses/biz_cafe_1/images",
+        data={"image_type": "logo"},
+        files={"file": ("card_v2.png", png2, "image/png")},
+        cookies=owner_cookies,
+    )
+    assert up2.status_code == 500
+    assert client.get(img1_url).status_code == 200

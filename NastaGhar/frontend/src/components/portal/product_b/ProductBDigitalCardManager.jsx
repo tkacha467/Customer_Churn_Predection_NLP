@@ -133,6 +133,7 @@ export function ProductBDigitalCardManager({
   const [qrGatewayUrl, setQrGatewayUrl] = useState('');
   const [qrServiceError, setQrServiceError] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [failedLogoUrl, setFailedLogoUrl] = useState('');
 
   // UI feedback
   const [isLoading, setIsLoading] = useState(true);
@@ -1293,10 +1294,11 @@ export function ProductBDigitalCardManager({
           </div>
 
           <div style={{ padding: '20px 16px', textAlign: 'center', color: '#FFFFFF', ...previewHeaderStyle }}>
-            {previewLogoUrl ? (
+            {previewLogoUrl && failedLogoUrl !== previewLogoUrl ? (
               <img
                 src={previewLogoUrl}
                 alt="Business logo"
+                onError={() => setFailedLogoUrl(previewLogoUrl)}
                 style={{
                   width: '64px',
                   height: '64px',

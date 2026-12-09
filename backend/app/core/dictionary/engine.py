@@ -347,12 +347,111 @@ def evaluate_category_coverage(
     }
 
 
-def _select_emojis(rating: int, aspects: List[str], preference: str, industry_id: str) -> str:
-    """Strict rating calibration: zero positive or playful emojis on 1-star (and 2-star unless noted)."""
-    if preference == "none" or rating <= 2:
-        return ""
-    from backend.app.api.prompts import pick_tasteful_emojis
-    return pick_tasteful_emojis(rating, aspects, preference=preference, industry_id=industry_id)
+def _find_protected_spans(text: str, protected_phrases: List[str]) -> List[tuple[int, int]]:
+    """Locate character intervals of protected names/topics so inline emojis never split them."""
+    spans: List[tuple[int, int]] = []
+    low = text.lower()
+    for phrase in protected_phrases:
+        p = (phrase or "").strip().lower()
+        if len(p) < 2:
+            continue
+        start = 0
+        while True:
+            idx = low.find(p, start)
+            if idx == -1:
+                break
+            spans.append((idx, idx + len(p)))
+            start = idx + len(p)
+    return spans
+
+
+def _is_inside_protected(idx: int, spans: List[tuple[int, int]]) -> bool:
+    return any(s < idx < e for s, e in spans)
+
+
+def _insert_emoji_slot(
+    text: str,
+    emoji: str,
+    slot: str,
+    protected_phrases: List[str],
+) -> str:
+    """
+    Places a single emoji cleanly in a specified natural position ('prefix', 'mid',
+    'after_sentence_1', 'after_sentence_2', or 'end') without splitting entities
+    or placing emojis adjacent to each other.
+    """
+    clean = (text or "").strip()
+    em = (emoji or "").strip()
+    if not clean or not em or em in clean:
+        return clean
+
+    spans = _find_protected_spans(clean, protected_phrases)
+
+    if slot == "prefix":
+        return f"{em} {clean}"
+
+    if slot in ("after_sentence_1", "after_sentence_2"):
+        sent_breaks = [
+            m for m in re.finditer(r"(?<=[.!?])\s+(?=[A-Za-z0-9\"'(])", clean)
+            if not _is_inside_protected(m.start(), spans)
+        ]
+        target_idx = 1 if slot == "after_sentence_2" else 0
+        if len(sent_breaks) > target_idx:
+            brk = sent_breaks[target_idx]
+            left = clean[:brk.start()].rstrip()
+            right = clean[brk.end():].lstrip()
+            if left and right and not left.endswith(em) and left[-1] in ".!?":
+                return f"{left} {em} {right}"
+
+    if slot == "mid":
+        # Prefer placing naturally before clause-level transitions outside topic/business spans
+        for conj_match in re.finditer(r"\s+(?:which|that|making|so)\s+", clean, re.IGNORECASE):
+            pos = conj_match.start()
+            if pos >= 20 and not _is_inside_protected(pos, spans):
+                left = clean[:pos].rstrip()
+                right = clean[pos:].lstrip()
+                if left and right and left[-1].isalnum():
+                    return f"{left} {em} {right}"
+        for conj_match in re.finditer(r"\s+(?:and|aur|ane)\s+", clean, re.IGNORECASE):
+            pos = conj_match.start()
+            if pos >= 26 and not _is_inside_protected(pos, spans):
+                left = clean[:pos].rstrip()
+                right = clean[pos:].lstrip()
+                if left and right and left[-1].isalnum():
+                    return f"{left} {em} {right}"
+        # Secondary mid target: after first sentence if multiple sentences exist
+        sent_breaks = [
+            m for m in re.finditer(r"(?<=[.!?])\s+(?=[A-Za-z0-9\"'(])", clean)
+            if not _is_inside_protected(m.start(), spans)
+        ]
+        if sent_breaks:
+            brk = sent_breaks[0]
+            return f"{clean[:brk.start()].rstrip()} {em} {clean[brk.end():].lstrip()}"
+
+    return f"{clean} {em}"
+
+
+def _apply_emoji_plan(
+    text: str,
+    emojis: List[str],
+    positions: List[str],
+    protected_phrases: List[str],
+) -> str:
+    """Applies a list of contextual emojis into distinct, non-adjacent positions."""
+    out = (text or "").strip()
+    if not out or not emojis:
+        return out
+    used_slots: set[str] = set()
+    # Apply trailing placements first or re-locate safely using fresh protected spans each pass
+    for em, pos in zip(emojis, positions):
+        slot = pos
+        if slot in used_slots:
+            slot = "end" if "end" not in used_slots else "after_sentence_1"
+        updated = _insert_emoji_slot(out, em, slot, protected_phrases)
+        if updated != out:
+            out = updated
+            used_slots.add(slot)
+    return re.sub(r" {2,}", " ", out).strip()
 
 
 def compose_dictionary_ideas(
@@ -364,10 +463,12 @@ def compose_dictionary_ideas(
     category: Optional[str] = None,
     industry_id: Optional[str] = None,
     effective_topics: Optional[List[str]] = None,
+    variation_seed: int = 0,
 ) -> List[Dict[str, str]]:
     """
     Generates 3 genuinely distinct, zero-fabrication review ideas calibrated to
-    Short (10-18w), Medium (20-30w), and Detailed (35-50w) lengths in English or Romanized HI/GU.
+    Short (10-18w), Medium (20-30w), and Detailed (35-50w) lengths in English or Romanized HI/GU
+    with contextual, non-repeating emoji selection and natural varied placement.
     """
     r = _clamp_rating(rating)
     lang, supported_lang = normalize_language_with_status(language)
@@ -376,6 +477,7 @@ def compose_dictionary_ideas(
     is_restaurant = (ind_id == "restaurant")
 
     clean_aspects = deduplicate_aspects(aspects)
+    localized_aspects = [localize_topic(a, lang) for a in clean_aspects]
     topic_primary, topic_secondary = _split_topics_for_clauses(clean_aspects, lang)
     all_topics_str = _format_topics(clean_aspects, lang, is_restaurant)
     clean_note = _sanitize_note(user_note)
@@ -386,19 +488,23 @@ def compose_dictionary_ideas(
     extra_clauses = ADDITIONAL_TOPIC_CLAUSES[r][lang]
     closings = RATING_CLOSINGS[r][lang]
 
-    if lang == "gujarati":
-        focuses = ("Short & Natural", "Medium & Expressive", "Detailed & Personal")
-    elif lang == "hindi":
-        focuses = ("Short & Natural", "Medium & Expressive", "Detailed & Personal")
-    else:
-        focuses = ("Short & Natural", "Medium & Expressive", "Detailed & Personal")
+    focuses = ("Short & Natural", "Medium & Expressive", "Detailed & Personal")
 
-    seed_bytes = hashlib.sha256(f"{ind_id}|{category or ''}|{all_topics_str}|{r}|{b_name}".encode("utf-8")).digest()
-    base_idx = seed_bytes[0]
+    seed_bytes = hashlib.sha256(
+        f"{ind_id}|{category or ''}|{'|'.join(sorted(a.lower() for a in clean_aspects))}|{r}|{b_name}|{variation_seed}".encode("utf-8")
+    ).digest()
+    base_idx = seed_bytes[0] + int(variation_seed or 0)
 
-    emojis_opt1 = _select_emojis(r, clean_aspects, "single", ind_id)
-    emojis_opt2 = _select_emojis(r, clean_aspects, "light", ind_id)
+    from backend.app.api.prompts import select_varied_emoji_plan
+    emoji_plan = select_varied_emoji_plan(
+        rating=r,
+        aspects=clean_aspects,
+        user_note=clean_note,
+        industry_id=ind_id,
+        seed=int(variation_seed or 0),
+    )
     v_alt = alt_visit if alt_visit else visit_noun
+    protected_phrases = [b_name, all_topics_str, topic_primary, topic_secondary, *clean_aspects, *localized_aspects, clean_note]
 
     # ─── OPTION 1: SHORT & NATURAL (~10–18 words, single concise sentence) ──────
     if lang == "gujarati":
@@ -461,7 +567,12 @@ def compose_dictionary_ideas(
 
     if clean_note and len(clean_aspects) <= 1:
         idea_1_text = f"{idea_1_text}{note_fragment}"
-    idea_1_text = f"{idea_1_text}{emojis_opt1}".strip()
+    idea_1_text = _apply_emoji_plan(
+        idea_1_text,
+        emoji_plan["ideas"][0],
+        emoji_plan["positions"][0],
+        protected_phrases,
+    )
 
     # ─── OPTION 2: MEDIUM & EXPRESSIVE (~20–30 words, 1–2 natural sentences) ────
     open_2 = openings[(base_idx + 1) % len(openings)].format(biz=b_name, visit=v_alt)
@@ -469,9 +580,9 @@ def compose_dictionary_ideas(
     if topic_primary:
         t_part_2 = topic_clauses[(base_idx + 1) % len(topic_clauses)].format(topic=topic_primary)
         sec_2 = f" {extra_clauses[(base_idx + 1) % len(extra_clauses)].format(topic=topic_secondary)}" if topic_secondary else ""
-        idea_2_text = f"{open_2} {t_part_2}{sec_2}{note_fragment} {close_2}{emojis_opt2}".strip()
+        idea_2_text = f"{open_2} {t_part_2}{sec_2}{note_fragment} {close_2}".strip()
     elif clean_note:
-        idea_2_text = f"{open_2}{note_fragment} {close_2}{emojis_opt2}".strip()
+        idea_2_text = f"{open_2}{note_fragment} {close_2}".strip()
     else:
         if lang == "gujarati":
             med_mid = {
@@ -497,7 +608,13 @@ def compose_dictionary_ideas(
                 2: "Closer attention to {aspect_def} would make a meaningful difference next visit.",
                 1: "Basic standards around {aspect_def} clearly fell short and need prompt attention.",
             }[r].format(aspect_def=default_aspects_phrase)
-        idea_2_text = f"{open_2} {med_mid} {close_2}{emojis_opt2}".strip()
+        idea_2_text = f"{open_2} {med_mid} {close_2}".strip()
+    idea_2_text = _apply_emoji_plan(
+        idea_2_text,
+        emoji_plan["ideas"][1],
+        emoji_plan["positions"][1],
+        protected_phrases,
+    )
 
     # ─── OPTION 3: DETAILED & PERSONAL (~35–50 words, 2–3 expressive sentences) ─
     open_3 = openings[(base_idx + 2) % len(openings)].format(biz=b_name, visit=visit_noun)
@@ -527,7 +644,7 @@ def compose_dictionary_ideas(
                 2: "From my perspective, the {topic} fell short of what I expected during this {visit}.{sec} With better focus and consistency from the team, future visits could go much better.",
                 1: "Specifically, my experience with the {topic} during this {visit} left a lot to be desired.{sec} Essential basics were missed today, and immediate improvements are clearly needed.",
             }[r].format(topic=topic_primary, visit=v_alt, sec=sec_clause_3)
-        idea_3_text = f"{open_3} {pers_mid}{note_fragment}{emojis_opt1}".strip()
+        idea_3_text = f"{open_3} {pers_mid}{note_fragment}".strip()
     else:
         if lang == "gujarati":
             pers_empty = {
@@ -553,7 +670,14 @@ def compose_dictionary_ideas(
                 2: "My recent {visit} felt underwhelming compared to expectations, with noticeable gaps that dampened the experience.{note} Addressing the basics consistently would make a big difference for guests.",
                 1: "Unfortunately today's {visit} fell well short across the board and left me quite dissatisfied.{note} Meaningful changes are needed quickly so future guests receive a much better experience.",
             }[r].format(visit=v_alt, note=note_fragment)
-        idea_3_text = f"{open_3} {pers_empty}{emojis_opt1}".strip()
+        idea_3_text = f"{open_3} {pers_empty}".strip()
+
+    idea_3_text = _apply_emoji_plan(
+        idea_3_text,
+        emoji_plan["ideas"][2],
+        emoji_plan["positions"][2],
+        protected_phrases,
+    )
 
     return [
         {"id": "idea_1", "focus": focuses[0], "text": idea_1_text, "language_fallback": not supported_lang},
@@ -590,11 +714,12 @@ def compose_dictionary_review(
     is_restaurant = (ind_id == "restaurant")
 
     clean_aspects = deduplicate_aspects(aspects)
+    localized_aspects = [localize_topic(a, lang) for a in clean_aspects]
     topic_primary, topic_secondary = _split_topics_for_clauses(clean_aspects, lang)
     topic_str = _format_topics(clean_aspects, lang, is_restaurant)
     clean_note = _sanitize_note(user_note)
     note_fragment = f" {clean_note.rstrip('.!')}." if clean_note else ""
-    emojis = _select_emojis(r, clean_aspects, emoji_preference, ind_id)
+    protected_phrases = [b_name, topic_str, topic_primary, topic_secondary, *clean_aspects, *localized_aspects, clean_note]
 
     openings = RATING_OPENINGS[r][lang]
     topic_clauses = TOPIC_CLAUSES[r][lang]
@@ -615,6 +740,20 @@ def compose_dictionary_review(
     else:
         tone_offset = {"natural": 0, "casual": 1, "professional": 2, "short": 0, "detailed": 1}.get(norm_tone, 0)
         v_idx = tone_offset
+
+    from backend.app.api.prompts import select_varied_emoji_plan
+    draft_plan = select_varied_emoji_plan(
+        rating=r,
+        aspects=clean_aspects,
+        user_note=clean_note,
+        industry_id=ind_id,
+        seed=v_idx,
+        preference=emoji_preference,
+    )
+    slot_idx = 0 if norm_len == "short" else (2 if norm_len == "detailed" else 1)
+    draft_emojis = draft_plan["draft"] if norm_len != "short" else draft_plan["draft"][:1]
+    draft_positions = draft_plan["positions"][slot_idx][:len(draft_emojis)] or ["end"]
+    trailing_emoji_suffix = (" " + draft_emojis[-1]) if draft_emojis else ""
 
     # Assemble candidate drafts and ensure regeneration avoids identical duplication of selected_idea
     prev_clean = (selected_idea or "").strip()
@@ -653,8 +792,7 @@ def compose_dictionary_review(
             parts.append(closing)
 
         candidate = " ".join(p.strip() for p in parts if p and p.strip()).strip()
-        if emojis and not candidate.endswith(emojis.strip()):
-            candidate = f"{candidate}{emojis}"
+        candidate = _apply_emoji_plan(candidate, draft_emojis, draft_positions, protected_phrases)
 
         if not prev_clean or candidate != prev_clean or offset == len(openings) - 1:
             chosen_draft = candidate
@@ -664,7 +802,7 @@ def compose_dictionary_review(
     # If customer passed custom edited draft via `selected_idea` and explicitly also added a new `user_note`
     if prev_clean and prev_clean == chosen_draft and clean_note and clean_note.lower() not in prev_clean.lower():
         sep = " — " if lang == "english" else " "
-        chosen_draft = f"{prev_clean.rstrip('.! ')}{sep}{clean_note.rstrip('.!')}.{emojis}"
+        chosen_draft = f"{prev_clean.rstrip('.! ')}{sep}{clean_note.rstrip('.!')}.{trailing_emoji_suffix}"
 
     # Safety character bound scales sensibly when up to 20 categories are selected
     char_limit = 2000 if len(clean_aspects) <= 10 else 3000

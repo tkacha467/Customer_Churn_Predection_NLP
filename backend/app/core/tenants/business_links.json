@@ -19,8 +19,7 @@
     "primary_accent": "#f97316",
     "industry_id": "restaurant",
     "entitlements": [
-      "review_manager",
-      "digital_card"
+      "review_manager"
     ]
   },
   "nasta_ghar": {
