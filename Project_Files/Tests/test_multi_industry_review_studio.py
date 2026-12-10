@@ -258,10 +258,10 @@ def test_catalog_contains_15_categories_and_3_distinct_templates_each(studio_env
         layouts = {t["config"]["layout"]["layout_variant"] for t in cat_tpls}
         assert len(layouts) == 3, f"Templates in {cat_slug} do not differ in layout architecture: {layouts}"
 
-    # Verify frontend registry registers all 45 template slugs
-    registry_text = Path("NastaGhar/frontend/src/templates/registry.js").read_text(encoding="utf-8")
-    for tpl in STUDIO_TEMPLATES:
-        assert f"'{tpl['id']}'" in registry_text, f"Template '{tpl['id']}' missing from frontend registry.js"
+    # Verify frontend TemplateRenderer mounts DynamicStudioTemplate universally without legacy registry
+    renderer_text = Path("NastaGhar/frontend/src/templates/TemplateRenderer.jsx").read_text(encoding="utf-8")
+    assert "DynamicStudioTemplate" in renderer_text
+    assert not Path("NastaGhar/frontend/src/templates/registry.js").exists()
 
 
 def test_dynamic_extensibility_without_code_changes(studio_env):

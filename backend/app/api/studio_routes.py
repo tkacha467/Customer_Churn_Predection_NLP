@@ -254,10 +254,30 @@ class StudioBrandingPayload(BaseModel):
 class StudioCustomizationPayload(BaseModel):
     business_name: Optional[str] = Field(default=None, min_length=1, max_length=120)
     google_review_url: Optional[str] = Field(default=None, max_length=500)
+    default_language: Optional[str] = Field(default=None, max_length=20)
     branding: Optional[StudioBrandingPayload] = None
     theme: Optional[StudioThemePayload] = None
     layout: Optional[StudioLayoutPayload] = None
     topics: Optional[List[Any]] = Field(default=None, max_length=20)
+
+    @field_validator("default_language")
+    @classmethod
+    def check_default_language(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or not str(v).strip():
+            return None
+        cleaned = str(v).strip().lower()
+        mapping = {
+            "auto": "auto",
+            "en": "english",
+            "english": "english",
+            "hi": "hindi",
+            "hindi": "hindi",
+            "gu": "gujarati",
+            "gujarati": "gujarati",
+        }
+        if cleaned not in mapping:
+            raise ValueError(f"Unsupported default_language '{v}'. Expected auto, english, hindi, or gujarati.")
+        return mapping[cleaned]
 
     @field_validator("google_review_url")
     @classmethod

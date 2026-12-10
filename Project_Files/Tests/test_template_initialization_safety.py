@@ -219,8 +219,8 @@ def test_template_initialization_in_test_env(tmp_path, monkeypatch):
         for expected_tbl in TEMPLATE_SCHEMA_CONTRACT.keys():
             assert expected_tbl in tables
 
-        ind_count = conn.execute("SELECT COUNT(*) FROM industries").fetchone()[0]
-        assert ind_count >= 4
+        cfg_count = conn.execute("SELECT COUNT(*) FROM business_configurations WHERE business_id = 'default_business'").fetchone()[0]
+        assert cfg_count == 1
 
 
 def test_template_initialization_in_dev_env(tmp_path, monkeypatch):

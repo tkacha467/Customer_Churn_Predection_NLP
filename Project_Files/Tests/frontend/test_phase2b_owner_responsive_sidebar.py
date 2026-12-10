@@ -95,29 +95,30 @@ def test_responsive_css_and_drawer_rules():
     assert "@media (max-width: 640px)" in content
 
 
-def test_platform_admin_template_assignment_and_customer_review_api():
-    """Verify Platform Admin template assignment workflow and customer review experience work correctly."""
+def test_platform_admin_studio_publish_and_customer_review_api():
+    """Verify Platform Admin Template Studio publish workflow and customer review experience work correctly."""
     client = TestClient(app)
 
     # Login as admin/owner
     login_resp = client.post("/api/auth/login", json={"email": "owner@nastaghar.com", "password": "Owner123!"})
     assert login_resp.status_code == 200
 
-    # 1. Platform admin assigns template
-    assign_resp = client.post(
-        "/api/platform/businesses/default_business/assign-template",
+    # 1. Platform admin publishes Template Studio configuration
+    pub_resp = client.post(
+        "/api/platform/businesses/default_business/studio/publish",
         json={
-            "template_id": "tpl_restaurant_classic"
+            "category_slug": "restaurant",
+            "template_id": "restaurant_modern_urban",
         }
     )
-    assert assign_resp.status_code == 200, f"Assignment failed: {assign_resp.text}"
-    assign_data = assign_resp.json()
-    assert assign_data.get("status") == "success"
+    assert pub_resp.status_code == 200, f"Studio publish failed: {pub_resp.text}"
+    pub_data = pub_resp.json()
+    assert pub_data.get("status") == "success"
 
-    # 2. Customer review public config resolves template
+    # 2. Customer review public config resolves Studio template
     review_resp = client.get("/api/public/businesses/default_business/config")
     assert review_resp.status_code == 200, f"Review config failed: {review_resp.text}"
     review_data = review_resp.json()
     assert review_data.get("businessId") == "default_business"
-    assert "template" in review_data
+    assert review_data.get("template", {}).get("is_studio_template") is True
     assert "topics" in review_data

@@ -2,6 +2,12 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch } from '../../lib/api';
 import TemplateRenderer from '../../templates/TemplateRenderer';
 import {
+  UI_STRINGS,
+  getLocalizedTopic,
+  getFallbackIdeas,
+  getStyleLabel,
+} from '../CustomerReview';
+import {
   AdminCard,
   AdminButton,
   AdminInput,
@@ -198,8 +204,10 @@ export default function AdminTemplateStudio({
   const [designDirection, setDesignDirection] = useState('classic');
   const [badgeText, setBadgeText] = useState('Signature Experience');
 
-  // Google Review Destination & Topics
+  // Google Review Destination, Language & Topics
   const [googleReviewUrl, setGoogleReviewUrl] = useState('');
+  const [defaultLanguage, setDefaultLanguage] = useState('auto');
+  const [previewLanguage, setPreviewLanguage] = useState('english');
   const [urlValidation, setUrlValidation] = useState({ tested: false, valid: false, message: '' });
   const [topics, setTopics] = useState(
     DEFAULT_TOPICS_BY_INDUSTRY.map((label) => ({ label, icon: '✨' }))
@@ -306,6 +314,11 @@ export default function AdminTemplateStudio({
     } else {
       setGoogleReviewUrl('');
       setUrlValidation({ tested: false, valid: false, message: '' });
+    }
+    const cfgLang = cfg.default_language || 'auto';
+    setDefaultLanguage(cfgLang);
+    if (cfgLang !== 'auto') {
+      setPreviewLanguage(cfgLang);
     }
 
     if (Array.isArray(cfg.topics) && cfg.topics.length > 0) {
@@ -433,6 +446,7 @@ export default function AdminTemplateStudio({
     config: {
       business_name: businessName.trim() || currentClient?.business_name || 'Business Name',
       google_review_url: googleReviewUrl.trim(),
+      default_language: defaultLanguage,
       branding: {
         tagline: tagline.trim(),
         logo_url: logoUrl,
@@ -698,14 +712,23 @@ export default function AdminTemplateStudio({
   ]);
 
   const previewJourneyState = useMemo(() => {
-    const ratingTexts = {
+    const activePrevLang = previewLanguage || (defaultLanguage !== 'auto' ? defaultLanguage : 'english');
+    const prevT = UI_STRINGS[activePrevLang] || UI_STRINGS.english;
+    const ratingTexts = prevT.ratings || {
       5: { text: 'Loved it!', emoji: '🤩' },
       4: { text: 'Really good', emoji: '😊' },
       3: { text: 'It was okay', emoji: '🙂' },
       2: { text: 'Disappointed', emoji: '😕' },
       1: { text: 'Not good', emoji: '😞' },
     };
-    const activeTopicsStr = previewSelectedTopics.slice(0, 2).join(' and ') || 'the experience';
+    const localizedFallbackIdeas = getFallbackIdeas(
+      previewRating,
+      previewNote,
+      activePrevLang,
+      businessName || 'this place',
+      previewSelectedTopics,
+      currentCategoryObj?.canonical_industry_id || 'restaurant'
+    );
     return {
       rating: previewRating,
       setRating: setPreviewRating,
@@ -721,38 +744,21 @@ export default function AdminTemplateStudio({
       },
       personalNote: previewNote,
       setPersonalNote: setPreviewNote,
-      ideas: [
-        {
-          id: 'prev-1',
-          focus: 'Short & Natural',
-          text: `Great visit to ${businessName || 'this place'}! Really appreciated ${activeTopicsStr}.${previewNote ? ` ${previewNote}` : ''} 😊`,
-        },
-        {
-          id: 'prev-2',
-          focus: 'Detailed & Expressive',
-          text: `Had a wonderful experience at ${businessName || 'this business'}. Standout highlights were ${activeTopicsStr}. Would happily recommend! ✨`,
-        },
-      ],
-      selectedIdeaId: 'prev-1',
+      ideas: localizedFallbackIdeas,
+      selectedIdeaId: localizedFallbackIdeas[0]?.id || 'opt1',
       onSelectIdea: () => showNotice('success', 'Admin Preview: Customer selected AI suggestion & opened Google Review.'),
-      draftReview: `Great visit to ${businessName || 'this place'}!`,
+      draftReview: localizedFallbackIdeas[0]?.text || `Great visit to ${businessName || 'this place'}!`,
       setDraftReview: () => {},
       onDirectGoogleHandoff: () => showNotice('success', 'Admin Preview: Customer clicked Copy & Open Google Review.'),
       onOpenPrivateFeedback: () => showNotice('success', 'Admin Preview: Customer opened Private Feedback modal.'),
-      t: {
-        howWasVisit: 'How was your visit?',
-        continueBtn: 'Continue →',
-        seeSuggestionsBtn: 'See Review Suggestions →',
-        whatStoodOut: 'What stood out?',
-        personalNote: 'Personal note',
-        optional: 'optional',
-        reviewIdeas: 'Review Suggestions',
-        copyAndOpenGoogle: 'Copy & Open Google Review',
-        sendPrivateNote: 'Send private note',
-      },
+      localizeTopic: (lbl) => getLocalizedTopic(lbl, activePrevLang),
+      formatStyleLabel: (f) => getStyleLabel(f, activePrevLang),
+      language: activePrevLang,
+      onChangeLanguage: (nextLang) => setPreviewLanguage(nextLang),
+      t: prevT,
       isAdminPreview: true,
     };
-  }, [previewRating, previewHoverRating, topics, previewSelectedTopics, previewNote, currentCategoryObj, businessName, showNotice]);
+  }, [previewRating, previewHoverRating, topics, previewSelectedTopics, previewNote, previewLanguage, defaultLanguage, currentCategoryObj, businessName, showNotice]);
 
   if (isLoading) {
     return (
@@ -1500,12 +1506,37 @@ export default function AdminTemplateStudio({
             </div>
           </AdminCard>
 
-          {/* STEP 5: Google Review Destination & Review Topics */}
+          {/* STEP 5: Google Review Destination, Language & Review Topics */}
           <AdminCard
-            title="5. Google Review Destination & Topics"
-            subtitle="Configure client's official Google Review URL and highlight chips."
+            title="5. Google Review Destination, Language & Topics"
+            subtitle="Configure client's official Google Review URL, default customer language, and highlight chips."
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div className="vajra-form-group">
+                <label className="vajra-form-label" htmlFor="studio-default-language">
+                  Default Customer Review Language
+                </label>
+                <select
+                  id="studio-default-language"
+                  data-testid="studio-default-language-select"
+                  className="vajra-select"
+                  value={defaultLanguage}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setDefaultLanguage(v);
+                    if (v !== 'auto') setPreviewLanguage(v);
+                    setHasUnpublishedChanges(true);
+                  }}
+                >
+                  <option value="auto">Auto (Browser / Device Language)</option>
+                  <option value="english">English</option>
+                  <option value="hindi">Hindi (Romanized)</option>
+                  <option value="gujarati">Gujarati (Romanized)</option>
+                </select>
+                <span className="vajra-form-hint">
+                  Customers can also switch manually between English, Hindi, and Gujarati on the review page.
+                </span>
+              </div>
               <AdminInput
                 label="Official Google Review URL / Place ID"
                 id="setup-review-url"

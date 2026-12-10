@@ -96,13 +96,12 @@ def test_phase6a_predict_stats_debug_reject_unauthenticated_and_customer_tokens(
     assert client.get("/api/stats").status_code == 200
 
 
-def test_phase6a_platform_template_catalog_requires_platform_admin():
+def test_phase6a_platform_template_studio_requires_platform_admin():
     client = TestClient(app)
 
     # Anonymous rejected with 401
-    assert client.get("/api/platform/industries").status_code == 401
-    assert client.get("/api/platform/templates").status_code == 401
-    assert client.get("/api/platform/templates/restaurant_classic_bistro").status_code == 401
+    assert client.get("/api/platform/studio/catalog").status_code == 401
+    assert client.get("/api/platform/businesses/default_business/studio").status_code == 401
 
 
 def test_phase6a_production_disables_swagger_redoc_openapi():

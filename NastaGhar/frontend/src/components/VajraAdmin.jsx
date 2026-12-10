@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch } from '../lib/api';
 import { applyPlatformAdminBranding, PLATFORM_FAVICON_URL } from '../lib/browserBranding';
-import TemplateManager from './admin/TemplateManager';
 import AdminTemplateStudio from './admin/AdminTemplateStudio';
 import AdminDigitalCardStudio from './admin/AdminDigitalCardStudio';
 import AdminBusinessAppearance from './admin/AdminBusinessAppearance';
@@ -749,16 +748,6 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
           </button>
           <button
             type="button"
-            className={`admin-nav-tab ${adminTab === 'templates' ? 'active' : ''}`}
-            onClick={() => setAdminTab('templates')}
-            role="tab"
-            aria-selected={adminTab === 'templates'}
-          >
-            <LayersIcon size={16} />
-            <span>Industry Templates &amp; Themes</span>
-          </button>
-          <button
-            type="button"
             className={`admin-nav-tab ${adminTab === 'security' ? 'active' : ''}`}
             onClick={() => setAdminTab('security')}
             role="tab"
@@ -803,20 +792,6 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             }}
             onOpenCardPreview={(tid) => onNavigateToCard && onNavigateToCard(tid)}
             onOpenReviewPreview={(tid) => onNavigateToReview && onNavigateToReview(tid)}
-          />
-        ) : adminTab === 'templates' ? (
-          <TemplateManager
-            tenants={tenants}
-            selectedBusinessId={studioTenantId}
-            onChangeBusinessId={(tid) => setStudioTenantId(tid)}
-            onOpenReviewPreview={(tid) => onNavigateToReview && onNavigateToReview(tid)}
-            onAssignmentSuccess={(tid, tpl) => {
-              setActionMessage({
-                type: 'success',
-                text: `Template "${tpl.name}" successfully assigned to ${tid}!`
-              });
-              fetchTenants();
-            }}
           />
         ) : (
           <>

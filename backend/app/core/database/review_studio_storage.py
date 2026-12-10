@@ -158,7 +158,7 @@ def _merge_studio_config(base_cfg: Dict[str, Any], override_cfg: Dict[str, Any])
     if not isinstance(override_cfg, dict):
         return merged
 
-    for top_key in ("business_name", "google_review_url", "template_id", "category_slug", "design_direction"):
+    for top_key in ("business_name", "google_review_url", "default_language", "template_id", "category_slug", "design_direction"):
         if top_key in override_cfg and override_cfg[top_key] is not None:
             merged[top_key] = override_cfg[top_key]
 
@@ -331,6 +331,19 @@ class ReviewStudioRepository:
         except Exception:
             pass
         t_dict["_shared_logo"] = shared_logo
+        default_lang = "auto"
+        try:
+            b_cfg = db.execute(
+                "SELECT localized_content_json FROM business_configurations WHERE business_id = ?",
+                (business_id,),
+            ).fetchone()
+            if b_cfg and b_cfg[0]:
+                loc = json.loads(b_cfg[0])
+                if isinstance(loc, dict) and loc.get("default_language"):
+                    default_lang = str(loc["default_language"]).strip().lower()
+        except Exception:
+            pass
+        t_dict["_default_language"] = default_lang
         return t_dict
 
     def _hydrate_config_for_template(
@@ -366,6 +379,8 @@ class ReviewStudioRepository:
                 except Exception:
                     draft_raw = {}
                 draft_cfg = self._hydrate_config_for_template(rec["draft_template_id"], draft_raw, tenant)
+                if not draft_cfg.get("default_language"):
+                    draft_cfg["default_language"] = tenant.get("_default_language", "auto")
 
                 pub_cfg = None
                 if rec.get("published_template_id") and rec.get("published_config_json"):
@@ -374,6 +389,8 @@ class ReviewStudioRepository:
                     except Exception:
                         pub_raw = {}
                     pub_cfg = self._hydrate_config_for_template(rec["published_template_id"], pub_raw, tenant)
+                    if not pub_cfg.get("default_language"):
+                        pub_cfg["default_language"] = tenant.get("_default_language", "auto")
 
                 return {
                     "business_id": business_id,
@@ -394,6 +411,7 @@ class ReviewStudioRepository:
 
             # Not yet persisted in review_ui_studios: construct non-mutating baseline
             defaults = build_default_studio_config(None, tenant, tenant.get("_shared_logo", ""))
+            defaults["config"]["default_language"] = tenant.get("_default_language", "auto")
             return {
                 "business_id": business_id,
                 "business_name": tenant.get("business_name", ""),
@@ -606,15 +624,22 @@ class ReviewStudioRepository:
             cover_url = (pub_cfg.get("branding", {}).get("cover_image_url") or "").strip()
             if self._table_exists(db, "business_configurations"):
                 cfg_row = db.execute(
-                    "SELECT id FROM business_configurations WHERE business_id = ?",
+                    "SELECT id, localized_content_json FROM business_configurations WHERE business_id = ?",
                     (business_id,),
                 ).fetchone()
                 if cfg_row:
+                    try:
+                        loc_obj = json.loads(cfg_row[1] or "{}")
+                    except Exception:
+                        loc_obj = {}
+                    if pub_cfg.get("default_language"):
+                        loc_obj["default_language"] = pub_cfg["default_language"]
                     db.execute(
                         """
                         UPDATE business_configurations
                         SET logo_url = ?, cover_image_url = ?, primary_accent = ?,
-                            custom_topics_json = ?, google_review_url = ?, updated_at = ?
+                            custom_topics_json = ?, localized_content_json = ?,
+                            google_review_url = ?, updated_at = ?
                         WHERE business_id = ?
                         """,
                         (
@@ -622,6 +647,7 @@ class ReviewStudioRepository:
                             cover_url,
                             accent,
                             json.dumps(pub_cfg.get("topics") or []),
+                            json.dumps(loc_obj),
                             review_url,
                             now,
                             business_id,

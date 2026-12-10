@@ -22,23 +22,35 @@ const DEFAULT_TOPICS = [
   { label: 'Quick Service', icon: '⚡' },
 ];
 
+const normalizeLanguageChoice = (raw) => {
+  const l = String(raw || '').toLowerCase().trim();
+  if (!l || l === 'auto') return null;
+  if (l === 'gu' || l.startsWith('gu-') || l.startsWith('gu_') || l.includes('guj')) return 'gujarati';
+  if (l === 'hi' || l.startsWith('hi-') || l.startsWith('hi_') || l.includes('hin')) return 'hindi';
+  if (l === 'en' || l.startsWith('en-') || l.startsWith('en_') || l.includes('eng')) return 'english';
+  return null;
+};
+
 const detectBrowserLanguage = () => {
   try {
     const browserLangs = Array.isArray(navigator?.languages) && navigator.languages.length > 0
       ? navigator.languages
       : [navigator?.language || ''];
     for (const lang of browserLangs) {
-      if (!lang) continue;
-      const l = String(lang).toLowerCase().trim();
-      if (l.startsWith('gu')) return 'gujarati';
-      if (l.startsWith('hi')) return 'hindi';
-      if (l.startsWith('en')) return 'english';
+      const normalized = normalizeLanguageChoice(lang);
+      if (normalized) return normalized;
     }
   } catch {
     // Restricted environment fallback
   }
   return 'english';
 };
+
+export const LANGUAGE_SWITCHER_OPTIONS = [
+  { key: 'english', label: 'English', shortLabel: 'EN' },
+  { key: 'hindi', label: 'Hindi', shortLabel: 'HI' },
+  { key: 'gujarati', label: 'Gujarati', shortLabel: 'GU' },
+];
 
 const getLanguageLabel = (l) => {
   if (l === 'hindi') return 'Hindi';
@@ -328,6 +340,9 @@ export const UI_STRINGS = {
   english: {
     howWasVisit: 'How was your visit?',
     tapStar: 'Tap a star to rate your experience',
+    stepRateLabel: 'Rate',
+    stepHighlightsLabel: 'Highlights',
+    stepShareLabel: 'Share',
     continueBtn: 'Continue →',
     seeSuggestionsBtn: 'See Review Suggestions →',
     selectedBadge: 'Selected',
@@ -386,6 +401,9 @@ export const UI_STRINGS = {
   hindi: {
     howWasVisit: 'Aapka anubhav kaisa raha?',
     tapStar: 'Apne anubhav ke hisaab se star chunein',
+    stepRateLabel: 'Rate',
+    stepHighlightsLabel: 'Pasand',
+    stepShareLabel: 'Share',
     continueBtn: 'Aage badhein →',
     seeSuggestionsBtn: 'Review sujhav dekhein →',
     selectedBadge: 'Chuna gaya',
@@ -444,6 +462,9 @@ export const UI_STRINGS = {
   gujarati: {
     howWasVisit: 'Tamaro anubhav kevo rahyo?',
     tapStar: 'Tamara anubhav mujab star pasand karo',
+    stepRateLabel: 'Rate',
+    stepHighlightsLabel: 'Pasandgi',
+    stepShareLabel: 'Share',
     continueBtn: 'Aagal vadho →',
     seeSuggestionsBtn: 'Review sujhav juo →',
     selectedBadge: 'Pasand karelu',
@@ -944,8 +965,20 @@ export default function CustomerReview({
   const isPreviewMode = isPreview || urlParams.get('preview') === 'true';
 
   // Automatic browser-side language detection ONLY (no manual UI, consistent across all components)
-  const language = detectBrowserLanguage();
+  // Resolve customer language: URL ?lang= -> saved manual choice -> tenant defaultLanguage -> browser detection
+  const urlLang = normalizeLanguageChoice(urlParams.get('lang') || urlParams.get('language'));
+  const initialDraft = loadDraft(businessId);
+  const draftLang = normalizeLanguageChoice(initialDraft?.language);
+  const hasExplicitLangRef = useRef(Boolean(urlLang || draftLang));
+  const [language, setLanguage] = useState(() => urlLang || draftLang || detectBrowserLanguage());
   const t = UI_STRINGS[language] || UI_STRINGS.english;
+
+  const handleChangeLanguage = (nextLang) => {
+    const normalized = normalizeLanguageChoice(nextLang) || 'english';
+    hasExplicitLangRef.current = true;
+    setLanguage(normalized);
+    saveDraft(businessId, { language: normalized });
+  };
 
   // Custom editor view toggle (inline)
   const [showCustomEditor, setShowCustomEditor] = useState(false);
@@ -953,8 +986,7 @@ export default function CustomerReview({
   const editorRef = useRef(null);
   const topicsSectionRef = useRef(null);
 
-  // Load existing session draft if valid and not expired
-  const initialDraft = loadDraft(businessId);
+
 
   // Rating
   const [rating, setRating] = useState(() => (initialDraft?.rating >= 1 && initialDraft?.rating <= 5 ? initialDraft.rating : 5));
@@ -1286,13 +1318,18 @@ export default function CustomerReview({
       .then((d) => {
         if (!d || !active) return;
         setTemplateData(d);
+        const configuredLang = normalizeLanguageChoice(d.defaultLanguage);
+        const activeLang = (!hasExplicitLangRef.current && configuredLang) ? configuredLang : language;
+        if (activeLang !== language) {
+          setLanguage(activeLang);
+        }
         const rawName = (d.businessName || d.business_name || '').trim();
         const isSlugOrPlaceholder = !rawName || rawName === 'default_business' || rawName === 'default' || rawName === 'nasta_ghar';
         const resolvedName = !isSlugOrPlaceholder
           ? rawName
           : (businessId === 'default_business' || businessId === 'nasta_ghar'
               ? BRAND.name
-              : (d.category ? (language === 'gujarati' ? `Aa ${d.category}` : language === 'hindi' ? `Is ${d.category}` : `The ${d.category}`) : 'Review Assistant'));
+              : (d.category ? (activeLang === 'gujarati' ? `Aa ${d.category}` : activeLang === 'hindi' ? `Is ${d.category}` : `The ${d.category}`) : 'Review Assistant'));
         setBusinessName(resolvedName);
         const rUrl = d.googleReviewUrl || d.review_url;
         if (rUrl && isSafeGoogleUrl(rUrl)) {
@@ -1322,7 +1359,7 @@ export default function CustomerReview({
             saveDraft(businessId, { selectedTopics: initialLabels });
           }
         }
-        setIdeas(getFallbackIdeas(rating, personalNote, language, resolvedName, nothingSpecific ? [] : selectedTopics, resolvedIndSlug));
+        setIdeas(getFallbackIdeas(rating, personalNote, activeLang, resolvedName, nothingSpecific ? [] : selectedTopics, resolvedIndSlug));
       })
       .catch(() => {
         if (businessId === 'default_business' || businessId === 'nasta_ghar') {
@@ -2072,7 +2109,7 @@ export default function CustomerReview({
   }
 
   const getNotePlaceholder = () => {
-    if (templateData?.experienceLabels?.notePlaceholder) {
+    if (language === 'english' && templateData?.experienceLabels?.notePlaceholder) {
       return templateData.experienceLabels.notePlaceholder;
     }
     const ind = templateData?.industry?.slug || industryId;
@@ -2313,6 +2350,7 @@ export default function CustomerReview({
       notePlaceholder: getNotePlaceholder(),
       t,
       language,
+      onChangeLanguage: handleChangeLanguage,
       loadingIdeas,
       nothingSpecific,
       setNothingSpecific: (val) => {
@@ -2538,84 +2576,49 @@ export default function CustomerReview({
         </div>
       )}
 
-      {(() => {
-        const heroType = templateData?.theme?.heroBannerType;
-        const indSlug = templateData?.industry?.slug || industryId;
-
-        // Signature Gujarati Restaurant Animated World (Nasta Ghar)
-        if (heroType === 'animated_world' || (!heroType && (businessId === 'default_business' || businessId === 'nasta_ghar'))) {
-          return <RestaurantWorld />;
-        }
-
-        // Dynamic Industry Template Hero (Hotel, Salon, Clinic, Fine Dining)
-        const badge = templateData?.theme?.badgeText || (
-          indSlug === 'hotel' ? 'Hospitality Stay'
-          : indSlug === 'fitness' ? 'Fitness & Gym'
-          : indSlug === 'salon' ? 'Studio & Spa'
-          : indSlug === 'retail' ? 'Retail & Store'
-          : indSlug === 'automotive' ? 'Auto Care'
-          : indSlug === 'clinic' ? 'Healthcare Care'
-          : 'Vajra Experience'
-        );
-        const icon = templateData?.industry?.icon || (
-          indSlug === 'hotel' ? '🏨'
-          : indSlug === 'fitness' ? '🏋️'
-          : indSlug === 'salon' ? '✂️'
-          : indSlug === 'retail' ? '🛍️'
-          : indSlug === 'automotive' ? '🔧'
-          : indSlug === 'education' ? '🎓'
-          : indSlug === 'events' ? '🎉'
-          : indSlug === 'travel' ? '✈️'
-          : indSlug === 'clinic' ? '🩺'
-          : businessCategory.toLowerCase().includes('cafe') ? '☕'
-          : '⭐'
-        );
-        const bg = templateData?.theme?.cardBackground || '#162017';
-        const accent = primaryAccent || templateData?.theme?.primaryAccent || '#f97316';
-
-        return (
-          <div
-            className="ng-scene-wrapper dynamic-industry-hero"
-            style={{
-              minHeight: '150px',
-              background: `linear-gradient(135deg, ${bg} 0%, ${accent}25 100%)`,
-              borderBottom: `2px solid ${accent}`,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '22px 16px',
-              textAlign: 'center',
-            }}
-          >
-            <span style={{ fontSize: '2.6rem', marginBottom: '8px' }}>{icon}</span>
-            <span
-              style={{
-                display: 'inline-block',
-                backgroundColor: accent,
-                color: '#ffffff',
-                fontSize: '11px',
-                fontWeight: '700',
-                padding: '3px 10px',
-                borderRadius: '9999px',
-                textTransform: 'uppercase',
-                letterSpacing: '0.5px',
-                marginBottom: '6px',
-              }}
-            >
-              {badge}
-            </span>
-            <span style={{ fontSize: '13px', color: '#94a3b8' }}>
-              {templateData?.template?.name || businessCategory || 'Hospitality Review Assistant'}
-            </span>
-          </div>
-        );
-      })()}
+      {(businessId === 'default_business' || businessId === 'nasta_ghar') && (
+        <RestaurantWorld />
+      )}
 
       <div
         ref={reviewCardRef}
         className={`ng-card ${!reviewStarted ? 'ng-initial-card' : 'ng-expanded-card'}`}
       >
+        <div
+          data-testid="product-a-language-switcher"
+          role="group"
+          aria-label="Language"
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            gap: '6px',
+            marginBottom: '12px',
+          }}
+        >
+          {LANGUAGE_SWITCHER_OPTIONS.map((opt) => {
+            const isSel = language === opt.key;
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                data-testid={`lang-pill-${opt.key}`}
+                onClick={() => handleChangeLanguage(opt.key)}
+                style={{
+                  border: isSel ? '1px solid #f59e0b' : '1px solid rgba(255, 255, 255, 0.2)',
+                  background: isSel ? 'rgba(245, 158, 11, 0.22)' : 'rgba(255, 255, 255, 0.06)',
+                  color: isSel ? '#fde68a' : '#e2e8f0',
+                  borderRadius: '9999px',
+                  padding: '4px 12px',
+                  fontSize: '0.78rem',
+                  fontWeight: isSel ? 700 : 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
         {/* ── HEADER ─────────────────────────────────────────────────────── */}
         <header className="ng-header">
           {(businessId === 'default_business' || businessId === 'nasta_ghar') ? (

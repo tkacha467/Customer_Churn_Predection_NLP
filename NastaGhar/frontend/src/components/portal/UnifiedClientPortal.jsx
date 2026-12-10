@@ -212,7 +212,7 @@ export function UnifiedClientPortal({
                     Centrally Managed Template Architecture
                   </h3>
                   <span style={{ fontSize: 13, color: 'var(--vajra-forest-charcoal)', opacity: 0.8 }}>
-                    Dynamic Industry Template Library (Master Portal Controlled)
+                    Centralized Review Template Studio (Platform Admin Controlled)
                   </span>
                 </div>
               </div>

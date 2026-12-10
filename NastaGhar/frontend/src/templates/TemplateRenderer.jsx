@@ -1,5 +1,4 @@
 import React, { Component } from 'react';
-import { resolveTemplateComponent } from './registry';
 import DynamicStudioTemplate from './DynamicStudioTemplate';
 import FallbackTemplate from './FallbackTemplate';
 import './templates.css';
@@ -38,35 +37,56 @@ class TemplateErrorBoundary extends Component {
   }
 }
 
+const LANG_OPTIONS = [
+  { key: 'english', label: 'English', shortLabel: 'EN' },
+  { key: 'hindi', label: 'Hindi', shortLabel: 'HI' },
+  { key: 'gujarati', label: 'Gujarati', shortLabel: 'GU' },
+];
+
 /**
  * TemplateRenderer
- * Normalizes template configuration and mounts the exact visual skin
- * passing the complete 7-stage review journey state and callbacks.
+ * Mounts DynamicStudioTemplate cleanly with the review journey state, callbacks,
+ * and floating language switcher, guarded by an error boundary.
  */
 export default function TemplateRenderer({ templateData, journeyState, previewViewport }) {
-  const branding = templateData?.branding;
-  const hasStudioBranding = Boolean(
-    branding &&
-    (
-      branding.logo_url ||
-      branding.logoUrl ||
-      branding.cover_image_url ||
-      branding.coverImageUrl ||
-      branding.tagline ||
-      branding.badge_text
-    )
-  );
-  const isStudio = Boolean(
-    templateData?.template?.is_studio_template ||
-    templateData?.layout?.layout_variant ||
-    hasStudioBranding
-  );
-  const ResolvedComponent = isStudio ? DynamicStudioTemplate : resolveTemplateComponent(templateData);
+  const activeLanguage = (journeyState?.language || 'english').toLowerCase();
+  const onChangeLanguage = journeyState?.onChangeLanguage;
 
   return (
     <TemplateErrorBoundary templateData={templateData} journeyState={journeyState}>
-      <div className="vt-renderer-wrapper" data-template-slug={templateData?.template?.slug || 'default'}>
-        <ResolvedComponent
+      <div
+        className="vt-renderer-wrapper"
+        data-template-slug={templateData?.template?.slug || 'default'}
+        style={{ position: 'relative' }}
+      >
+        {typeof onChangeLanguage === 'function' && (
+          <div className="vt-language-bar vt-language-bar--floating">
+            <div
+              className="vt-language-pill-group"
+              data-testid="product-a-language-switcher"
+              role="group"
+              aria-label="Review language"
+            >
+              <span className="vt-lang-globe" aria-hidden="true">🌐</span>
+              {LANG_OPTIONS.map((opt) => {
+                const active = activeLanguage === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    data-testid={`lang-pill-${opt.key}`}
+                    aria-pressed={active}
+                    onClick={() => onChangeLanguage(opt.key)}
+                    className={`vt-lang-pill ${active ? 'active' : ''}`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <DynamicStudioTemplate
           templateData={templateData}
           journeyState={journeyState}
           previewViewport={previewViewport}

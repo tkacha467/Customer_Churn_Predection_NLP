@@ -388,9 +388,9 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 # Register Review Assistant endpoints
 app.include_router(review_router, prefix="/api", tags=["review_assistant"])
 
-# Register Dynamic Industry Template Management System endpoints (Product A)
+# Register Public Business Configuration endpoints (Product A)
 from backend.app.api.template_routes import template_router
-app.include_router(template_router, prefix="/api", tags=["industry_templates"])
+app.include_router(template_router, prefix="/api", tags=["public_business_config"])
 
 # Register Product A Multi-Industry Review Studio endpoints
 from backend.app.api.studio_routes import studio_router
