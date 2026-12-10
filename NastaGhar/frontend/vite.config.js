@@ -38,11 +38,55 @@ function templateManifestPlugin() {
   }
 }
 
+function hmrBfcachePlugin() {
+  return {
+    name: 'vite-plugin-hmr-bfcache',
+    apply: 'serve',
+    transformIndexHtml() {
+      return [
+        {
+          tag: 'script',
+          injectTo: 'head-prepend',
+          children: `(() => {
+  if (typeof window === 'undefined' || !window.WebSocket) return;
+  const NativeWS = window.WebSocket;
+  const sockets = new Set();
+  function WrappedWebSocket(url, protocols) {
+    const ws = protocols !== undefined ? new NativeWS(url, protocols) : new NativeWS(url);
+    const isViteHmr = protocols === 'vite-hmr' || (typeof url === 'string' && url.includes('token=') && url.includes(window.location.host));
+    if (isViteHmr) {
+      sockets.add(ws);
+      ws.addEventListener('close', () => sockets.delete(ws));
+    }
+    return ws;
+  }
+  WrappedWebSocket.prototype = NativeWS.prototype;
+  WrappedWebSocket.CONNECTING = NativeWS.CONNECTING;
+  WrappedWebSocket.OPEN = NativeWS.OPEN;
+  WrappedWebSocket.CLOSING = NativeWS.CLOSING;
+  WrappedWebSocket.CLOSED = NativeWS.CLOSED;
+  window.WebSocket = WrappedWebSocket;
+  window.addEventListener('pagehide', () => {
+    sockets.forEach((ws) => {
+      try {
+        if (ws.readyState === NativeWS.OPEN || ws.readyState === NativeWS.CONNECTING) {
+          ws.close(1000, 'pagehide');
+        }
+      } catch {}
+    });
+  });
+})();`,
+        },
+      ];
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const backend = env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'
   return {
-    plugins: [react(), templateManifestPlugin()],
+    plugins: [react(), templateManifestPlugin(), hmrBfcachePlugin()],
     server: {
       host: '127.0.0.1',
       port: 5173,

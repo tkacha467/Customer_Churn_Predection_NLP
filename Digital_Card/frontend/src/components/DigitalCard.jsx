@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../lib/api';
 import { initSecurityShield } from '../lib/securityShield';
+import { applyBusinessBrowserBranding } from '../lib/browserBranding';
 import {
   sanitizeExternalUrl,
   sanitizeAssetUrl,
@@ -136,6 +137,8 @@ export default function DigitalCard({
     }
 
     let active = true;
+    setCardData(null);
+    setFailedLogoUrl('');
     setIsLoading(true);
     setCardError('');
 
@@ -194,6 +197,32 @@ export default function DigitalCard({
       document.removeEventListener('visibilitychange', refreshOnFocus);
     };
   }, [businessId, previewData]);
+
+  useEffect(() => {
+    if (_isPreview || previewData) return;
+    if (!cardData) {
+      const formattedId = businessId === 'default_business'
+        ? ''
+        : String(businessId || '').replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      applyBusinessBrowserBranding({
+        title: formattedId ? `${formattedId} — Digital Card` : 'Digital Business Card — VAJRA AI',
+        businessName: formattedId || 'Digital Card',
+        logoUrl: '',
+        fallbackToPlatformIcon: !formattedId,
+      });
+      return;
+    }
+    const activeCardTitle = cardData?.display_name || cardData?.business_name || businessId;
+    const rawCardLogo = cardData.logo_url || cardData.logo_path || '';
+    const resolvedLogo = (rawCardLogo && failedLogoUrl !== rawCardLogo) ? rawCardLogo : '';
+    const accent = sanitizeHexColor(cardData?.card_studio?.theme?.button_color || cardData?.primary_accent, '#078BFF');
+    applyBusinessBrowserBranding({
+      title: activeCardTitle,
+      businessName: activeCardTitle,
+      logoUrl: resolvedLogo,
+      accentColor: accent,
+    });
+  }, [_isPreview, previewData, cardData, businessId, failedLogoUrl]);
 
   const showToast = (msg) => {
     setToastMessage(msg);

@@ -327,6 +327,7 @@ def test_task5_google_reviews_1_to_5_stars_and_product_b_isolation(a6_5_1_env):
         "Digital_Card/frontend/src/components/DigitalCard.jsx",
         "Digital_Card/frontend/src/components/DigitalCard.css",
         "Digital_Card/frontend/src/lib/appearancePresets.js",
+        "Digital_Card/frontend/src/lib/browserBranding.js",
         "Digital_Card/frontend/index.html",
     )
     approved_stage5_deletions = (

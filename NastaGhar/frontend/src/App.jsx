@@ -5,6 +5,7 @@ import VajraAdmin from './components/VajraAdmin';
 import { PortalSessionProvider } from './components/portal/PortalSessionContext';
 import { PortalAuthGate } from './components/portal/PortalAuthGate';
 import { UnifiedClientPortal } from './components/portal/UnifiedClientPortal';
+import { applyPlatformAdminBranding } from './lib/browserBranding';
 
 function App() {
   // Route detection:
@@ -84,15 +85,23 @@ function App() {
     return params.get('preview') === 'true';
   });
 
-  // Handle browser back/forward
+  // Handle browser back/forward and platform admin browser tab branding
   useEffect(() => {
     const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
       setActiveView(getInitialView());
       setBusinessId(getInitialBusinessId());
+      setIsPreviewMode(params.get('preview') === 'true');
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  useEffect(() => {
+    if (activeView === 'admin') {
+      applyPlatformAdminBranding();
+    }
+  }, [activeView]);
 
   const getProductBBaseUrl = () => {
     const envBase = import.meta.env.VITE_PRODUCT_B_BASE_URL;
@@ -162,6 +171,7 @@ function App() {
     return (
       <div className="ng-app-root">
         <CustomerReview
+          key={businessId}
           businessId={businessId}
           isPreview={isPreviewMode}
           onSwitchToOwner={() => navigateToView('owner')}

@@ -392,17 +392,13 @@ async def update_shared_business_profile_endpoint(
     return SharedBusinessProfileResponse(**updated)
 
 
-@router.post("/businesses/{business_id}/shared-profile/logo", response_model=SharedBusinessLogoUploadResponse)
-async def upload_shared_business_logo(
-    business_id: str,
-    file: UploadFile = File(...),
-    ctx: TenantContext = Depends(require_tenant_access("owner")),
-    doc_service: DocumentStorageService = Depends(get_document_storage),
-    store: ReviewStore = Depends(get_store),
-):
-    valid_id = validate_business_id(business_id)
-    target_id = ctx.tenant_id
-
+async def _perform_shared_logo_upload(
+    valid_id: str,
+    target_id: str,
+    file: UploadFile,
+    doc_service: DocumentStorageService,
+    store: ReviewStore,
+) -> SharedBusinessLogoUploadResponse:
     content = await file.read(MAX_SHARED_LOGO_SIZE_BYTES + 1)
     if len(content) > MAX_SHARED_LOGO_SIZE_BYTES:
         raise HTTPException(
@@ -426,7 +422,11 @@ async def upload_shared_business_logo(
 
     current_profile = store.get_shared_business_profile(target_id)
     if not current_profile:
-        raise HTTPException(status_code=404, detail=f"Shared business profile for '{valid_id}' not found.")
+        tenant = store.get_tenant(target_id)
+        if not tenant:
+            raise HTTPException(status_code=404, detail=f"Shared business profile for '{valid_id}' not found.")
+        store.upsert_business_profile(target_id, {"display_name": tenant.get("business_name") or valid_id})
+        current_profile = store.get_shared_business_profile(target_id) or {}
     old_logo_path = current_profile.get("logo_path", "")
 
     unique_name = f"logo_{clean_tenant}_{uuid.uuid4().hex[:12]}_{int(time.time())}_{content_hash[:8]}{ext}"
@@ -480,6 +480,51 @@ async def upload_shared_business_logo(
     )
 
 
+async def _perform_shared_logo_delete(
+    target_id: str,
+    doc_service: DocumentStorageService,
+    store: ReviewStore,
+):
+    current_profile = store.get_shared_business_profile(target_id)
+    if not current_profile:
+        raise HTTPException(status_code=404, detail="Shared business profile not found.")
+    old_logo_path = (current_profile.get("logo_path") or "").strip()
+
+    store.update_shared_business_logo(target_id, "")
+    _cleanup_superseded_shared_logo_file(
+        store=store,
+        doc_service=doc_service,
+        target_id=target_id,
+        old_logo_path=old_logo_path,
+    )
+    return {"success": True, "logo_path": ""}
+
+
+@router.post("/businesses/{business_id}/shared-profile/logo", response_model=SharedBusinessLogoUploadResponse)
+async def upload_shared_business_logo(
+    business_id: str,
+    file: UploadFile = File(...),
+    ctx: TenantContext = Depends(require_tenant_access("owner")),
+    doc_service: DocumentStorageService = Depends(get_document_storage),
+    store: ReviewStore = Depends(get_store),
+):
+    valid_id = validate_business_id(business_id)
+    return await _perform_shared_logo_upload(valid_id, ctx.tenant_id, file, doc_service, store)
+
+
+@router.post("/platform/businesses/{business_id}/shared-profile/logo", response_model=SharedBusinessLogoUploadResponse)
+async def upload_shared_business_logo_admin(
+    business_id: str,
+    file: UploadFile = File(...),
+    _: TenantContext = Depends(require_platform_admin),
+    doc_service: DocumentStorageService = Depends(get_document_storage),
+    store: ReviewStore = Depends(get_store),
+):
+    valid_id = validate_business_id(business_id)
+    target_id = canonical_tenant_id(valid_id)
+    return await _perform_shared_logo_upload(valid_id, target_id, file, doc_service, store)
+
+
 @router.get("/businesses/{business_id}/shared-profile/logo/{filename}")
 async def serve_shared_business_logo_file(
     business_id: str,
@@ -525,17 +570,16 @@ async def delete_shared_business_logo(
     store: ReviewStore = Depends(get_store),
 ):
     validate_business_id(business_id)
-    target_id = ctx.tenant_id
-    current_profile = store.get_shared_business_profile(target_id)
-    if not current_profile:
-        raise HTTPException(status_code=404, detail="Shared business profile not found.")
-    old_logo_path = (current_profile.get("logo_path") or "").strip()
+    return await _perform_shared_logo_delete(ctx.tenant_id, doc_service, store)
 
-    store.update_shared_business_logo(target_id, "")
-    _cleanup_superseded_shared_logo_file(
-        store=store,
-        doc_service=doc_service,
-        target_id=target_id,
-        old_logo_path=old_logo_path,
-    )
-    return {"success": True, "logo_path": ""}
+
+@router.delete("/platform/businesses/{business_id}/shared-profile/logo")
+async def delete_shared_business_logo_admin(
+    business_id: str,
+    _: TenantContext = Depends(require_platform_admin),
+    doc_service: DocumentStorageService = Depends(get_document_storage),
+    store: ReviewStore = Depends(get_store),
+):
+    valid_id = validate_business_id(business_id)
+    target_id = canonical_tenant_id(valid_id)
+    return await _perform_shared_logo_delete(target_id, doc_service, store)

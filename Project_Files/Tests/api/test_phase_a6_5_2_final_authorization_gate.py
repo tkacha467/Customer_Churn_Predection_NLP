@@ -449,6 +449,7 @@ def test_task7_google_reviews_and_product_b_clean(a6_5_2_env):
         "Digital_Card/frontend/src/components/DigitalCard.jsx",
         "Digital_Card/frontend/src/components/DigitalCard.css",
         "Digital_Card/frontend/src/lib/appearancePresets.js",
+        "Digital_Card/frontend/src/lib/browserBranding.js",
         "Digital_Card/frontend/index.html",
     )
     approved_stage5_deletions = (

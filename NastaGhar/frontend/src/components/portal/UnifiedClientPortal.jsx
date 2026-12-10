@@ -10,6 +10,7 @@ import { ProductAPrivateInbox } from './product_a/ProductAPrivateInbox';
 import { ProductBDashboardOverview } from './product_b/ProductBDashboardOverview';
 import { ProductBDigitalCardManager } from './product_b/ProductBDigitalCardManager';
 import { apiFetch } from '../../lib/api';
+import { applyBusinessBrowserBranding } from '../../lib/browserBranding';
 import {
   AdminCard,
   AdminButton,
@@ -125,6 +126,16 @@ export function UnifiedClientPortal({
 
   const businessName = sharedProfile?.display_name || activeTenant?.business_name || 'Business Portal';
   const branchName = sharedProfile?.branch_name || '';
+
+  useEffect(() => {
+    if (!activeTenant?.id) return;
+    applyBusinessBrowserBranding({
+      title: businessName,
+      businessName,
+      logoUrl: sharedProfile?.logo_url || '',
+      accentColor: sharedProfile?.primary_accent || '#174F3D',
+    });
+  }, [activeTenant?.id, businessName, sharedProfile?.logo_url, sharedProfile?.primary_accent]);
 
   const renderContent = () => {
     // 0. Zero Entitlements State

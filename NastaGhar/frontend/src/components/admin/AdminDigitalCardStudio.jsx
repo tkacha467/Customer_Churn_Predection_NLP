@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch } from '../../lib/api';
 import AdminDigitalCardPreview from './AdminDigitalCardPreview';
+import BusinessLogoUploader from './BusinessLogoUploader';
 import {
   AdminCard,
   AdminButton,
@@ -417,8 +418,12 @@ export default function AdminDigitalCardStudio({
               <AdminInput label="Opening Hours" value={profileForm.opening_hours} onChange={(e) => updateProfileField('opening_hours', e.target.value)} placeholder="Mon–Sun 9:00 AM – 10:00 PM" />
               <AdminInput label="Contact Number" value={profileForm.phone_number} onChange={(e) => updateProfileField('phone_number', e.target.value)} />
               <AdminInput label="Email" type="email" value={profileForm.email} onChange={(e) => updateProfileField('email', e.target.value)} />
-              <AdminInput label="Logo URL" value={profileForm.logo_path} onChange={(e) => updateProfileField('logo_path', e.target.value)} />
               <AdminInput label="Business Address" value={profileForm.address} onChange={(e) => updateProfileField('address', e.target.value)} />
+              <BusinessLogoUploader
+                businessId={businessId}
+                logoUrl={profileForm.logo_path}
+                onLogoUpdated={(nextUrl) => updateProfileField('logo_path', nextUrl)}
+              />
             </div>
             <div className="vajra-form-group" style={{ marginTop: '12px', marginBottom: 0 }}>
               <label className="vajra-form-label" htmlFor="card-studio-desc">Business Description</label>

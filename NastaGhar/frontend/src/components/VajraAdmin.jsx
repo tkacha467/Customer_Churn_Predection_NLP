@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch } from '../lib/api';
+import { applyPlatformAdminBranding, PLATFORM_FAVICON_URL } from '../lib/browserBranding';
 import TemplateManager from './admin/TemplateManager';
 import AdminTemplateStudio from './admin/AdminTemplateStudio';
 import AdminDigitalCardStudio from './admin/AdminDigitalCardStudio';
 import AdminBusinessAppearance from './admin/AdminBusinessAppearance';
 import SecurityShieldDashboard from './admin/SecurityShieldDashboard';
+import BusinessLogoUploader from './admin/BusinessLogoUploader';
 import {
   BuildingIcon,
   SparklesIcon,
@@ -88,6 +90,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   const [onboardSuccess, setOnboardSuccess] = useState(null);
   const [showOnboardPassword, setShowOnboardPassword] = useState(false);
   const [onboardSlugTouched, setOnboardSlugTouched] = useState(false);
+  const [stagedLogoFile, setStagedLogoFile] = useState(null);
 
   // Check auth session without triggering browser 401 console errors on signed-out load
   const verifySession = useCallback(async () => {
@@ -423,6 +426,22 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        if (stagedLogoFile) {
+          try {
+            const fd = new FormData();
+            fd.append('file', stagedLogoFile);
+            const logoRes = await apiFetch(
+              `/api/platform/businesses/${encodeURIComponent(cleanId)}/shared-profile/logo`,
+              { method: 'POST', body: fd }
+            );
+            if (!logoRes.ok) {
+              const logoErr = await logoRes.json().catch(() => ({}));
+              setOnboardError(logoErr.detail || 'Tenant created, but initial logo upload failed. You can upload it from Card Studio.');
+            }
+          } catch {
+            setOnboardError('Tenant created, but initial logo upload failed. You can upload it from Card Studio.');
+          }
+        }
         setOnboardSuccess(data);
         fetchTenants();
         // Reset form & clear password from memory immediately
@@ -439,6 +458,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
         });
         setShowOnboardPassword(false);
         setOnboardSlugTouched(false);
+        setStagedLogoFile(null);
       } else {
         setOnboardError(typeof data.detail === 'string' ? data.detail : 'Tenant onboarding failed.');
       }
@@ -512,6 +532,10 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   }, [tenants]);
 
   // ─── LOADING SCREEN ────────────────────────────────────────────────────────
+  useEffect(() => {
+    applyPlatformAdminBranding();
+  }, []);
+
   if (isCheckingSession) {
     return (
       <div className="admin-loading-container" role="status">
@@ -527,7 +551,12 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       <div className="admin-login-layout">
         <div className="admin-login-card">
           <div className="admin-login-header">
-            <span className="admin-shield-icon">🛡️</span>
+            <img
+              src={PLATFORM_FAVICON_URL}
+              alt="VAJRA AI"
+              className="admin-shield-icon"
+              style={{ width: 42, height: 42, objectFit: 'contain' }}
+            />
             <h1>VAJRA Admin Panel</h1>
             <p className="admin-login-subtitle">VAJRA Administration • Internal tenant provisioning &amp; governance</p>
           </div>
@@ -626,7 +655,9 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       {/* Top Navigation Bar */}
       <header className="admin-topbar">
         <div className="admin-brand">
-          <div className="admin-brand-emblem" aria-hidden="true">V</div>
+          <div className="admin-brand-emblem" aria-hidden="true">
+            <img src={PLATFORM_FAVICON_URL} alt="" width={22} height={22} style={{ display: 'block' }} />
+          </div>
           <div>
             <h1 className="admin-brand-title">
               <span>VAJRA AI</span>
@@ -1429,6 +1460,15 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                           className="admin-input"
                         />
                       </label>
+                    </div>
+
+                    <div style={{ marginTop: '12px' }}>
+                      <BusinessLogoUploader
+                        stagedMode={true}
+                        stagedFile={stagedLogoFile}
+                        onStageFile={setStagedLogoFile}
+                        disabled={isOnboarding}
+                      />
                     </div>
                   </section>
 

@@ -131,7 +131,7 @@ function App() {
 
   return (
     <div className="min-h-screen font-sans antialiased bg-[#0c1524] text-slate-900">
-      <DigitalCard businessId={businessId} />
+      <DigitalCard key={businessId} businessId={businessId} />
     </div>
   );
 }

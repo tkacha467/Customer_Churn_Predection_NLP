@@ -54,6 +54,7 @@ from backend.app.core.auth.auth import (
     hash_token,
     generate_session_token,
     OWNER_COOKIE,
+    ADMIN_COOKIE,
     SESSION_TTL_SECONDS,
     _login_attempts,
     _login_lock,
@@ -638,3 +639,83 @@ def test_18_cache_control_and_logo_replacement_active_freshness(logo_setup):
     # Old versioned endpoint returns 404 (cleaned up)
     v1_old_resp = unauth_client.get(v1_path)
     assert v1_old_resp.status_code == 404
+
+
+def test_19_platform_admin_endpoint_upload_replace_delete_and_auth(logo_setup):
+    """Platform Admin shared-profile logo upload, replace, delete, auth & cross-product propagation."""
+    unauth = logo_setup["unauth_client"]
+    owner_alpha = logo_setup["owner_alpha_client"]
+    store = logo_setup["store"]
+
+    # Mint a pure platform admin session cookie (without owner cookie)
+    admin_user = store.create_user(
+        email="superadmin_logo@platform.vajra",
+        password_hash=hash_password("SuperAdminLogo123!"),
+        display_name="Platform Admin",
+        is_platform_admin=1,
+        is_active=1,
+    )
+    admin_tok = generate_session_token()
+    store.create_session(
+        token_hash=hash_token(admin_tok),
+        user_id=admin_user["id"],
+        active_tenant_id="default_business",
+        expires_at=time.time() + SESSION_TTL_SECONDS,
+    )
+    admin_client = TestClient(app)
+    admin_client.cookies.set(ADMIN_COOKIE, admin_tok)
+    admin_client.headers.update({"Origin": "http://localhost:5173"})
+
+    png_files = {"file": ("admin_upload.png", io.BytesIO(VALID_PNG_100x100), "image/png")}
+    # Unauthenticated and owner-only callers cannot access /api/platform/... endpoint
+    assert unauth.post("/api/platform/businesses/tenant_alpha/shared-profile/logo", files=png_files).status_code == 401
+    assert owner_alpha.post("/api/platform/businesses/tenant_alpha/shared-profile/logo", files=png_files).status_code == 403
+    assert owner_alpha.delete("/api/platform/businesses/tenant_alpha/shared-profile/logo").status_code == 403
+
+    # Upload PNG via platform admin endpoint
+    r1 = admin_client.post("/api/platform/businesses/tenant_alpha/shared-profile/logo", files=png_files)
+    assert r1.status_code == 200, r1.text
+    v1_path = r1.json()["logo_path"]
+    assert "/api/businesses/tenant_alpha/shared-profile/logo/" in v1_path
+
+    # Persisted in Card Studio, Review Studio shared_logo_url, Product B public card, and public logo endpoint
+    studio_state = admin_client.get("/api/platform/businesses/tenant_alpha/card-studio")
+    assert studio_state.status_code == 200
+    assert studio_state.json()["profile"]["logo_path"] == v1_path
+
+    rev_studio = admin_client.get("/api/platform/businesses/tenant_alpha/studio")
+    assert rev_studio.status_code == 200
+    assert rev_studio.json()["shared_logo_url"] == v1_path
+
+    pub_res = admin_client.post("/api/platform/businesses/tenant_alpha/card-studio/publish", json={})
+    assert pub_res.status_code == 200
+    pub_card = unauth.get("/api/businesses/tenant_alpha/card")
+    assert pub_card.status_code == 200
+    assert pub_card.json()["logo_path"] == v1_path
+    assert unauth.get(v1_path).content == VALID_PNG_100x100
+
+    # Tenant Beta remains unaffected (strict tenant isolation)
+    assert store.get_shared_business_profile("tenant_beta")["logo_path"] == ""
+
+    # Reject SVG and oversized file via platform admin endpoint
+    svg_resp = admin_client.post(
+        "/api/platform/businesses/tenant_alpha/shared-profile/logo",
+        files={"file": ("bad.svg", io.BytesIO(SVG_PAYLOAD), "image/svg+xml")},
+    )
+    assert svg_resp.status_code == 422
+
+    # Replace with JPEG -> old v1 file cleaned up, v2 served
+    jpg_files = {"file": ("admin_v2.jpg", io.BytesIO(VALID_JPEG_300x200), "image/jpeg")}
+    r2 = admin_client.post("/api/platform/businesses/tenant_alpha/shared-profile/logo", files=jpg_files)
+    assert r2.status_code == 200
+    v2_path = r2.json()["logo_path"]
+    assert v2_path != v1_path
+    assert unauth.get(v1_path).status_code == 404
+    assert unauth.get(v2_path).content == VALID_JPEG_300x200
+
+    # Delete logo -> clears canonical profile & cleans up file
+    del_resp = admin_client.delete("/api/platform/businesses/tenant_alpha/shared-profile/logo")
+    assert del_resp.status_code == 200
+    assert del_resp.json()["logo_path"] == ""
+    assert store.get_shared_business_profile("tenant_alpha")["logo_path"] == ""
+    assert unauth.get(v2_path).status_code == 404

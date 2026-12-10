@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import RestaurantWorld from './RestaurantWorld';
 import TemplateRenderer from '../templates/TemplateRenderer';
 import { apiFetch } from '../lib/api';
+import { applyBusinessBrowserBranding } from '../lib/browserBranding';
 
 // ─── NASTA GHAR BRAND CONSTANTS ──────────────────────────────────────────────
 const BRAND = {
@@ -1225,6 +1226,21 @@ export default function CustomerReview({
     } catch {}
     setCookieConsent(true);
   };
+
+  // Sync browser tab title & favicon to the active business (never leak another tenant's branding)
+  useEffect(() => {
+    const resolvedLogo =
+      templateData?.branding?.logo_url
+      || templateData?.branding?.logoUrl
+      || templateData?.theme?.logo_url
+      || '';
+    const resolvedAccent = primaryAccent || templateData?.theme?.primaryAccent || '#0F172A';
+    applyBusinessBrowserBranding({
+      businessName: businessName || (isDefaultTenant ? BRAND.name : formatInitialName(businessId)),
+      logoUrl: loadingConfig && !templateData ? '' : resolvedLogo,
+      accentColor: resolvedAccent,
+    });
+  }, [businessId, businessName, templateData, primaryAccent, loadingConfig, isDefaultTenant]);
 
   // ─── FETCH CONFIG (dynamic per business ID) ──────────────────────────────
   useEffect(() => {

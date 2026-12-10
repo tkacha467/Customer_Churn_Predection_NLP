@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { apiFetch } from '../../lib/api';
 
 const PortalSessionContext = createContext(null);
@@ -21,6 +21,7 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
   const [entitlements, setEntitlements] = useState([]);
   const [authError, setAuthError] = useState('');
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const latestProfileReqRef = useRef(0);
 
   /**
    * Intercepts 401 Unauthorized API responses across the portal.
@@ -42,14 +43,17 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
    */
   const loadSharedProfile = useCallback(async (tenantId) => {
     if (!tenantId) return null;
+    const reqId = ++latestProfileReqRef.current;
     try {
       const res = await apiFetch(`/api/businesses/${encodeURIComponent(tenantId)}/shared-profile`);
+      if (reqId !== latestProfileReqRef.current) return null;
       if (res.status === 401) {
         handleSessionExpired();
         return null;
       }
       if (res.ok) {
         const profile = await res.json();
+        if (reqId !== latestProfileReqRef.current) return null;
         setSharedProfile(profile);
         const ents = Array.isArray(profile.entitlements) ? profile.entitlements : [];
         setEntitlements(ents);
@@ -60,6 +64,7 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
       setEntitlements([]);
       return null;
     } catch (err) {
+      if (reqId !== latestProfileReqRef.current) return null;
       console.warn('[PortalSession] Failed to load shared profile for tenant:', tenantId, err);
       setSharedProfile(null);
       setEntitlements([]);
@@ -203,6 +208,7 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
       }
 
       const data = await res.json();
+      setSharedProfile(null);
       setActiveTenant(data.active_tenant || null);
       setAvailableTenants(data.available_tenants || []);
       await loadSharedProfile(newTenantId);

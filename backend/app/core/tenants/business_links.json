@@ -321,5 +321,26 @@
     "business_name": "Vajra Restaurants & Dining",
     "category": "Breakfast & Snacks",
     "industry_id": "restaurant"
+  },
+  "new-navrang": {
+    "platform": "google",
+    "topics": [
+      "Taste & Flavour",
+      "Quick Service",
+      "Cleanliness",
+      "Friendly Staff",
+      "Value for Money"
+    ],
+    "google_review_url": "https://search.google.com/local/writereview?placeid=ChIJfydUB2jLWTkRJPOAHAm9wlk",
+    "business_name": "New navrang",
+    "branch": "rajkot",
+    "category": "Deri",
+    "description": "",
+    "primary_accent": "#0ea5e9",
+    "domain": "",
+    "entitlements": [
+      "review_manager",
+      "digital_card"
+    ]
   }
 }
