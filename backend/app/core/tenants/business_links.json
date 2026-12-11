@@ -7,19 +7,22 @@
     "category": "Breakfast & Snacks",
     "description": "Authentic homestyle breakfast, chai, and snacks in Rajkot.",
     "topics": [
-      "Breakfast",
-      "Chai & Beverages",
-      "Snacks",
       "Taste & Flavour",
+      "Chai & Beverages",
       "Friendly Staff",
       "Cleanliness",
       "Value for Money",
-      "Quick Service"
+      "Quick Service",
+      "Vagharel Rotlo",
+      "Thepla",
+      "Breakfast",
+      "Dinner"
     ],
-    "primary_accent": "#f97316",
+    "primary_accent": "#000000",
     "industry_id": "restaurant",
     "entitlements": [
-      "review_manager"
+      "review_manager",
+      "digital_card"
     ]
   },
   "nasta_ghar": {
@@ -339,8 +342,7 @@
     "primary_accent": "#0ea5e9",
     "domain": "",
     "entitlements": [
-      "review_manager",
-      "digital_card"
+      "review_manager"
     ]
   }
 }
