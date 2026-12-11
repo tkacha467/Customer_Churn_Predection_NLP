@@ -268,6 +268,9 @@ fi
 # 2. Shared FastAPI Backend (started first and ONCE only)
 printf '\n[2/5] Shared FastAPI Backend (port %s)...\n' "$BACKEND_PORT"
 if [ "$BACKEND_REUSED" -eq 0 ]; then
+    if [ "${ENVIRONMENT:-development}" = "development" ] && [ -f "$ROOT_DIR/scripts/sync_dev_db.py" ]; then
+        ENVIRONMENT=development "$PYTHON" "$ROOT_DIR/scripts/sync_dev_db.py" apply || true
+    fi
     ENVIRONMENT="${ENVIRONMENT:-development}" \
     HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}" TRANSFORMERS_OFFLINE="${TRANSFORMERS_OFFLINE:-1}" \
         spawn_bg "Shared FastAPI Backend" "$ROOT_DIR" "$LOG_DIR/backend.log" "$RUNTIME_DIR/backend.pid" \

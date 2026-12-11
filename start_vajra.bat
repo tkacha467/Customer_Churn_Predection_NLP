@@ -90,6 +90,9 @@ if errorlevel 1 (
 
 echo  [1/4] Checking Shared FastAPI Backend (port 8000)...
 if not defined ENVIRONMENT set "ENVIRONMENT=development"
+if /I "%ENVIRONMENT%"=="development" (
+    if exist "%ROOT_DIR%\scripts\sync_dev_db.py" "%PY_CMD%" "%ROOT_DIR%\scripts\sync_dev_db.py" apply
+)
 "%PY_CMD%" -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)" >nul 2>&1
 if errorlevel 1 (
     set "HF_HUB_OFFLINE=1"
