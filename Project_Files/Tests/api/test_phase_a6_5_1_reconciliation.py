@@ -145,7 +145,7 @@ def test_task1_reconciled_requirements_inventory():
     assert p_b_pkg["dependencies"]["react"] == "^19.2.7"
     assert p_b_pkg["devDependencies"]["vite"] == "^8.1.1"
     assert p_b_lock["packages"]["node_modules/react"]["version"] == "19.2.7"
-    assert p_b_lock["packages"]["node_modules/vite"]["version"] == "8.1.4"
+    assert p_b_lock["packages"]["node_modules/vite"]["version"] == "8.4.2"
 
     # 3. Dockerfile deployment targets
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
@@ -189,11 +189,11 @@ def test_task2_github_actions_ci_validation():
     # 3. Third-party action version pinning
     frontend_job = ci_config["jobs"]["frontend-builds-and-audit"]
     setup_node_step = next(s for s in frontend_job["steps"] if "setup-node" in s.get("uses", ""))
-    assert setup_node_step["uses"] == "actions/setup-node@v4"
+    assert setup_node_step["uses"] == "actions/setup-node@v7"
 
     secret_job = ci_config["jobs"]["secret-scanning"]
     gitleaks_step = next(s for s in secret_job["steps"] if "gitleaks" in s.get("uses", ""))
-    assert gitleaks_step["uses"] == "gitleaks/gitleaks-action@v2"
+    assert gitleaks_step["uses"] == "gitleaks/gitleaks-action@v3"
 
 
 # ==============================================================================
