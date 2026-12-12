@@ -328,7 +328,7 @@ def test_malicious_prompt_injection_neutralized():
 
 def test_eight_template_records_compatibility(a5_env):
     store = a5_env[1]
-    templates = store.studio_repo.list_templates()
+    templates = store.template_repo.list_templates()
     assert len(templates) >= 8
     template_ids = [t["id"] for t in templates]
     # Verify core templates across platform industries
@@ -341,6 +341,31 @@ def test_eight_template_records_compatibility(a5_env):
     assert "hotel_hospitality" in categories
     assert "salon_spa" in categories
     assert "hospital_healthcare" in categories
+
+
+def test_template_repository_lists_existing_legacy_records(a5_env):
+    store = a5_env[1]
+    now = time.time()
+    with store._connect() as db:
+        db.execute(
+            """
+            INSERT INTO industries (id, name, slug, status, created_at, updated_at)
+            VALUES ('ind_legacy_test', 'Legacy Industry', 'legacy-test', 'active', ?, ?)
+            """,
+            (now, now),
+        )
+        db.execute(
+            """
+            INSERT INTO templates (id, industry_id, name, slug, status, created_at, updated_at)
+            VALUES ('tpl_legacy_test', 'ind_legacy_test', 'Legacy Template', 'legacy-template', 'active', ?, ?)
+            """,
+            (now, now),
+        )
+
+    templates = store.template_repo.list_templates()
+    legacy = next(template for template in templates if template["id"] == "tpl_legacy_test")
+    assert legacy["slug"] == "legacy-template"
+    assert legacy["industry_slug"] == "legacy-test"
 
 
 # ─── 5. NASTAGHAR REGRESSION VERIFICATION ─────────────────────────────────────

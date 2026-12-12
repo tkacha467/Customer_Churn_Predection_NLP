@@ -365,6 +365,45 @@ class TemplateRepository:
     def __init__(self, db_connect_fn):
         self._connect = db_connect_fn
 
+    def list_templates(self) -> List[Dict[str, Any]]:
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            tables = {
+                row[0]
+                for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' "
+                    "AND name IN ('templates', 'industries')"
+                ).fetchall()
+            }
+            if {"templates", "industries"} <= tables:
+                rows = db.execute(
+                    """
+                    SELECT t.*, i.slug AS industry_slug
+                    FROM templates AS t
+                    JOIN industries AS i ON i.id = t.industry_id
+                    WHERE t.status = 'active' AND i.status = 'active'
+                    ORDER BY i.slug, t.name
+                    """
+                ).fetchall()
+                if rows:
+                    return [dict(row) for row in rows]
+
+        from backend.app.core.database.review_studio_storage import ReviewStudioRepository
+
+        studio_repo = ReviewStudioRepository(self._connect)
+        templates = studio_repo.list_templates()
+        industry_slugs = {
+            category["slug"]: category.get("canonical_industry_id") or category["slug"]
+            for category in studio_repo.list_categories()
+        }
+        for template in templates:
+            template.setdefault("slug", template.get("id", ""))
+            template["industry_slug"] = industry_slugs.get(
+                template.get("category_slug"),
+                template.get("category_slug", ""),
+            )
+        return templates
+
     def get_or_create_business_config(self, business_id: str) -> Dict[str, Any]:
         with self._connect() as db:
             db.row_factory = sqlite3.Row
