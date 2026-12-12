@@ -328,19 +328,19 @@ def test_malicious_prompt_injection_neutralized():
 
 def test_eight_template_records_compatibility(a5_env):
     store = a5_env[1]
-    templates = store.template_repo.list_templates()
+    templates = store.studio_repo.list_templates()
     assert len(templates) >= 8
-    slugs = [t["slug"] for t in templates]
+    template_ids = [t["id"] for t in templates]
     # Verify core templates across platform industries
-    assert "restaurant_classic_bistro" in slugs
-    assert "hotel_classic" in slugs
-    assert "salon_classic" in slugs
-    assert "clinic_classic" in slugs
-    inds = {t["industry_slug"] for t in templates}
-    assert "restaurant" in inds
-    assert "hotel" in inds
-    assert "salon" in inds
-    assert "clinic" in inds
+    assert "restaurant_classic_bistro" in template_ids
+    assert "hotel_classic_heritage" in template_ids
+    assert "salon_classic_sanctuary" in template_ids
+    assert "hospital_classic_trust" in template_ids
+    categories = {t["category_slug"] for t in templates}
+    assert "restaurant" in categories
+    assert "hotel_hospitality" in categories
+    assert "salon_spa" in categories
+    assert "hospital_healthcare" in categories
 
 
 # ─── 5. NASTAGHAR REGRESSION VERIFICATION ─────────────────────────────────────
