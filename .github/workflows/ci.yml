@@ -37,12 +37,12 @@ jobs:
       OWNER_SESSION_SECRET: "ci-secret-token-key-must-be-at-least-32-characters!!"
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Set up Node.js 20 LTS
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 24 LTS
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Install & Build Frontends for Integration Checks
         run: |
@@ -52,7 +52,7 @@ jobs:
           npm --prefix Digital_Card/frontend run build
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: "pip"
@@ -75,16 +75,16 @@ jobs:
           pytest Project_Files/Tests -v --tb=short
 
   frontend-builds-and-audit:
-    name: Node 20 Frontend Builds & Dependency Audit
+    name: Node 24 Frontend Builds & Dependency Audit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Set up Node.js 20 LTS
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 24 LTS
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Audit & Build Product A (NastaGhar)
         run: |
@@ -122,18 +122,18 @@ jobs:
       ENFORCE_BROWSER_TESTS: "1"
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: "pip"
 
-      - name: Set up Node.js 20 LTS
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 24 LTS
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Build Product A & Product B Frontends
         run: |
@@ -162,10 +162,10 @@ jobs:
     needs: [backend-security-and-tests, frontend-builds-and-audit]
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -189,11 +189,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Run Gitleaks Secret Detector
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
