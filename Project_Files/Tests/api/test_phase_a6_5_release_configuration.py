@@ -276,7 +276,7 @@ def test_task3_github_security_controls_prepared():
 
     ci_content = ci_file.read_text(encoding="utf-8")
     assert "python-version: \"3.11\"" in ci_content
-    assert "node-version: \"20\"" in ci_content
+    assert "node-version: \"24\"" in ci_content
     assert "pytest Project_Files/Tests" in ci_content
     assert "gitleaks" in ci_content.lower()
 
