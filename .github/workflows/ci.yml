@@ -89,13 +89,15 @@ jobs:
       - name: Audit & Build Product A (NastaGhar)
         run: |
           npm ci --prefix NastaGhar/frontend
-          npm --prefix NastaGhar/frontend audit --audit-level=high || true
+          npm --prefix NastaGhar/frontend audit --audit-level=high
+          npm --prefix NastaGhar/frontend run lint
           npm --prefix NastaGhar/frontend run build
 
       - name: Audit & Build Product B (Digital Card)
         run: |
           npm ci --prefix Digital_Card/frontend
-          npm --prefix Digital_Card/frontend audit --audit-level=high || true
+          npm --prefix Digital_Card/frontend audit --audit-level=high
+          npm --prefix Digital_Card/frontend run lint
           npm --prefix Digital_Card/frontend run build
 
   browser-e2e-tests:
