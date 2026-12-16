@@ -269,7 +269,7 @@ def worker_run_uvicorn_server(
         os.environ["SECURITY_HMAC_SECRET"] = hmac_secret
         os.environ["SECURITY_HMAC_KEY_ID"] = key_id
         os.environ["OWNER_SESSION_SECRET"] = session_secret
-        os.environ["TRUSTED_PROXIES"] = "*"
+        os.environ["TRUSTED_PROXIES"] = "127.0.0.1"
         os.environ["TURNSTILE_ENABLED"] = "true"
         os.environ["TURNSTILE_SECRET_KEY"] = "1x0000000000000000000000000000000AA"
         os.environ["REDIS_FAILURE_POLICY"] = "fail_closed"
@@ -281,7 +281,10 @@ def worker_run_uvicorn_server(
         from backend.app.main import app
 
         ready_queue.put({"started": True, "pid": os.getpid()})
-        config = uvicorn.Config(app, host=host, port=port, log_level="error")
+        config = uvicorn.Config(
+            app, host=host, port=port, log_level="error",
+            proxy_headers=True, forwarded_allow_ips="127.0.0.1",
+        )
         server = uvicorn.Server(config)
         server.run()
     except Exception as exc:
@@ -709,8 +712,15 @@ def test_scenario_11_http_multi_worker_server_integration(tmp_path):
         client_ip = "198.51.100.80"
         headers_ip = {"X-Forwarded-For": client_ip}
 
+        # Model TLS termination at a trusted loopback proxy. A public client
+        # forwarded as cleartext must be denied before login or rate accounting.
+        login_url = "http://127.0.0.1:8921/api/auth/login"
+        insecure = httpx.post(login_url, headers=headers_ip, json={}, timeout=5.0)
+        assert insecure.status_code == 403
+        assert insecure.json()["detail"] == "HTTPS required"
+
         # Step 1: Send 5 failed login attempts to Server 1
-        with httpx.Client(timeout=5.0) as client:
+        with httpx.Client(timeout=5.0, headers={"X-Forwarded-Proto": "https"}) as client:
             for i in range(5):
                 r = client.post(
                     "http://127.0.0.1:8921/api/auth/login",
@@ -765,8 +775,13 @@ def test_scenario_11_http_multi_worker_server_integration(tmp_path):
             assert session_data["active_tenant"]["id"] == "multi_tenant_bistro"
 
             # Step 6: Verify session on Server 2 (multi-tenant authorization intact across processes)
-            session_cookie = r_success.cookies.get("owner_session")
-            headers_auth = {"Cookie": f"owner_session={session_cookie}"} if session_cookie else {}
+            from backend.app.core.auth.auth import OWNER_COOKIE
+
+            # The simulated proxy forwards the browser's Secure cookie on its
+            # loopback hop. httpx correctly refuses automatic replay over HTTP.
+            session_cookie = r_success.cookies.get(OWNER_COOKIE)
+            assert session_cookie and "Secure" in r_success.headers["set-cookie"]
+            headers_auth = {"Cookie": f"{OWNER_COOKIE}={session_cookie}"}
             r_session = client.get("http://127.0.0.1:8922/api/auth/session", headers=headers_auth)
             assert r_session.status_code == 200
             assert r_session.json()["authenticated"] is True
