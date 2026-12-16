@@ -481,7 +481,7 @@ def test_scenario_06_successful_authentication_cleanup_visible_cross_process():
     try:
         r = get_redis_client()
         acct_hmac = compute_account_hmac(test_email, TEST_HMAC_SECRET.encode("utf-8"))
-        risk_key = f"v1:auth:risk:{TEST_HMAC_KEY_ID}:{acct_hmac}:failures"
+        risk_key = f"vajra:auth:v1:login:risk:{TEST_HMAC_KEY_ID}:{acct_hmac}:failures"
         card = loop.run_until_complete(r.zcard(risk_key))
         assert card == 5, f"Risk evidence must be preserved! Expected 5, found {card}"
     finally:
@@ -611,7 +611,7 @@ def test_scenario_09_simultaneous_requests_atomic_admission_no_bypass():
     try:
         r = get_redis_client()
         acct_hmac = compute_account_hmac(test_email, TEST_HMAC_SECRET.encode("utf-8"))
-        risk_key = f"v1:auth:risk:{TEST_HMAC_KEY_ID}:{acct_hmac}:failures"
+        risk_key = f"vajra:auth:v1:login:risk:{TEST_HMAC_KEY_ID}:{acct_hmac}:failures"
         card = loop.run_until_complete(r.zcard(risk_key))
         assert card == num_workers, f"Expected {num_workers} atomic entries, found {card}"
     finally:

@@ -72,7 +72,7 @@ def _clean_csto_state():
 # ─── PHASE 6A: UNAUTHORIZED API ACCESS & DOCS EXPOSURE ───────────────────────
 
 
-def test_phase6a_predict_stats_debug_reject_unauthenticated_and_customer_tokens(monkeypatch):
+def test_phase6a_predict_stats_debug_reject_unauthenticated_and_customer_tokens(monkeypatch, owner_credentials):
     monkeypatch.setenv("PRODUCT_A_CUSTOMER_SESSION_STRICT_TEST", "true")
     client = TestClient(app)
 
@@ -89,7 +89,7 @@ def test_phase6a_predict_stats_debug_reject_unauthenticated_and_customer_tokens(
     assert client.get("/api/stats", headers=cust_headers).status_code == 401
 
     # 3. Authenticated owner is permitted
-    login_res = client.post("/api/auth/login", json={"email": "owner@nastaghar.com", "password": "Owner123!"})
+    login_res = client.post("/api/auth/login", json=owner_credentials)
     assert login_res.status_code == 200
     assert client.post("/api/predict", json={"review": "Great food!", "rating": 5}).status_code == 200
     assert client.post("/api/debug", json={"review": "Great food!", "rating": 5}).status_code == 200

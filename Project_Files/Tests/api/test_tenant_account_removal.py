@@ -87,7 +87,7 @@ def removal_env(tmp_path, monkeypatch):
             """
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
             VALUES
-            ('u_admin', 'superadmin@vajra.test', ?, 'Super Admin', 1, 1, ?, ?),
+            ('u_admin', 'vajra.techworks@gmail.com', ?, 'Super Admin', 1, 1, ?, ?),
             ('u_owner_active', 'owner.active@vajra.test', ?, 'Active Owner', 1, 0, ?, ?),
             ('u_owner_susp', 'owner.susp@vajra.test', ?, 'Suspended Owner', 1, 0, ?, ?)
             """,
@@ -136,7 +136,7 @@ def _login(client: TestClient, email: str, password: str, session_scope: str = "
 
 def test_active_tenant_cannot_be_removed(removal_env):
     with TestClient(app) as client:
-        res = _login(client, "superadmin@vajra.test", "AdminPass123!", "admin")
+        res = _login(client, "vajra.techworks@gmail.com", "AdminPass123!", "admin")
         assert res.status_code == 200
 
         rm = client.post(
@@ -149,7 +149,7 @@ def test_active_tenant_cannot_be_removed(removal_env):
 
 def test_incorrect_tenant_id_confirmation_rejected(removal_env):
     with TestClient(app) as client:
-        res = _login(client, "superadmin@vajra.test", "AdminPass123!", "admin")
+        res = _login(client, "vajra.techworks@gmail.com", "AdminPass123!", "admin")
         assert res.status_code == 200
 
         rm = client.post(
@@ -198,7 +198,7 @@ def test_full_removal_blocking_and_restoration_lifecycle(removal_env):
     assert sess_before.status_code == 200
     assert sess_before.json()["authenticated"] is True
 
-    assert _login(admin_client, "superadmin@vajra.test", "AdminPass123!", "admin").status_code == 200
+    assert _login(admin_client, "vajra.techworks@gmail.com", "AdminPass123!", "admin").status_code == 200
 
     # 2. Suspend tenant_active (existing Suspend operation works)
     susp_res = admin_client.patch(
@@ -218,7 +218,7 @@ def test_full_removal_blocking_and_restoration_lifecycle(removal_env):
     assert body["tenant_id"] == "tenant_active"
     assert body["status"] == "removed"
     assert body["previous_status"] == "suspended"
-    assert body["deleted_by"] == "superadmin@vajra.test"
+    assert body["deleted_by"] == "vajra.techworks@gmail.com"
     assert body["deleted_at"] is not None
 
     # 4. Removed tenant excluded from normal tenant listings
@@ -231,7 +231,7 @@ def test_full_removal_blocking_and_restoration_lifecycle(removal_env):
     removed_list = admin_client.get("/api/platform/tenants/removed")
     assert removed_list.status_code == 200
     removed_items = removed_list.json()
-    assert any(t["id"] == "tenant_active" and t["deleted_by"] == "superadmin@vajra.test" for t in removed_items)
+    assert any(t["id"] == "tenant_active" and t["deleted_by"] == "vajra.techworks@gmail.com" for t in removed_items)
 
     # 6. Removed tenant's existing session is revoked & login is blocked
     sess_after = owner_client.get("/api/auth/session-status?scope=owner")
@@ -298,7 +298,7 @@ def test_concurrent_removal_requests_are_atomic(removal_env):
         try:
             res = main_store.remove_tenant(
                 tenant_id="tenant_susp",
-                admin_email="superadmin@vajra.test",
+                admin_email="vajra.techworks@gmail.com",
                 admin_user_id="u_admin",
             )
             return ("ok", res["status"])
@@ -320,7 +320,7 @@ def test_concurrent_removal_requests_are_atomic(removal_env):
 
 def test_repeated_removal_returns_409_conflict(removal_env):
     with TestClient(app) as client:
-        assert _login(client, "superadmin@vajra.test", "AdminPass123!", "admin").status_code == 200
+        assert _login(client, "vajra.techworks@gmail.com", "AdminPass123!", "admin").status_code == 200
         first = client.post(
             "/api/platform/tenants/tenant_susp/remove",
             json={"confirm_tenant_id": "tenant_susp"},
@@ -341,7 +341,7 @@ def test_audit_failure_rolls_back_removal_transaction(removal_env, monkeypatch):
     admin_client = TestClient(app)
 
     # First make tenant_susp active, log owner in, then suspend it so we have an active session to check rollback
-    assert _login(admin_client, "superadmin@vajra.test", "AdminPass123!", "admin").status_code == 200
+    assert _login(admin_client, "vajra.techworks@gmail.com", "AdminPass123!", "admin").status_code == 200
     assert admin_client.patch("/api/platform/tenants/tenant_susp/status", json={"status": "active"}).status_code == 200
     assert _login(owner_client, "owner.susp@vajra.test", "OwnerPass123!", "owner").status_code == 200
     assert admin_client.patch("/api/platform/tenants/tenant_susp/status", json={"status": "suspended"}).status_code == 200
@@ -419,12 +419,12 @@ def test_unmigrated_legacy_tenants_schema_remove_and_restore(tmp_path, monkeypat
         """, (now, now, now, now))
         db.execute("""
             INSERT INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
-            VALUES ('u_admin', 'superadmin@vajra.test', ?, 'Super Admin', 1, 1, ?, ?)
+            VALUES ('u_admin', 'vajra.techworks@gmail.com', ?, 'Super Admin', 1, 1, ?, ?)
         """, (hash_password("AdminPass123!"), now, now))
         db.execute("PRAGMA foreign_keys = ON")
 
     with TestClient(app) as client:
-        assert _login(client, "superadmin@vajra.test", "AdminPass123!", "admin").status_code == 200
+        assert _login(client, "vajra.techworks@gmail.com", "AdminPass123!", "admin").status_code == 200
         rm = client.post(
             "/api/platform/tenants/artisan_coffee/remove",
             json={"confirm_tenant_id": "artisan_coffee"},

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch } from '../lib/api';
 import { applyPlatformAdminBranding, PLATFORM_FAVICON_URL } from '../lib/browserBranding';
+import AdminRecovery from './admin/AdminRecovery';
 import AdminTemplateStudio from './admin/AdminTemplateStudio';
 import AdminDigitalCardStudio from './admin/AdminDigitalCardStudio';
 import AdminBusinessAppearance from './admin/AdminBusinessAppearance';
@@ -38,6 +39,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   // Session & Auth state
   const [authSession, setAuthSession] = useState(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [recovering, setRecovering] = useState(false);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -560,47 +562,57 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             <p className="admin-login-subtitle">VAJRA Administration • Internal tenant provisioning &amp; governance</p>
           </div>
 
-          {loginError && (
-            <div className="admin-alert admin-alert-danger" role="alert">
-              ⚠️ {loginError}
-            </div>
+          {recovering ? (
+            <AdminRecovery onClose={() => setRecovering(false)} />
+          ) : (
+            <>
+              {loginError && (
+                <div className="admin-alert admin-alert-danger" role="alert">
+                  ⚠️ {loginError}
+                </div>
+              )}
+
+              <form onSubmit={handleLogin} className="admin-login-form">
+                <label className="admin-form-group">
+                  <span className="admin-label-text">Platform Admin Email</span>
+                  <input
+                    type="email"
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="Admin email"
+                    className="admin-input"
+                    autoComplete="email"
+                  />
+                </label>
+
+                <label className="admin-form-group">
+                  <span className="admin-label-text">Password</span>
+                  <input
+                    type="password"
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="admin-input"
+                    autoComplete="current-password"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={isLoggingIn}
+                  className="vajra-btn vajra-btn-primary"
+                >
+                  {isLoggingIn ? 'Authenticating…' : 'Sign In to VAJRA Admin Panel'}
+                </button>
+                <button type="button" className="vajra-btn vajra-btn-secondary" disabled={isLoggingIn}
+                  onClick={() => { setLoginPassword(''); setLoginError(''); setRecovering(true); }}>
+                  Forgot password?
+                </button>
+              </form>
+            </>
           )}
-
-          <form onSubmit={handleLogin} className="admin-login-form">
-            <label className="admin-form-group">
-              <span className="admin-label-text">Platform Admin Email</span>
-              <input
-                type="email"
-                required
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="admin@platform.vajra"
-                className="admin-input"
-                autoComplete="email"
-              />
-            </label>
-
-            <label className="admin-form-group">
-              <span className="admin-label-text">Password</span>
-              <input
-                type="password"
-                required
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="admin-input"
-                autoComplete="current-password"
-              />
-            </label>
-
-            <button
-              type="submit"
-              disabled={isLoggingIn}
-              className="vajra-btn vajra-btn-primary"
-            >
-              {isLoggingIn ? 'Authenticating…' : 'Sign In to VAJRA Admin Panel'}
-            </button>
-          </form>
 
           <div className="admin-login-footer">
             <span>🔒 Restrictive platform access only. Unauthorized attempts are logged.</span>

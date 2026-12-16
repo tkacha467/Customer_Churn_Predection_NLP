@@ -390,7 +390,7 @@ def test_d_concurrent_atomic_updates():
         from backend.app.core.auth.security_store import get_hmac_secrets, compute_account_hmac
         primary_sec, primary_id, _, _ = get_hmac_secrets()
         acct_hmac = compute_account_hmac(shared_email, primary_sec)
-        risk_key = f"v1:auth:risk:{primary_id}:{acct_hmac}:failures"
+        risk_key = f"vajra:auth:v1:login:risk:{primary_id}:{acct_hmac}:failures"
 
         client = get_redis_client()
         total_risk_entries = loop.run_until_complete(client.zcard(risk_key))

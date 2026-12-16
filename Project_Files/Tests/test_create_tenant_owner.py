@@ -4,6 +4,7 @@ Verifies validation rules, safe secret ingestion methods, and platform-admin pri
 """
 
 import io
+import secrets
 import os
 import pytest
 import sqlite3
@@ -128,16 +129,39 @@ def test_bootstrap_privilege_boundary_isolation(tmp_path, monkeypatch):
     # 3. Explicit bootstrap with --platform-admin creates superadmin
     test_args_admin = [
         "create_tenant_owner.py",
-        "--email", "superadmin@vajra.local",
+        "--email", "vajra.techworks@gmail.com",
         "--tenant", "cafe_test",
         "--role", "owner",
-        "--password", "SuperAdminPass123!",
-        "--platform-admin",
-        "--auto-create-tenant"
+        "--platform-admin"
     ]
-    with patch.object(sys, "argv", test_args_admin):
+    rejected = test_args_admin.copy()
+    rejected[2] = "unauthorized@example.org"
+    with patch.object(sys, "argv", rejected), pytest.raises(SystemExit):
+        main()
+    assert store.get_user_by_email(rejected[2]) is None
+    monkeypatch.delenv("OWNER_BOOTSTRAP_PASSWORD", raising=False)
+    with patch.object(sys, "argv", test_args_admin + ["--password-stdin"]), pytest.raises(SystemExit):
+        main()
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    first = secrets.token_urlsafe(24)
+    with patch.object(sys, "argv", test_args_admin), patch("getpass.getpass", side_effect=[first, first]):
         main()
 
-    user_admin = store.get_user_by_email("superadmin@vajra.local")
+    user_admin = store.get_user_by_email("vajra.techworks@gmail.com")
     assert user_admin is not None
     assert user_admin["is_platform_admin"] == 1, "Platform admin user MUST have is_platform_admin == 1"
+
+    from backend.app.core.auth.auth import verify_password, hash_token
+    import time
+    assert verify_password(first, user_admin["password_hash"])
+    assert not store.list_user_memberships(user_admin["id"])
+    token = hash_token(secrets.token_urlsafe())
+    store.create_session(token, user_admin["id"], "default_business", time.time() + 300)
+    second = secrets.token_urlsafe(24)
+    with patch.object(sys, "argv", test_args_admin + ["--emergency-reset"]), patch("getpass.getpass", side_effect=[second, second]):
+        main()
+    assert store.get_session(token)["revoked_at"]
+    assert verify_password(second, store.get_user_by_id(user_admin["id"])["password_hash"])
+    store.set_user_active(user_admin["id"], False)
+    with patch.object(sys, "argv", test_args_admin + ["--emergency-reset"]), pytest.raises(SystemExit):
+        main()

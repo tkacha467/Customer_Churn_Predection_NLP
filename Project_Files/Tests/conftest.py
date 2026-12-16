@@ -22,6 +22,21 @@ import backend.app
 
 import pytest
 
+
+def _check_test_valkey_target():
+    # Tests delete authentication keys. Never inherit a remote service URL.
+    from urllib.parse import urlsplit
+    for name in ("REDIS_URL", "VALKEY_URL"):
+        value = os.getenv(name, "").strip()
+        if not value:
+            continue
+        url = urlsplit(value)
+        if url.hostname not in {"127.0.0.1", "localhost", "::1"} or url.query:
+            raise pytest.UsageError("Use only an isolated loopback Valkey service for tests.")
+
+
+_check_test_valkey_target()
+
 @pytest.fixture(autouse=True)
 def _reset_auth_rate_limits_per_test():
     try:
@@ -118,7 +133,6 @@ def _reset_auth_rate_limits_per_test():
 
 # Stable local credentials for isolated API tests; never used by app deployments.
 os.environ["ENVIRONMENT"] = "test"
-os.environ["OWNER_PASSWORD"] = "test-only-owner-password"
 os.environ["OWNER_SESSION_SECRET"] = "test-only-signing-secret-at-least-32-characters"
 os.environ["REVIEW_DB_PATH"] = str(Path(tempfile.gettempdir()) / f"nasta-gh-test-{os.getpid()}.sqlite3")
 os.environ["BUSINESS_LINKS_PATH"] = str(Path(tempfile.gettempdir()) / f"nasta-gh-links-{os.getpid()}.json")
@@ -173,3 +187,29 @@ def isolate_nlp_models(monkeypatch, request):
         "predict",
         lambda text: {"sarcasm_probability": 0.0, "inference_time_ms": 0},
     )
+
+
+def _fixture_credentials(email, admin):
+    import secrets
+    from backend.app.core.auth.auth import get_store, hash_password
+
+    store = get_store()
+    password = secrets.token_urlsafe(24)
+    user = store.get_user_by_email(email)
+    if user:
+        store.update_user_password(user["id"], hash_password(password))
+    else:
+        user = store.create_user(email, hash_password(password), is_platform_admin=int(admin))
+        store.add_membership(user["id"], "default_business", "owner")
+    return {"email": email, "password": password}
+
+
+@pytest.fixture
+def admin_credentials():
+    from backend.app.core.auth.admin_policy import SUPER_ADMIN_EMAIL
+    return _fixture_credentials(SUPER_ADMIN_EMAIL, True)
+
+
+@pytest.fixture
+def owner_credentials():
+    return _fixture_credentials("owner@nastaghar.com", False)

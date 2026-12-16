@@ -576,6 +576,7 @@ export default function OwnerPortal({
             <AdminInput
               label="Account Email"
               id="owner-email"
+              required
               type="email"
               value={ownerEmail}
               onChange={(e) => setOwnerEmail(e.target.value)}

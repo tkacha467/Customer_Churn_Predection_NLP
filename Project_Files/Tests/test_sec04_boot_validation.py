@@ -224,7 +224,7 @@ def test_staging_login_rejects_dummy_turnstile_sitekeys_without_nameerror(tmp_pa
     reset_redis_client()
     _stores.clear()
 
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     for bad_key in (CF_DUMMY_PASS_SITEKEY, CF_DUMMY_FAIL_SITEKEY):
         monkeypatch.setenv("TURNSTILE_SITE_KEY", bad_key)
         resp = client.post(

@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from backend.app.api.document_storage import DocumentStorageService, get_document_storage
 from backend.app.api.routes import _detect_and_validate_raster_image, validate_business_id
 from backend.app.api.template_schemas import HEX_COLOR_REGEX, validate_no_injection
+from backend.app.core.auth.admin_policy import is_super_admin, require_https
 from backend.app.core.auth.auth import (
     ADMIN_COOKIE,
     OWNER_COOKIE,
@@ -75,6 +76,10 @@ def _is_request_from_platform_admin(request: Optional[Request], store: ReviewSto
     """Checks whether an incoming asset GET request carries a valid platform admin session."""
     if not request:
         return False
+    try:
+        require_https(request)
+    except HTTPException:
+        return False  # Only published customer assets are available without secure auth.
     candidate_tokens: List[str] = []
     for cookie_name in (ADMIN_COOKIE, OWNER_COOKIE):
         cookie_tok = request.cookies.get(cookie_name)
@@ -92,7 +97,7 @@ def _is_request_from_platform_admin(request: Optional[Request], store: ReviewSto
         if not session or session.get("revoked_at") is not None or session.get("expires_at", 0) < now:
             continue
         user = store.get_user_by_id(session["user_id"])
-        if user and user.get("is_active") == 1 and user.get("is_platform_admin") == 1:
+        if user and is_super_admin(user):
             return True
     return False
 

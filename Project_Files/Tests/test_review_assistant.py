@@ -4,7 +4,7 @@ from backend.app.main import app
 
 
 @pytest.fixture
-def client():
+def client(admin_credentials):
     """Per-test authenticated owner TestClient (zero module-level auth during collection)."""
     from backend.app.core.tenants.google_reviews import google_review_manager
     google_review_manager.update_business_config(
@@ -16,7 +16,7 @@ def client():
         entitlements=["review_manager", "digital_card"],
     )
     c = TestClient(app)
-    res = c.post("/api/auth/login", json={"password": "test-only-owner-password"})
+    res = c.post("/api/auth/login", json=admin_credentials)
     assert res.status_code == 200
     c.login_response = res
     return c
@@ -31,7 +31,7 @@ def test_owner_data_and_mutations_require_authentication():
     }).status_code == 401
 
 
-def test_owner_session_is_signed_http_only_and_logout_works(client):
+def test_owner_session_is_signed_http_only_and_logout_works(client, admin_credentials):
     login = client.login_response
     cookie = login.cookies.get("nasta_owner_session")
     assert cookie
@@ -39,7 +39,7 @@ def test_owner_session_is_signed_http_only_and_logout_works(client):
     assert client.get("/api/auth/session").status_code == 200
     assert client.post("/api/auth/logout").status_code == 200
     assert client.get("/api/auth/session").status_code == 401
-    assert client.post("/api/auth/login", json={"password": "test-only-owner-password"}).status_code == 200
+    assert client.post("/api/auth/login", json=admin_credentials).status_code == 200
 
 
 def test_health_and_cors_allowlist(client):

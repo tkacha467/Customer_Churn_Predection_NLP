@@ -27,10 +27,17 @@ class SessionRepository:
         expires_at: float,
         ip_address: str = "",
         user_agent: str = "",
+        expected_password_hash: str | None = None,
     ) -> Optional[Dict[str, Any]]:
         target_tenant = _resolve_tenant_alias(active_tenant_id)
         now = time.time()
-        with transaction(self._connect) as db:
+        # An in-flight login using an old password cannot outlive a concurrent reset.
+        with transaction(self._connect, immediate=expected_password_hash is not None) as db:
+            if expected_password_hash is not None and not db.execute(
+                "SELECT 1 FROM users WHERE id = ? AND is_active = 1 AND password_hash = ?",
+                (user_id, expected_password_hash),
+            ).fetchone():
+                return None
             db.execute(
                 """
                 INSERT INTO sessions (

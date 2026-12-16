@@ -69,7 +69,7 @@ def test_setup(tmp_path, monkeypatch):
 
     # Seed Platform Admin
     admin_user = store.create_user(
-        email="admin@vajra.test",
+        email="vajra.techworks@gmail.com",
         password_hash=hash_password("SuperAdminSecret99!"),
         display_name="Vajra Admin",
         is_active=1,

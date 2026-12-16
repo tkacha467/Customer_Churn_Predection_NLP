@@ -136,7 +136,7 @@ def studio_env(tmp_path, monkeypatch):
 
     # Platform Super Administrator
     admin_u = store.create_user(
-        "superadmin@vajra.ai",
+        "vajra.techworks@gmail.com",
         hash_password("SuperAdminPass!2026"),
         display_name="Vajra Platform Admin",
         is_platform_admin=True,
@@ -748,7 +748,7 @@ def test_cover_upload_auto_initializes_studio_tables_in_dev_and_returns_503_in_p
       - In development/unconfigured local mode, upload initializes studio schema cleanly -> 200 OK.
       - In production mode, fails closed with ZERO silent DDL -> 503 actionable error (never 500).
     """
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     store = studio_env["store"]
     admin = {OWNER_COOKIE: studio_env["admin_cookie"]}
     png_bytes = _make_valid_png(128, 128, (30, 60, 90, 255))
@@ -831,7 +831,7 @@ def test_admin_cookie_draft_studio_logo_and_cover_retrieval_and_dual_session_iso
     login_res = client.post(
         "/api/auth/login",
         json={
-            "email": "superadmin@vajra.ai",
+            "email": "vajra.techworks@gmail.com",
             "password": "SuperAdminPass!2026",
             "session_scope": "admin",
         },

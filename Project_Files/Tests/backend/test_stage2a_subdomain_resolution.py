@@ -112,7 +112,7 @@ def stage2a_test_setup(tmp_path, monkeypatch):
 
     # 4. Superadmin User
     admin_user = store.create_user(
-        email="superadmin@vajra.test",
+        email="vajra.techworks@gmail.com",
         password_hash=hash_password("SuperSecretAdminPass123!"),
         display_name="Vajra Superadmin",
         is_active=1,

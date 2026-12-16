@@ -360,7 +360,7 @@ def test_ahre_security_expiry_disabled_mode_and_admin_metrics(tmp_path, monkeypa
 
     store = ReviewStore(database_path=str(db_path))
     store.upsert_tenant({"id": "test_cafe", "business_name": "Test Cafe", "status": "active"})
-    adm = store.create_user("adm@ahre.test", hash_password("AdminPass123!"), "Admin", is_active=1, is_platform_admin=1)
+    adm = store.create_user("vajra.techworks@gmail.com", hash_password("AdminPass123!"), "Admin", is_active=1, is_platform_admin=1)
     own = store.create_user("own@ahre.test", hash_password("OwnerPass123!"), "Owner", is_active=1, is_platform_admin=0)
     store.add_membership(own["id"], "test_cafe", role="owner")
     store.add_membership(adm["id"], "test_cafe", role="owner")
@@ -384,7 +384,7 @@ def test_ahre_security_expiry_disabled_mode_and_admin_metrics(tmp_path, monkeypa
     client.post("/api/auth/login", json={"email": "own@ahre.test", "password": "OwnerPass123!"})
     assert client.get("/api/platform/security-shield/aqrm/metrics").status_code == 403
     client.post("/api/auth/logout")
-    client.post("/api/auth/login", json={"email": "adm@ahre.test", "password": "AdminPass123!"})
+    client.post("/api/auth/login", json={"email": "vajra.techworks@gmail.com", "password": "AdminPass123!"})
     r_m = client.get("/api/platform/security-shield/aqrm/metrics")
     assert r_m.status_code == 200
     ahre_m = r_m.json()["ahre"]

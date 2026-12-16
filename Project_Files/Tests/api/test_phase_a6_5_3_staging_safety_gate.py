@@ -60,7 +60,7 @@ def staging_gate_env(tmp_path, monkeypatch):
         """, (now, now))
         conn.execute("""
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
-            VALUES ('u_stag_adm', 'admin@platform.vajra', ?, 'Staging Admin', 1, 1, ?, ?)
+            VALUES ('u_stag_adm', 'vajra.techworks@gmail.com', ?, 'Staging Admin', 1, 1, ?, ?)
         """, (hash_password("SecAdmGatePass987!"), now, now))
         conn.execute("""
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
@@ -85,7 +85,7 @@ def test_task4_mock_security_email_and_outbox_isolation(staging_gate_env):
     """
     from Backend.app.api.service import review_service
     review_service._rate_limits.clear()
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     sec_store = staging_gate_env["sec_store"]
 
     # 1. Pre-queue a regular incident alert in outbox
@@ -103,7 +103,7 @@ def test_task4_mock_security_email_and_outbox_isolation(staging_gate_env):
     # 2. Authenticate platform admin
     login_res = client.post(
         "/api/auth/login",
-        json={"email": "admin@platform.vajra", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
+        json={"email": "vajra.techworks@gmail.com", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
         headers={"Origin": "http://localhost:5173"}
     )
     assert login_res.status_code == 200
@@ -156,10 +156,10 @@ def test_negative_1_missing_pause_incident_dispatch_blocks_live_testing(staging_
     """Missing PAUSE_INCIDENT_DISPATCH in staging strictly blocks live synthetic test."""
     from Backend.app.api.service import review_service
     review_service._rate_limits.clear()
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     login_res = client.post(
         "/api/auth/login",
-        json={"email": "admin@platform.vajra", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
+        json={"email": "vajra.techworks@gmail.com", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
         headers={"Origin": "http://localhost:5173"}
     )
     token = login_res.cookies[OWNER_COOKIE]
@@ -188,10 +188,10 @@ def test_negative_2_missing_allow_live_smtp_test_blocks_sending(staging_gate_env
     """Missing ALLOW_LIVE_SMTP_TEST blocks live outbound transmission."""
     from Backend.app.api.service import review_service
     review_service._rate_limits.clear()
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     login_res = client.post(
         "/api/auth/login",
-        json={"email": "admin@platform.vajra", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
+        json={"email": "vajra.techworks@gmail.com", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
         headers={"Origin": "http://localhost:5173"}
     )
     token = login_res.cookies[OWNER_COOKIE]
@@ -219,10 +219,10 @@ def test_negative_3_missing_smtp_credentials_prevents_sending(staging_gate_env, 
     """Missing SMTP credentials (SMTP_HOST, SMTP_USER, SMTP_PASSWORD) prevents sending."""
     from Backend.app.api.service import review_service
     review_service._rate_limits.clear()
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     login_res = client.post(
         "/api/auth/login",
-        json={"email": "admin@platform.vajra", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
+        json={"email": "vajra.techworks@gmail.com", "password": "SecAdmGatePass987!", "tenant_id": "default_business"},
         headers={"Origin": "http://localhost:5173"}
     )
     token = login_res.cookies[OWNER_COOKIE]
@@ -253,7 +253,7 @@ def test_negative_4_pending_regular_incident_emails_untouched(staging_gate_env):
     before, count_before = sec_store.list_outbox()
 
     mailer = AlertMailer()
-    res = mailer.send_synthetic_test_alert(initiated_by="admin@platform.vajra", store=sec_store)
+    res = mailer.send_synthetic_test_alert(initiated_by="vajra.techworks@gmail.com", store=sec_store)
     assert res["is_synthetic"] is True
 
     after, count_after = sec_store.list_outbox()
@@ -274,7 +274,7 @@ def test_negative_5_historical_synthetic_tests_cannot_unexpectedly_dispatch(stag
         body_text="Body",
         body_html="<p>Body</p>",
         status="queued",
-        initiated_by="admin@platform.vajra"
+        initiated_by="vajra.techworks@gmail.com"
     )
 
     mailer = AlertMailer()
@@ -294,7 +294,7 @@ def test_negative_6_expired_synthetic_tests_remain_expired(staging_gate_env):
         body_text="Body",
         body_html="<p>Body</p>",
         status="queued",
-        initiated_by="admin@platform.vajra"
+        initiated_by="vajra.techworks@gmail.com"
     )
     with sec_store._connect() as conn:
         conn.execute("UPDATE security_synthetic_tests SET created_at = ? WHERE test_id = ?", (now - 350.0, "syn_ttl_01"))
@@ -314,7 +314,7 @@ def test_negative_7_unauthenticated_and_tenant_owner_rejected(staging_gate_env):
     """Anonymous (401) and non-admin tenant owner (403) requests are strictly rejected."""
     from Backend.app.api.service import review_service
     review_service._rate_limits.clear()
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
 
     # 1. Anonymous request
     r_anon = client.post("/api/platform/security-shield/test-alert")

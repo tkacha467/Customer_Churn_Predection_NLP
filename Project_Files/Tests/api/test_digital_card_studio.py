@@ -57,7 +57,7 @@ def card_studio_env(tmp_path, monkeypatch):
             """
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
             VALUES
-            ('u_admin', 'superadmin@vajra.test', ?, 'Super Admin', 1, 1, ?, ?),
+            ('u_admin', 'vajra.techworks@gmail.com', ?, 'Super Admin', 1, 1, ?, ?),
             ('u_owner', 'owner@vajra.test', ?, 'Owner', 1, 0, ?, ?)
             """,
             (hash_password("AdminPass123!"), now, now, hash_password("OwnerPass123!"), now, now),
@@ -101,7 +101,7 @@ def test_card_studio_draft_publish_isolation_docs_and_restore(card_studio_env):
     with TestClient(app) as admin:
         assert admin.post(
             "/api/auth/login",
-            json={"email": "superadmin@vajra.test", "password": "AdminPass123!", "session_scope": "admin"},
+            json={"email": "vajra.techworks@gmail.com", "password": "AdminPass123!", "session_scope": "admin"},
         ).status_code == 200
 
         # 1. Load initial state

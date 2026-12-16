@@ -98,7 +98,7 @@ def a6_4_env(tmp_path, monkeypatch):
             INSERT OR REPLACE INTO users (
                 id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at
             ) VALUES (
-                'usr_platform_admin', 'admin@platform.vajra', ?, 'Platform Admin', 1, 1, ?, ?
+                'usr_platform_admin', 'vajra.techworks@gmail.com', ?, 'Platform Admin', 1, 1, ?, ?
             )
         """, (hash_password("AdminSecurePassword!2026"), now, now))
         db.execute("""
@@ -420,7 +420,7 @@ def test_task4_real_security_center_browser_playwright_e2e(a6_4_env):
             page.wait_for_selector(".admin-login-card")
 
             # 4. Platform Admin sign in
-            page.fill("input[type=email]", "admin@platform.vajra")
+            page.fill("input[type=email]", "vajra.techworks@gmail.com")
             page.fill("input[type=password]", "AdminSecurePassword!2026")
             page.click("button[type=submit]")
             page.wait_for_selector(".admin-nav-tab")

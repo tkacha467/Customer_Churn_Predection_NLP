@@ -4,8 +4,13 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, Request, Response
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+
+from backend.app.core.auth.admin_policy import require_https
+from backend.app.core.auth.admin_recovery import issue_code, reset_with_code
 
 from backend.app.api.auth_service import (
     authenticate_owner_or_admin,
@@ -13,11 +18,12 @@ from backend.app.api.auth_service import (
     change_user_password,
     switch_active_tenant,
 )
-from backend.app.api.dependencies import routes_override
+from backend.app.api.dependencies import get_client_ip, routes_override
 from backend.app.core.auth.auth import (
     ADMIN_COOKIE,
     OWNER_COOKIE,
     TenantContext,
+    check_csrf_origin,
     get_optional_auth_context,
     get_store,
     hash_token,
@@ -30,7 +36,62 @@ from backend.app.schemas import (
     SwitchTenantRequest,
 )
 
-router = APIRouter()
+
+class AuthRoute(APIRoute):
+    def get_route_handler(self):
+        handle = super().get_route_handler()
+
+        async def protected(request: Request):
+            require_https(request)
+            try:
+                response = await handle(request)
+            except RequestValidationError:
+                # Default validation responses can echo passwords and OTPs.
+                raise HTTPException(422, "Invalid authentication request.") from None
+            response.headers["Cache-Control"] = "no-store"
+            return response
+
+        return protected
+
+
+router = APIRouter(route_class=AuthRoute)
+
+
+class RecoveryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class RecoveryReset(RecoveryRequest):
+    challenge_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    otp: str = Field(pattern=r"^[0-9]{6}$", repr=False)
+    new_password: SecretStr = Field(min_length=12, max_length=256)
+
+
+@router.post("/auth/admin/recovery/request")
+async def request_admin_code(req: RecoveryRequest, request: Request):
+    check_csrf_origin(request)
+    try:
+        challenge = await issue_code(get_store(), get_client_ip(request))
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(503, "Recovery unavailable.") from None
+    return {"challenge_id": challenge}
+
+
+@router.post("/auth/admin/recovery/reset")
+async def reset_admin_password(req: RecoveryReset, request: Request):
+    check_csrf_origin(request)
+    password = req.new_password.get_secret_value()
+    if len(password.strip()) < 12:
+        raise HTTPException(422, "Use at least 12 non-padding characters.")
+    try:
+        await reset_with_code(get_store(), get_client_ip(request), req.challenge_id, req.otp, password)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(503, "Recovery unavailable.") from None
+    return {"status": "success"}
 
 
 class ChangePasswordRequest(BaseModel):

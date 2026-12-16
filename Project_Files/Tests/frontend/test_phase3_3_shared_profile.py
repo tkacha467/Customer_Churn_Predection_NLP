@@ -130,7 +130,7 @@ def test_env(tmp_path, monkeypatch):
 
     # Platform Admin
     superadmin_user = store.create_user(
-        email="admin@vajra.internal",
+        email="vajra.techworks@gmail.com",
         password_hash=hash_password("AdminPass123!"),
         display_name="Platform Superadmin",
         is_active=1,

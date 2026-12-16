@@ -113,7 +113,7 @@ def test_env(tmp_path, monkeypatch):
 
     # Seed Platform Admin
     platform_admin = store.create_user(
-        email="admin@vajra.test",
+        email="vajra.techworks@gmail.com",
         password_hash=hash_password("AdminPass123!"),
         display_name="Platform Admin",
         is_active=1,

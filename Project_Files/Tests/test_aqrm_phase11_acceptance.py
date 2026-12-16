@@ -483,7 +483,7 @@ def test_task8_aqrm_metrics_rejects_anon_customer_and_ordinary_owner_allows_plat
     store = ReviewStore(database_path=str(db_path))
     store.upsert_tenant({"id": "test_cafe", "business_name": "Test Cafe", "status": "active"})
     adm = store.create_user(
-        email="superadmin@aqrm.test",
+        email="vajra.techworks@gmail.com",
         password_hash=hash_password("SuperAdminPass123!"),
         display_name="AQRM Admin",
         is_active=1,
@@ -515,7 +515,7 @@ def test_task8_aqrm_metrics_rejects_anon_customer_and_ordinary_owner_allows_plat
 
     # 4. Authorized Platform Admin permitted -> 200 sanitized telemetry (no raw tokens/review text)
     client.post("/api/auth/logout")
-    r_adm_login = client.post("/api/auth/login", json={"email": "superadmin@aqrm.test", "password": "SuperAdminPass123!"})
+    r_adm_login = client.post("/api/auth/login", json={"email": "vajra.techworks@gmail.com", "password": "SuperAdminPass123!"})
     assert r_adm_login.status_code == 200
     r_ok = client.get("/api/platform/security-shield/aqrm/metrics")
     assert r_ok.status_code == 200

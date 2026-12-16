@@ -89,7 +89,7 @@ def a6_env(tmp_path, monkeypatch):
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
             VALUES
             ('usr_owner', 'owner@alphadining.com', ?, 'Owner Alpha', 1, 0, ?, ?),
-            ('usr_admin', 'superadmin@vajra.techworks', ?, 'Platform Admin', 1, 1, ?, ?)
+            ('usr_admin', 'vajra.techworks@gmail.com', ?, 'Platform Admin', 1, 1, ?, ?)
         """, (hash_password("OwnerPassword123!"), now, now, hash_password("SuperAdmin123!"), now, now))
 
         # Memberships
@@ -242,7 +242,7 @@ def test_incident_lifecycle_acknowledge_and_resolve(a6_env):
     )
     assert resp1.status_code == 200
     assert resp1.json()["status"] == "investigating"
-    assert resp1.json()["acknowledged_by"] == "superadmin@vajra.techworks"
+    assert resp1.json()["acknowledged_by"] == "vajra.techworks@gmail.com"
 
     # 3. Resolve incident (Investigating -> Resolved)
     resp2 = client.patch(
