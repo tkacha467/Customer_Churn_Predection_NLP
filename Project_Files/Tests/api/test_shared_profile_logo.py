@@ -648,13 +648,8 @@ def test_19_platform_admin_endpoint_upload_replace_delete_and_auth(logo_setup):
     store = logo_setup["store"]
 
     # Mint a pure platform admin session cookie (without owner cookie)
-    admin_user = store.create_user(
-        email="superadmin_logo@platform.vajra",
-        password_hash=hash_password("SuperAdminLogo123!"),
-        display_name="Platform Admin",
-        is_platform_admin=1,
-        is_active=1,
-    )
+    admin_user = store.get_user_by_email("vajra.techworks@gmail.com")
+    assert admin_user and admin_user["is_active"] and admin_user["is_platform_admin"]
     admin_tok = generate_session_token()
     store.create_session(
         token_hash=hash_token(admin_tok),
