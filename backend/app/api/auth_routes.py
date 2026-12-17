@@ -353,7 +353,7 @@ async def get_client_account_summary(ctx: TenantContext = Depends(require_auth_c
             "business_name": (tenant or {}).get("business_name", ctx.tenant_id),
             "slug": (tenant or {}).get("slug") or ctx.tenant_id,
             "status": (tenant or {}).get("status", "active"),
-            "entitlements": ctx.entitlements,
+            "entitlements": (tenant or {}).get("entitlements", []),
         },
         "subscription": sub,
         "support_email": "vajra.techworks@gmail.com",

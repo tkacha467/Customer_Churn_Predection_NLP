@@ -1,12 +1,20 @@
-"""Durable SQLite transactional email outbox with bounded retries and sanitized logging."""
+"""Durable SQLite transactional email outbox with authenticated encryption at rest and async worker."""
 
 from __future__ import annotations
 
+import asyncio
+import base64
+import hashlib
+import hmac
 import logging
+import os
+import secrets
 import sqlite3
 import time
 import uuid
 from typing import Any, Dict, List, Optional
+
+from starlette.concurrency import run_in_threadpool
 
 from backend.app.core.email_delivery import send_email
 
@@ -15,6 +23,57 @@ logger = logging.getLogger("backend.app.email_outbox")
 MAX_ATTEMPTS = 3
 BASE_BACKOFF_SECONDS = 30
 REDACTED_MARKER = "[REDACTED_SENSITIVE_CONTENT]"
+ENC_PREFIX = "ENC:v1:"
+
+_worker_task: Optional[asyncio.Task] = None
+_worker_stop_event: Optional[asyncio.Event] = None
+
+
+def _outbox_keys() -> tuple[bytes, bytes]:
+    raw_secret = (
+        os.getenv("VAJRA_OUTBOX_ENCRYPTION_KEY", "").strip()
+        or os.getenv("SECURITY_HMAC_SECRET", "").strip()
+        or os.getenv("VAJRA_OTP_HMAC_SECRET", "").strip()
+        or "dev-only-ephemeral-outbox-key-32ch"
+    ).encode("utf-8")
+    enc_key = hmac.new(raw_secret, b"vajra:outbox:enc:v1", hashlib.sha256).digest()
+    mac_key = hmac.new(raw_secret, b"vajra:outbox:mac:v1", hashlib.sha256).digest()
+    return enc_key, mac_key
+
+
+def _keystream(enc_key: bytes, nonce: bytes, length: int) -> bytes:
+    out = bytearray()
+    counter = 0
+    while len(out) < length:
+        block = hashlib.sha256(enc_key + nonce + counter.to_bytes(4, "big")).digest()
+        out.extend(block)
+        counter += 1
+    return bytes(out[:length])
+
+
+def encrypt_sensitive_body(plaintext: str) -> str:
+    enc_key, mac_key = _outbox_keys()
+    raw = (plaintext or "").encode("utf-8")
+    nonce = secrets.token_bytes(16)
+    ks = _keystream(enc_key, nonce, len(raw))
+    ct = bytes(a ^ b for a, b in zip(raw, ks))
+    tag = hmac.new(mac_key, nonce + ct, hashlib.sha256).digest()
+    return ENC_PREFIX + base64.urlsafe_b64encode(nonce + ct + tag).decode("ascii")
+
+
+def decrypt_sensitive_body(stored: str) -> str:
+    if not stored.startswith(ENC_PREFIX):
+        return stored
+    enc_key, mac_key = _outbox_keys()
+    blob = base64.urlsafe_b64decode(stored[len(ENC_PREFIX):].encode("ascii"))
+    if len(blob) < 48:
+        raise ValueError("Corrupted encrypted outbox payload")
+    nonce, ct, tag = blob[:16], blob[16:-32], blob[-32:]
+    expected_tag = hmac.new(mac_key, nonce + ct, hashlib.sha256).digest()
+    if not hmac.compare_digest(tag, expected_tag):
+        raise ValueError("Outbox payload authentication failed")
+    ks = _keystream(enc_key, nonce, len(ct))
+    return bytes(a ^ b for a, b in zip(ct, ks)).decode("utf-8")
 
 
 def enqueue_email(
@@ -29,8 +88,10 @@ def enqueue_email(
     tenant_id: Optional[str] = None,
     user_id: Optional[str] = None,
     sensitive_redacted: bool = False,
+    expires_at: Optional[float] = None,
+    invitation_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Idempotently inserts an email into email_outbox within the caller's transaction."""
+    """Idempotently inserts an email into email_outbox (encrypting sensitive bodies at rest)."""
     existing = db.execute(
         "SELECT id, status, attempts, created_at FROM email_outbox WHERE idempotency_key = ?",
         (idempotency_key,),
@@ -46,13 +107,16 @@ def enqueue_email(
 
     now = time.time()
     outbox_id = f"mail_{uuid.uuid4().hex[:16]}"
+    stored_text = encrypt_sensitive_body(body_text) if sensitive_redacted else body_text
+    stored_html = encrypt_sensitive_body(body_html) if sensitive_redacted else body_html
     db.execute(
         """
         INSERT INTO email_outbox (
             id, idempotency_key, tenant_id, user_id, recipient_email,
             template_type, subject, body_text, body_html, sensitive_redacted,
-            status, attempts, last_error, next_retry_at, sent_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, '', ?, NULL, ?, ?)
+            status, attempts, last_error, next_retry_at, expires_at, invitation_id,
+            sent_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, '', ?, ?, ?, NULL, ?, ?)
         """,
         (
             outbox_id,
@@ -62,10 +126,12 @@ def enqueue_email(
             recipient_email.strip().lower(),
             template_type,
             subject,
-            body_text,
-            body_html,
+            stored_text,
+            stored_html,
             1 if sensitive_redacted else 0,
             now,
+            expires_at,
+            invitation_id,
             now,
             now,
         ),
@@ -79,28 +145,74 @@ def enqueue_email(
     }
 
 
+def _scrub_item(db: sqlite3.Connection, item_id: str, status: str, error: str, now: float) -> None:
+    db.execute(
+        """
+        UPDATE email_outbox
+        SET status = ?, last_error = ?, updated_at = ?,
+            body_text = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_text END,
+            body_html = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_html END
+        WHERE id = ?
+        """,
+        (status, error, now, REDACTED_MARKER, REDACTED_MARKER, item_id),
+    )
+
+
 def dispatch_outbox_item(store: Any, outbox_id: str) -> Dict[str, Any]:
-    """Attempts SMTP/SES delivery for one outbox item with bounded retries and body redaction."""
+    """Atomically claims, validates expiry/revocation, decrypts, and dispatches one outbox item."""
+    now = time.time()
     with store._connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        claim = db.execute(
+            """
+            UPDATE email_outbox
+            SET status = 'processing', updated_at = ?
+            WHERE id = ? AND status = 'pending'
+            """,
+            (now, outbox_id),
+        )
+        if claim.rowcount != 1:
+            row = db.execute("SELECT status, attempts FROM email_outbox WHERE id = ?", (outbox_id,)).fetchone()
+            db.commit()
+            if not row:
+                raise ValueError(f"Outbox item '{outbox_id}' not found.")
+            return {"id": outbox_id, "status": row[0], "attempts": row[1]}
+
         row = db.execute(
             """
-            SELECT id, recipient_email, subject, body_text, sensitive_redacted, status, attempts
+            SELECT recipient_email, subject, body_text, sensitive_redacted, attempts, expires_at, invitation_id
             FROM email_outbox WHERE id = ?
             """,
             (outbox_id,),
         ).fetchone()
-    if not row:
-        raise ValueError(f"Outbox item '{outbox_id}' not found.")
+        recipient, subject, stored_text, sensitive_redacted, attempts, expires_at, invitation_id = row
 
-    item_id, recipient, subject, body_text, sensitive_redacted, status, attempts = row
-    if status == "sent":
-        return {"id": item_id, "status": "sent", "attempts": attempts}
-    if body_text == REDACTED_MARKER:
-        return {"id": item_id, "status": "failed", "attempts": attempts, "error": "Sensitive content redacted"}
+        if expires_at is not None and expires_at <= now:
+            _scrub_item(db, outbox_id, "failed", "Expired before delivery", now)
+            db.commit()
+            return {"id": outbox_id, "status": "failed", "attempts": attempts}
 
-    now = time.time()
+        if invitation_id:
+            inv = db.execute(
+                "SELECT expires_at, consumed_at, revoked_at FROM account_invitations WHERE id = ?",
+                (invitation_id,),
+            ).fetchone()
+            if not inv or inv[1] is not None or inv[2] is not None or inv[0] <= now:
+                _scrub_item(db, outbox_id, "failed", "Invitation expired or revoked", now)
+                db.commit()
+                return {"id": outbox_id, "status": "failed", "attempts": attempts}
+
+        if stored_text == REDACTED_MARKER:
+            _scrub_item(db, outbox_id, "failed", "Sensitive content redacted", now)
+            db.commit()
+            return {"id": outbox_id, "status": "failed", "attempts": attempts}
+
+        db.commit()
+
     try:
-        send_email(recipient=recipient, subject=subject, body=body_text)
+        plain_text = decrypt_sensitive_body(stored_text) if sensitive_redacted else stored_text
+        send_email(recipient=recipient, subject=subject, body=plain_text)
+        sent_ts = time.time()
         with store._connect() as db:
             db.execute(
                 """
@@ -114,34 +226,45 @@ def dispatch_outbox_item(store: Any, outbox_id: str) -> Dict[str, Any]:
                     body_html = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_html END
                 WHERE id = ?
                 """,
-                (now, now, REDACTED_MARKER, REDACTED_MARKER, item_id),
+                (sent_ts, sent_ts, REDACTED_MARKER, REDACTED_MARKER, outbox_id),
             )
             db.commit()
-        return {"id": item_id, "status": "sent", "attempts": attempts + 1}
+        return {"id": outbox_id, "status": "sent", "attempts": attempts + 1}
     except Exception:
+        fail_ts = time.time()
         new_attempts = attempts + 1
         final_status = "failed" if new_attempts >= MAX_ATTEMPTS else "pending"
-        next_retry = now + (BASE_BACKOFF_SECONDS * (2 ** attempts))
+        next_retry = fail_ts + (BASE_BACKOFF_SECONDS * (2 ** attempts))
         with store._connect() as db:
-            db.execute(
-                """
-                UPDATE email_outbox
-                SET status = ?,
-                    attempts = ?,
-                    last_error = 'SMTP/Email delivery unavailable',
-                    next_retry_at = ?,
-                    updated_at = ?
-                WHERE id = ?
-                """,
-                (final_status, new_attempts, next_retry, now, item_id),
-            )
+            if final_status == "failed":
+                db.execute(
+                    """
+                    UPDATE email_outbox
+                    SET status = 'failed', attempts = ?, last_error = 'SMTP/Email delivery unavailable',
+                        next_retry_at = ?, updated_at = ?,
+                        body_text = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_text END,
+                        body_html = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_html END
+                    WHERE id = ?
+                    """,
+                    (new_attempts, next_retry, fail_ts, REDACTED_MARKER, REDACTED_MARKER, outbox_id),
+                )
+            else:
+                db.execute(
+                    """
+                    UPDATE email_outbox
+                    SET status = 'pending', attempts = ?, last_error = 'SMTP/Email delivery unavailable',
+                        next_retry_at = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (new_attempts, next_retry, fail_ts, outbox_id),
+                )
             db.commit()
-        logger.warning("Email outbox delivery failed for id=%s attempts=%s", item_id, new_attempts)
-        return {"id": item_id, "status": final_status, "attempts": new_attempts}
+        logger.warning("Email outbox delivery failed for id=%s attempts=%s", outbox_id, new_attempts)
+        return {"id": outbox_id, "status": final_status, "attempts": new_attempts}
 
 
 def process_pending_outbox(store: Any, limit: int = 20) -> List[Dict[str, Any]]:
-    """Processes due pending outbox items."""
+    """Processes due pending outbox items and scrubs any expired sensitive items."""
     now = time.time()
     with store._connect() as db:
         rows = db.execute(
@@ -153,6 +276,26 @@ def process_pending_outbox(store: Any, limit: int = 20) -> List[Dict[str, Any]]:
             (now, limit),
         ).fetchall()
     return [dispatch_outbox_item(store, r[0]) for r in rows]
+
+
+def resend_non_sensitive_outbox_item(store: Any, tenant_id: str, outbox_id: str) -> Dict[str, Any]:
+    """Re-queues a non-sensitive email for delivery (rejects redacted OTP/activation emails)."""
+    now = time.time()
+    with store._connect() as db:
+        row = db.execute(
+            "SELECT sensitive_redacted, body_text FROM email_outbox WHERE id = ? AND tenant_id = ?",
+            (outbox_id, tenant_id),
+        ).fetchone()
+        if not row:
+            raise ValueError("Email record not found.")
+        if row[0] == 1 or row[1] == REDACTED_MARKER:
+            raise PermissionError("Sensitive OTP/activation emails cannot be replayed; issue a new invitation or OTP.")
+        db.execute(
+            "UPDATE email_outbox SET status = 'pending', attempts = 0, next_retry_at = ?, updated_at = ? WHERE id = ?",
+            (now, now, outbox_id),
+        )
+        db.commit()
+    return dispatch_outbox_item(store, outbox_id)
 
 
 def list_tenant_outbox(store: Any, tenant_id: str, limit: int = 25) -> List[Dict[str, Any]]:
@@ -181,3 +324,45 @@ def list_tenant_outbox(store: Any, tenant_id: str, limit: int = 25) -> List[Dict
         }
         for r in rows
     ]
+
+
+async def _outbox_worker_loop(get_store_fn, stop_event: asyncio.Event) -> None:
+    last_reminder_run = 0.0
+    while not stop_event.is_set():
+        try:
+            store = get_store_fn()
+            await run_in_threadpool(process_pending_outbox, store, 10)
+            now = time.time()
+            if now - last_reminder_run >= 3600:
+                from backend.app.core.subscriptions import process_subscription_reminders
+                await run_in_threadpool(process_subscription_reminders, store)
+                await run_in_threadpool(process_pending_outbox, store, 20)
+                last_reminder_run = now
+        except Exception as exc:
+            logger.warning("Email outbox worker cycle error: %s", exc)
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=15.0)
+        except asyncio.TimeoutError:
+            pass
+
+
+def start_outbox_worker(get_store_fn) -> None:
+    global _worker_task, _worker_stop_event
+    if _worker_task is not None and not _worker_task.done():
+        return
+    _worker_stop_event = asyncio.Event()
+    _worker_task = asyncio.create_task(_outbox_worker_loop(get_store_fn, _worker_stop_event))
+    logger.info("Transactional email outbox & subscription reminder worker started.")
+
+
+async def stop_outbox_worker() -> None:
+    global _worker_task, _worker_stop_event
+    if _worker_stop_event is not None:
+        _worker_stop_event.set()
+    if _worker_task is not None:
+        try:
+            await asyncio.wait_for(_worker_task, timeout=3.0)
+        except Exception:
+            _worker_task.cancel()
+        _worker_task = None
+        _worker_stop_event = None

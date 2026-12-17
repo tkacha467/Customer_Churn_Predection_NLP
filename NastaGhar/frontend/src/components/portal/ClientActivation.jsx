@@ -2,8 +2,25 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/api';
 
 export function ClientActivation({ slug, mode = 'activate' }) {
-  const params = new URLSearchParams(window.location.search);
-  const token = params.get('token') || '';
+  const [token] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    return params.get('token') || hashParams.get('token') || '';
+  });
+
+  useEffect(() => {
+    // Strip sensitive token from URL bar/history and enforce strict no-referrer policy
+    if (window.location.search || window.location.hash) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    let meta = document.querySelector('meta[name="referrer"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'referrer');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', 'no-referrer');
+  }, []);
 
   const [branding, setBranding] = useState(null);
   const [password, setPassword] = useState('');

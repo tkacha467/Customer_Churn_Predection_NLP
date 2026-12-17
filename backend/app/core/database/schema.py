@@ -369,6 +369,8 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
             attempts INTEGER NOT NULL DEFAULT 0,
             last_error TEXT DEFAULT '',
             next_retry_at REAL DEFAULT NULL,
+            expires_at REAL DEFAULT NULL,
+            invitation_id TEXT DEFAULT NULL,
             sent_at REAL DEFAULT NULL,
             created_at REAL NOT NULL,
             updated_at REAL NOT NULL
@@ -376,6 +378,14 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
         """
     )
     db.execute("CREATE INDEX IF NOT EXISTS idx_email_outbox_status_retry ON email_outbox(status, next_retry_at)")
+    for stmt in (
+        "ALTER TABLE email_outbox ADD COLUMN expires_at REAL DEFAULT NULL",
+        "ALTER TABLE email_outbox ADD COLUMN invitation_id TEXT DEFAULT NULL",
+    ):
+        try:
+            db.execute(stmt)
+        except sqlite3.OperationalError:
+            pass
 
     db.execute(
         """

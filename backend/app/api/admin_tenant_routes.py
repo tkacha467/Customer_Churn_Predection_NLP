@@ -458,3 +458,22 @@ async def trigger_subscription_reminders(
     reminders = process_subscription_reminders(store)
     dispatched = process_pending_outbox(store, limit=50)
     return {"reminders_queued": reminders, "outbox_dispatched": dispatched}
+
+
+@router.post("/platform/tenants/{business_id}/outbox/{outbox_id}/resend")
+async def resend_tenant_outbox_email(
+    business_id: str,
+    outbox_id: str,
+    _: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    from backend.app.core.email_outbox import resend_non_sensitive_outbox_item
+
+    valid_id = validate_business_id(business_id)
+    target_id = canonical_tenant_id(valid_id)
+    try:
+        return resend_non_sensitive_outbox_item(store, target_id, outbox_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(400, str(exc)) from exc

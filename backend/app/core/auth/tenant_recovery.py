@@ -122,6 +122,7 @@ async def request_tenant_recovery(store, *, tenant_slug_or_id: str, email: str, 
             tenant_id=tenant_id,
             user_id=user_id,
             sensitive_redacted=True,
+            expires_at=time.time() + TTL_SECONDS,
         )
         db.commit()
 

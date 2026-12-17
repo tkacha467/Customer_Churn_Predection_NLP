@@ -13,7 +13,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.app.core.database.schema import ensure_schema
+from backend.app.core.database.schema import init_dev_test_db
 
 
 def migrate(db_path: str) -> None:
@@ -22,7 +22,7 @@ def migrate(db_path: str) -> None:
         raise FileNotFoundError(f"Database not found: {path}")
     conn = sqlite3.connect(str(path))
     conn.execute("PRAGMA journal_mode=WAL")
-    ensure_schema(conn)
+    init_dev_test_db(conn)
     conn.commit()
     chk = conn.execute("PRAGMA integrity_check").fetchone()
     conn.close()

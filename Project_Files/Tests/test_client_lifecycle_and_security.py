@@ -269,11 +269,103 @@ def test_outbox_retry_and_subscription_reminders(lifecycle_env):
             assert r.status_code == 201
             assert r.json()["welcome_email_status"] == "pending"
 
-    # Reminder scheduler queues 7d reminder idempotently (only once)
+    # Background worker or explicit scheduler queues 7d reminder idempotently (never duplicated)
     sent = []
     with patch("backend.app.core.email_outbox.send_email", side_effect=lambda **kw: sent.append(kw)):
-        res1 = process_subscription_reminders(store)
+        process_subscription_reminders(store)
         res2 = process_subscription_reminders(store)
-        assert len(res1) == 1
-        assert res1[0]["notification_type"] == "reminder_7d"
         assert len(res2) == 0
+    with store._connect() as db:
+        cnt = db.execute(
+            "SELECT COUNT(*) FROM subscription_notifications WHERE tenant_id = 'retry_biz' AND notification_type = 'reminder_7d'"
+        ).fetchone()[0]
+        assert cnt == 1
+
+
+def test_sensitive_outbox_encryption_at_rest_and_expiry_scrubbing(lifecycle_env):
+    store = lifecycle_env["store"]
+    from backend.app.core.email_outbox import ENC_PREFIX, enqueue_email
+
+    with store._connect() as db:
+        out = enqueue_email(
+            db,
+            idempotency_key="enc_test_1",
+            recipient_email="enc@example.com",
+            template_type="tenant_password_recovery_otp",
+            subject="VAJRA — Secure Password Recovery Request",
+            body_text="Your six-digit verification code is: 654321",
+            body_html="<p>654321</p>",
+            tenant_id="default_business",
+            sensitive_redacted=True,
+            expires_at=time.time() - 10,  # Already expired
+        )
+        db.commit()
+        raw_body = db.execute("SELECT body_text FROM email_outbox WHERE id = ?", (out["id"],)).fetchone()[0]
+        assert raw_body.startswith(ENC_PREFIX)
+        assert "654321" not in raw_body
+
+    # Expired sensitive item must NOT be delivered and must be scrubbed
+    sent = []
+    with patch("backend.app.core.email_outbox.send_email", side_effect=lambda **kw: sent.append(kw)):
+        res = dispatch_outbox_item(store, out["id"])
+        assert res["status"] == "failed"
+    assert len(sent) == 0
+    with store._connect() as db:
+        scrubbed = db.execute("SELECT body_text FROM email_outbox WHERE id = ?", (out["id"],)).fetchone()[0]
+        assert scrubbed == REDACTED_MARKER
+
+
+def test_unified_dashboard_entitlements_and_cross_tenant_isolation(lifecycle_env):
+    admin_headers = {"Authorization": f"Bearer {lifecycle_env['admin_tok']}"}
+    with patch("backend.app.core.email_outbox.send_email"):
+        with TestClient(app) as client:
+            for tid, biz, ents in [
+                ("e2e_prod_a", "E2E Prod A", ["review_manager"]),
+                ("e2e_prod_b", "E2E Prod B", ["digital_card"]),
+                ("e2e_both", "E2E Both", ["review_manager", "digital_card"]),
+            ]:
+                r = client.post(
+                    "/api/platform/tenants",
+                    headers=admin_headers,
+                    json={
+                        "tenant_id": tid,
+                        "business_name": biz,
+                        "owner_email": f"{tid}@example.com",
+                        "owner_password": "UnifiedPass#2026!",
+                        "entitlements": ents,
+                        "send_welcome_email": False,
+                    },
+                )
+                assert r.status_code == 201
+
+            # Product A only owner: can access review config, rejected (403) on Digital Card & other tenant
+            assert client.post(
+                "/api/auth/login",
+                json={"email": "e2e_prod_a@example.com", "password": "UnifiedPass#2026!", "tenant_id": "e2e_prod_a"},
+            ).status_code == 200
+            assert client.get("/api/auth/account-summary").status_code == 200
+            assert client.get("/api/businesses/e2e_prod_a/profile").status_code == 403
+            assert client.get("/api/businesses/e2e_both/review-link").status_code == 200
+            assert client.post("/api/businesses/e2e_both/config", json={"business_name": "Hacked"}).status_code == 403
+
+            # Product B only owner: can update Digital Card profile and see on public /card, rejected (403) on Review analytics
+            assert client.post(
+                "/api/auth/login",
+                json={"email": "e2e_prod_b@example.com", "password": "UnifiedPass#2026!", "tenant_id": "e2e_prod_b"},
+            ).status_code == 200
+            assert client.put(
+                "/api/businesses/e2e_prod_b/profile",
+                json={"tagline": "Artisanal Roastery", "is_published": True},
+            ).status_code == 200
+            card_pub = client.get("/api/businesses/e2e_prod_b/card")
+            assert card_pub.status_code == 200
+            assert card_pub.json()["tagline"] == "Artisanal Roastery"
+            assert client.get("/api/reviews/analytics", params={"business_id": "e2e_prod_b"}).status_code == 403
+
+            # Both products owner: can access both Review config and Digital Card profile
+            assert client.post(
+                "/api/auth/login",
+                json={"email": "e2e_both@example.com", "password": "UnifiedPass#2026!", "tenant_id": "e2e_both"},
+            ).status_code == 200
+            assert client.get("/api/businesses/e2e_both/profile").status_code == 200
+            assert client.get("/api/reviews/analytics", params={"business_id": "e2e_both"}).status_code == 200

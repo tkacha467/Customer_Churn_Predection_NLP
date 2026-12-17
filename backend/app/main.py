@@ -462,7 +462,21 @@ def startup_event():
     except Exception as e:
         print(f"AQRM startup warning: {e}")
 
+    # Start transactional email outbox & subscription reminder worker
+    try:
+        from backend.app.core.auth.auth import get_store
+        from backend.app.core.email_outbox import start_outbox_worker
+        start_outbox_worker(get_store)
+    except Exception as e:
+        print(f"Email outbox worker startup warning: {e}")
+
 async def shutdown_event():
+    try:
+        from backend.app.core.email_outbox import stop_outbox_worker
+        await stop_outbox_worker()
+    except Exception as e:
+        print(f"Email outbox worker shutdown warning: {e}")
+
     try:
         from backend.app.core.security.alert_mailer import alert_dispatcher
         alert_dispatcher.stop(timeout=2.0)

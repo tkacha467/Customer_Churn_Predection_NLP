@@ -1561,8 +1561,8 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                           value={onboardForm.billing_cycle}
                           onChange={(e) => setOnboardForm((p) => ({ ...p, billing_cycle: e.target.value }))}
                         >
-                          <option value="6_months">6 Months</option>
-                          <option value="12_months">12 Months (Annual)</option>
+                          <option value="12_months">12 Months (Annual — Approved Pricing)</option>
+                          <option value="6_months">6 Months (Authorized Custom Term)</option>
                           <option value="custom">Custom Duration (Days)</option>
                         </select>
                       </div>
