@@ -433,7 +433,7 @@ class TestVajraAIQREndpoints:
     def test_list_tenant_qrs_platform_admin_access(self, client, test_db_path):
         """Verifies platform admin can list any tenant's QR codes."""
         store, _ = test_db_path
-        u_admin = store.create_user("admin@vajraai.com", hash_password("pass"), "Platform Admin", is_platform_admin=1)
+        u_admin = store.create_user("vajra.techworks@gmail.com", hash_password("pass"), "Platform Admin", is_platform_admin=1)
         sess_admin = make_session(u_admin["id"], "default_business")
 
         store.upsert_tenant({"id": "tenant_c", "slug": "tenantc", "business_name": "Tenant C", "status": "active"})

@@ -95,12 +95,12 @@ def test_responsive_css_and_drawer_rules():
     assert "@media (max-width: 640px)" in content
 
 
-def test_platform_admin_studio_publish_and_customer_review_api():
+def test_platform_admin_studio_publish_and_customer_review_api(admin_credentials):
     """Verify Platform Admin Template Studio publish workflow and customer review experience work correctly."""
     client = TestClient(app)
 
     # Login as admin/owner
-    login_resp = client.post("/api/auth/login", json={"email": "owner@nastaghar.com", "password": "Owner123!"})
+    login_resp = client.post("/api/auth/login", json=admin_credentials)
     assert login_resp.status_code == 200
 
     # 1. Platform admin publishes Template Studio configuration

@@ -418,7 +418,7 @@ def test_task9_aqrm_ahre_metrics_redacts_pii_tokens_and_notes(tmp_path, monkeypa
 
     store = ReviewStore(database_path=str(db_path))
     store.upsert_tenant({"id": "test_cafe", "business_name": "Test Cafe", "status": "active"})
-    adm = store.create_user("admin@p13.test", hash_password("AdminPass123!"), "P13 Admin", is_active=1, is_platform_admin=1)
+    adm = store.create_user("vajra.techworks@gmail.com", hash_password("AdminPass123!"), "P13 Admin", is_active=1, is_platform_admin=1)
     store.add_membership(adm["id"], "test_cafe", role="owner")
 
     client = TestClient(app)
@@ -431,7 +431,7 @@ def test_task9_aqrm_ahre_metrics_redacts_pii_tokens_and_notes(tmp_path, monkeypa
         headers={"X-Customer-Session": tok},
     )
 
-    assert client.post("/api/auth/login", json={"email": "admin@p13.test", "password": "AdminPass123!"}).status_code == 200
+    assert client.post("/api/auth/login", json={"email": "vajra.techworks@gmail.com", "password": "AdminPass123!"}).status_code == 200
     r = client.get("/api/platform/security-shield/aqrm/metrics")
     assert r.status_code == 200
     txt = str(r.json())

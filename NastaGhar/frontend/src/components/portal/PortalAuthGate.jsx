@@ -71,6 +71,7 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
               <label htmlFor="portal-email">Account Email</label>
               <input
                 id="portal-email"
+                required
                 type="email"
                 name="email"
                 value={email}
@@ -80,7 +81,7 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
                 disabled={isSigningIn}
               />
               <span className="field-hint">
-                Multi-tenant accounts require email. Single-location owners can leave blank.
+                Use the email registered to your business account.
               </span>
             </div>
 

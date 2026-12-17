@@ -201,6 +201,9 @@ class ReviewStore:
     def update_user_password(self, user_id: str, new_password_hash: str) -> bool:
         return self.user_repo.update_user_password(user_id, new_password_hash)
 
+    def reset_admin_password(self, user_id: str, email: str, old_hash: str, new_hash: str) -> bool:
+        return self.user_repo.reset_admin_password(user_id, email, old_hash, new_hash)
+
     def set_user_active(self, user_id: str, is_active: bool) -> bool:
         return self.user_repo.set_user_active(user_id, is_active)
 
@@ -216,43 +219,6 @@ class ReviewStore:
     def remove_membership(self, user_id: str, tenant_id: str) -> bool:
         return self.user_repo.remove_membership(user_id, tenant_id)
 
-    def get_or_create_legacy_owner(self) -> Dict[str, Any]:
-        """Creates or returns the scoped legacy owner user bound strictly to default_business."""
-        if not self.tenant_exists("default_business"):
-            self.upsert_tenant({
-                "id": "default_business",
-                "business_name": "Nasta Ghar",
-                "review_url": "https://maps.google.com",
-                "branch": "",
-                "category": "Breakfast & Snacks",
-                "description": "Authentic homestyle breakfast, chai, and snacks in Rajkot.",
-                "topics": [
-                    "Breakfast", "Chai & Beverages", "Snacks", "Taste & Flavour",
-                    "Friendly Staff", "Cleanliness", "Value for Money", "Quick Service",
-                ],
-                "primary_accent": "#f97316",
-            })
-
-        legacy_email = "legacy_owner@nastaghar.local"
-        user = self.get_user_by_email(legacy_email)
-        if not user:
-            user = self.create_user(
-                email=legacy_email,
-                password_hash="legacy$disabled_direct_login",
-                display_name="Platform Administrator",
-                is_active=1,
-                is_platform_admin=1,
-            )
-        else:
-            self.user_repo.mark_platform_admin(user["id"])
-            user = self.get_user_by_id(user["id"])
-
-        membership = self.get_membership(user["id"], "default_business")
-        if not membership:
-            self.add_membership(user["id"], "default_business", role="owner")
-
-        return user
-
     # ---------------------------------------------------------
     # Session Operations (delegated to SessionRepository)
     # ---------------------------------------------------------
@@ -264,7 +230,8 @@ class ReviewStore:
         expires_at: float,
         ip_address: str = "",
         user_agent: str = "",
-    ) -> Dict[str, Any]:
+        expected_password_hash: str | None = None,
+    ) -> Optional[Dict[str, Any]]:
         return self.session_repo.create_session(
             token_hash=token_hash,
             user_id=user_id,
@@ -272,6 +239,7 @@ class ReviewStore:
             expires_at=expires_at,
             ip_address=ip_address,
             user_agent=user_agent,
+            expected_password_hash=expected_password_hash,
         )
 
     def get_session(self, token_hash: str) -> Optional[Dict[str, Any]]:

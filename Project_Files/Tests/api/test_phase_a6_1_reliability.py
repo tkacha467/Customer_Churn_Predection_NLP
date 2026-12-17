@@ -91,7 +91,7 @@ def a6_1_env(tmp_path, monkeypatch):
         db.execute("""
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
             VALUES
-            ('usr_admin_61', 'admin61@vajra.techworks', ?, 'Admin A61', 1, 1, ?, ?)
+            ('usr_admin_61', 'vajra.techworks@gmail.com', ?, 'Admin A61', 1, 1, ?, ?)
         """, (hash_password("AdminPass123!"), now, now))
 
         token_admin = "token_admin_61"

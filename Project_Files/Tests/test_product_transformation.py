@@ -4,10 +4,10 @@ from backend.app.main import app
 
 
 @pytest.fixture
-def client():
+def client(admin_credentials):
     """Per-test authenticated owner TestClient (zero module-level auth during collection)."""
     c = TestClient(app)
-    login = c.post("/api/auth/login", json={"password": "test-only-owner-password"})
+    login = c.post("/api/auth/login", json=admin_credentials)
     assert login.status_code == 200
     return c
 

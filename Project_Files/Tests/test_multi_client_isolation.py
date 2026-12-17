@@ -14,9 +14,9 @@ from backend.app.core.database.storage import ReviewStore
 from backend.app.api.service import ReviewService
 
 @pytest.fixture
-def auth_client():
-    client = TestClient(app)
-    login = client.post("/api/auth/login", json={"password": "test-only-owner-password"})
+def auth_client(admin_credentials):
+    client = TestClient(app, base_url="https://testserver")
+    login = client.post("/api/auth/login", json=admin_credentials)
     assert login.status_code == 200
     return client
 

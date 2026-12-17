@@ -98,7 +98,7 @@ def a6_5_1_env(tmp_path, monkeypatch):
         # Admin user
         db.execute("""
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
-            VALUES ('usr_adm_recon', 'admin@platform.vajra', ?, 'Platform Admin', 1, 1, ?, ?)
+            VALUES ('usr_adm_recon', 'vajra.techworks@gmail.com', ?, 'Platform Admin', 1, 1, ?, ?)
         """, (hash_password("AdminPass123!"), now, now))
         token_admin = "token_adm_recon"
         db.execute("""
@@ -145,7 +145,7 @@ def test_task1_reconciled_requirements_inventory():
     assert p_b_pkg["dependencies"]["react"] == "^19.2.7"
     assert p_b_pkg["devDependencies"]["vite"] == "^8.1.1"
     assert p_b_lock["packages"]["node_modules/react"]["version"] == "19.2.7"
-    assert p_b_lock["packages"]["node_modules/vite"]["version"] == "8.1.4"
+    assert p_b_lock["packages"]["node_modules/vite"]["version"] == "8.4.2"
 
     # 3. Dockerfile deployment targets
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")

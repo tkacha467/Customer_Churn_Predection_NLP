@@ -5,13 +5,12 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
-import uuid
 from pathlib import Path
 from typing import Any
 
 
 def seed_initial_tenants(db: sqlite3.Connection) -> None:
-    """Seed initial dev/test tenants, business profile, and legacy default owner."""
+    """Seed initial dev/test tenants and business profile without any login credentials."""
     from backend.app.core.tenants.google_reviews import DEFAULT_TOPICS
 
     now = time.time()
@@ -86,26 +85,6 @@ def seed_initial_tenants(db: sqlite3.Connection) -> None:
             now,
         ),
     )
-
-    existing_owner = db.execute("SELECT id FROM users WHERE email = 'owner@nastaghar.com'").fetchone()
-    if not existing_owner:
-        from backend.app.core.auth.auth import hash_password
-
-        owner_uid = str(uuid.uuid4())
-        db.execute(
-            """
-            INSERT INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 1, 1, ?, ?)
-            """,
-            (owner_uid, "owner@nastaghar.com", hash_password("Owner123!"), "Nasta Ghar Owner", now, now),
-        )
-        db.execute(
-            """
-            INSERT OR IGNORE INTO tenant_memberships (id, user_id, tenant_id, role, created_at)
-            VALUES (?, ?, 'default_business', 'owner', ?)
-            """,
-            (str(uuid.uuid4()), owner_uid, now),
-        )
 
 
 def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:

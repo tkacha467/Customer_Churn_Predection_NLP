@@ -103,7 +103,7 @@ def test_analytics_timezone_and_time_series_integrity():
     assert "business_insights" in summary
 
 
-def test_password_change_endpoint_enforces_rules(client):
+def test_password_change_endpoint_enforces_rules(client, owner_credentials):
     """Test that password change requires authentication, validates current password, and enforces length."""
     # 1. Unauthenticated attempt
     res = client.post("/api/auth/change-password", json={
@@ -114,15 +114,14 @@ def test_password_change_endpoint_enforces_rules(client):
 
     # 2. Login as default owner
     login_res = client.post("/api/auth/login", json={
-        "email": "owner@nastaghar.com",
-        "password": "Owner123!",
+        **owner_credentials,
         "tenant_id": "default_business"
     })
     assert login_res.status_code == 200
 
     # 3. Short password rejection
     res_short = client.post("/api/auth/change-password", json={
-        "current_password": "Owner123!",
+        "current_password": owner_credentials["password"],
         "new_password": "short"
     })
     assert res_short.status_code == 400

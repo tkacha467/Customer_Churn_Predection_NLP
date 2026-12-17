@@ -61,6 +61,22 @@ class UserRepository:
             )
             return cur.rowcount > 0
 
+    def reset_admin_password(self, user_id: str, email: str, old_hash: str, new_hash: str) -> bool:
+        """Recheck identity, role and password version and revoke sessions in one commit."""
+        now = time.time()
+        with transaction(self._connect, immediate=True) as db:
+            updated = db.execute(
+                """UPDATE users SET password_hash = ?, updated_at = ?
+                   WHERE id = ? AND email = ? AND password_hash = ?
+                   AND is_active = 1 AND is_platform_admin = 1""",
+                (new_hash, now, user_id, email, old_hash),
+            )
+            if updated.rowcount != 1:
+                return False
+            db.execute("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
+                       (now, user_id))
+            return True
+
     def set_user_active(self, user_id: str, is_active: bool) -> bool:
         now = time.time()
         val = 1 if is_active else 0
@@ -70,10 +86,6 @@ class UserRepository:
                 (val, now, user_id),
             )
             return cur.rowcount > 0
-
-    def mark_platform_admin(self, user_id: str) -> None:
-        with transaction(self._connect) as db:
-            db.execute("UPDATE users SET is_platform_admin = 1 WHERE id = ?", (user_id,))
 
     def add_membership(self, user_id: str, tenant_id: str, role: str = "manager") -> Optional[Dict[str, Any]]:
         target_tenant = _resolve_tenant_alias(tenant_id)

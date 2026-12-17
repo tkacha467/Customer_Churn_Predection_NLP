@@ -4,11 +4,11 @@ from backend.app.main import app
 
 pytestmark = pytest.mark.model_dependent
 
-@pytest.fixture(scope="module")
-def client():
+@pytest.fixture
+def client(owner_credentials):
     # Context manager triggers startup/shutdown events and authenticates owner session
     with TestClient(app) as c:
-        res = c.post("/api/auth/login", json={"email": "owner@nastaghar.com", "password": "Owner123!"})
+        res = c.post("/api/auth/login", json=owner_credentials)
         assert res.status_code == 200
         yield c
 

@@ -109,7 +109,7 @@ def unified_env(tmp_path, monkeypatch):
             "overlay_opacity": 0.75,
         })
 
-    admin = store.create_user("platform-admin@vajra.test", hash_password("AdminPass123!"), "Platform Admin", is_platform_admin=1)
+    admin = store.create_user("vajra.techworks@gmail.com", hash_password("AdminPass123!"), "Platform Admin", is_platform_admin=1)
     owner_both = store.create_user("owner-both@vajra.test", hash_password("OwnerPass123!"), "Dual Owner")
     owner_card = store.create_user("owner-card@vajra.test", hash_password("OwnerPass123!"), "Card Owner")
     owner_rev = store.create_user("owner-rev@vajra.test", hash_password("OwnerPass123!"), "Review Owner")
@@ -681,7 +681,7 @@ def test_12_session_status_and_admin_owner_cookie_isolation(unified_env):
     # Platform admin logs into /admin -> gets nasta_admin_session
     ok_admin = shared_browser.post(
         "/api/auth/login",
-        json={"email": "platform-admin@vajra.test", "password": "AdminPass123!", "session_scope": "admin"},
+        json={"email": "vajra.techworks@gmail.com", "password": "AdminPass123!", "session_scope": "admin"},
     )
     assert ok_admin.status_code == 200
     assert "nasta_admin_session" in shared_browser.cookies

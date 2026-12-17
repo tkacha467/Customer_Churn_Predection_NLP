@@ -118,7 +118,7 @@ def analytics_csv_env(tmp_path, monkeypatch):
 
 def test_export_analytics_csv_empty_dataset(analytics_csv_env):
     """Empty dataset returns valid CSV with header and 200 OK."""
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     cookies = {OWNER_COOKIE: analytics_csv_env["token_alpha"]}
     client.cookies.clear()
     client.cookies.update(cookies)
@@ -155,7 +155,7 @@ def test_export_analytics_csv_scoped_to_tenant(analytics_csv_env, monkeypatch):
         metadata={"business_id": "tenant_beta", "rating": 1, "aspects": ["Cold Coffee"]}
     )
 
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     cookies_alpha = {OWNER_COOKIE: analytics_csv_env["token_alpha"]}
 
     # Alpha exports
@@ -190,7 +190,7 @@ def test_export_analytics_csv_formula_injection_defense(analytics_csv_env, monke
         }
     )
 
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     cookies_alpha = {OWNER_COOKIE: analytics_csv_env["token_alpha"]}
     client.cookies.update(cookies_alpha)
     res = client.get("/api/reviews/analytics/export")

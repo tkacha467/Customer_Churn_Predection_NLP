@@ -155,7 +155,7 @@ def a5s_env(tmp_path, monkeypatch):
         # User 3: Platform Admin
         db.execute("""
             INSERT OR REPLACE INTO users (id, email, password_hash, display_name, is_active, is_platform_admin, created_at, updated_at)
-            VALUES ('usr_platform_admin', 'admin@vajra.techworks', ?, 'Admin', 1, 1, ?, ?)
+            VALUES ('usr_platform_admin', 'vajra.techworks@gmail.com', ?, 'Admin', 1, 1, ?, ?)
         """, (hash_password("AdminMasterPassword123!"), now, now))
 
         # Seed Memberships

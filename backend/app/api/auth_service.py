@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hmac
 import logging
 import os
 import time
@@ -11,6 +10,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import HTTPException, Request, Response
 
 from backend.app.api.dependencies import canonical_tenant_id, get_client_ip, routes_override
+from backend.app.core.auth.admin_policy import SUPER_ADMIN_EMAIL, is_super_admin
 from backend.app.core.auth.auth import (
     ADMIN_COOKIE,
     DUMMY_SCRYPT_HASH,
@@ -87,9 +87,12 @@ async def authenticate_owner_or_admin(
     client_ip = get_client_ip(request)
     normalized_email = req.email.strip().lower() if req.email else "__legacy_owner__"
 
-    is_allowed, status_code, wait_seconds, challenge_required = await SecurityStore.evaluate_pre_auth(
-        client_ip, normalized_email
-    )
+    try:
+        is_allowed, status_code, wait_seconds, challenge_required = await SecurityStore.evaluate_pre_auth(
+            client_ip, normalized_email
+        )
+    except (RuntimeError, ValueError):
+        raise HTTPException(503, "Authentication service temporarily unavailable.") from None
     if not is_allowed:
         if status_code == "pair_cooldown_active":
             raise HTTPException(
@@ -166,71 +169,55 @@ async def authenticate_owner_or_admin(
 
     store = routes_override("get_store", get_store)()
 
-    if req.email:
-        user = store.get_user_by_email(req.email)
-        user_active = user is not None and user.get("is_active") == 1
-        password_hash = user["password_hash"] if user_active else DUMMY_SCRYPT_HASH
-        password_valid = verify_password(req.password, password_hash)
+    user = store.get_user_by_email(req.email) if req.email else None
+    user_active = user is not None and user.get("is_active") == 1
+    password_hash = user["password_hash"] if user_active else DUMMY_SCRYPT_HASH
+    password_valid = verify_password(req.password, password_hash)
 
-        if not user_active or not password_valid:
-            cooldown, _ = await SecurityStore.record_login_failure(client_ip, normalized_email)
-            headers = {"Retry-After": str(cooldown)} if cooldown > 0 else None
-            raise HTTPException(status_code=401, detail="Invalid email or password", headers=headers)
+    is_admin = user_active and is_super_admin(user)
+    if not user_active or not password_valid or (user.get("is_platform_admin") and not is_admin):
+        cooldown, _ = await SecurityStore.record_login_failure(client_ip, normalized_email)
+        headers = {"Retry-After": str(cooldown)} if cooldown > 0 else None
+        raise HTTPException(status_code=401, detail="Invalid email or password", headers=headers)
 
-        await SecurityStore.record_login_success(client_ip, normalized_email)
+    if not await SecurityStore.record_login_success(client_ip, normalized_email):
+        raise HTTPException(503, "Authentication service temporarily unavailable.")
 
-        memberships = store.list_user_memberships(user["id"])
-        is_admin = bool(user.get("is_platform_admin", 0))
-        if not memberships and not is_admin:
-            raise HTTPException(status_code=403, detail="No business access assigned to this account")
+    memberships = store.list_user_memberships(user["id"])
+    if not memberships and not is_admin:
+        raise HTTPException(status_code=403, detail="No business access assigned to this account")
 
-        if req.tenant_id and any(m["tenant_id"] == req.tenant_id for m in memberships):
-            active_tenant_id = req.tenant_id
-        elif is_admin:
-            active_tenant_id = req.tenant_id or (memberships[0]["tenant_id"] if memberships else "default_business")
-        else:
-            active_tenant_id = memberships[0]["tenant_id"]
-
-        if memberships and any(m["tenant_id"] == active_tenant_id for m in memberships):
-            active_membership = next(m for m in memberships if m["tenant_id"] == active_tenant_id)
-            current_role = active_membership["role"]
-        else:
-            current_role = "owner" if is_admin else "staff"
-
-        tenant_record = store.get_tenant(active_tenant_id)
-        if not is_admin and tenant_record and tenant_record.get("status") != "active":
-            raise HTTPException(status_code=403, detail=f"Business '{active_tenant_id}' is inactive or suspended.")
-        business_name = tenant_record.get("business_name", "Nasta Ghar") if tenant_record else "Nasta Ghar"
+    if req.tenant_id and any(m["tenant_id"] == req.tenant_id for m in memberships):
+        active_tenant_id = req.tenant_id
+    elif is_admin:
+        active_tenant_id = req.tenant_id or (memberships[0]["tenant_id"] if memberships else "default_business")
     else:
-        expected = os.getenv("OWNER_PASSWORD", "")
-        if not expected:
-            raise HTTPException(status_code=503, detail="Owner sign-in is not configured on this server.")
-        if not hmac.compare_digest(req.password, expected):
-            cooldown, _ = await SecurityStore.record_login_failure(client_ip, normalized_email)
-            headers = {"Retry-After": str(cooldown)} if cooldown > 0 else None
-            raise HTTPException(status_code=401, detail="Invalid credentials", headers=headers)
+        active_tenant_id = memberships[0]["tenant_id"]
 
-        await SecurityStore.record_login_success(client_ip, normalized_email)
+    if memberships and any(m["tenant_id"] == active_tenant_id for m in memberships):
+        active_membership = next(m for m in memberships if m["tenant_id"] == active_tenant_id)
+        current_role = active_membership["role"]
+    else:
+        current_role = "owner" if is_admin else "staff"
 
-        user = store.get_or_create_legacy_owner()
-        is_admin = bool(user.get("is_platform_admin", 0))
-        active_tenant_id = "default_business"
-        current_role = "owner"
-        memberships = store.list_user_memberships(user["id"])
-        tenant_record = store.get_tenant("default_business")
-        business_name = tenant_record.get("business_name", "Nasta Ghar") if tenant_record else "Nasta Ghar"
-
+    tenant_record = store.get_tenant(active_tenant_id)
+    if not is_admin and tenant_record and tenant_record.get("status") != "active":
+        raise HTTPException(status_code=403, detail=f"Business '{active_tenant_id}' is inactive or suspended.")
+    business_name = tenant_record.get("business_name", "Nasta Ghar") if tenant_record else "Nasta Ghar"
     raw_token = generate_session_token()
     token_hash = hash_token(raw_token)
     expires_at = time.time() + SESSION_TTL_SECONDS
-    store.create_session(
+    session = store.create_session(
         token_hash=token_hash,
         user_id=user["id"],
         active_tenant_id=active_tenant_id,
         expires_at=expires_at,
         ip_address=client_ip,
         user_agent=request.headers.get("user-agent", ""),
+        expected_password_hash=user["password_hash"],
     )
+    if not session or session.get("revoked_at") is not None:
+        raise HTTPException(401, "Credentials changed. Please sign in again.")
 
     target_cookie = ADMIN_COOKIE if (req.session_scope == "admin" and is_admin) else OWNER_COOKIE
     response.set_cookie(
@@ -238,7 +225,7 @@ async def authenticate_owner_or_admin(
         raw_token,
         max_age=SESSION_TTL_SECONDS,
         httponly=True,
-        secure=is_cookie_secure(),
+        secure=request.url.scheme == "https" or is_cookie_secure(),
         samesite="lax",
         path="/",
     )
@@ -306,7 +293,13 @@ def change_user_password(ctx: TenantContext, current_password: str, new_password
     if not verify_password(current_password, user["password_hash"]):
         raise HTTPException(status_code=400, detail="Current password is incorrect.")
 
-    new_hash = hash_password(new_password)
-    if not store.update_user_password(ctx.user_id, new_hash):
+    if ctx.is_platform_admin and (len(new_password.strip()) < 12 or len(new_password) > 256):
+        raise HTTPException(400, "Use a password of 12 to 256 characters.")
+    new_hash = hash_password(new_password, admin=ctx.is_platform_admin)
+    if ctx.is_platform_admin:
+        updated = store.reset_admin_password(ctx.user_id, SUPER_ADMIN_EMAIL, user["password_hash"], new_hash)
+    else:
+        updated = store.update_user_password(ctx.user_id, new_hash)
+    if not updated:
         raise HTTPException(status_code=404, detail="User account not found.")
     return {"status": "success", "message": "Password updated successfully."}

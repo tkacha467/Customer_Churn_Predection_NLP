@@ -193,7 +193,7 @@ def test_scenario_03_distributed_attempts_recorded_in_shared_risk_zset():
         redis_c = get_redis_client()
         primary_sec, primary_id, _, _ = get_hmac_secrets()
         acct_hmac = compute_account_hmac(VICTIM_EMAIL, primary_sec)
-        risk_key = f"v1:auth:risk:{primary_id}:{acct_hmac}:failures"
+        risk_key = f"vajra:auth:v1:login:risk:{primary_id}:{acct_hmac}:failures"
         card = await redis_c.zcard(risk_key)
         assert card == 20
 
@@ -540,8 +540,8 @@ def test_scenario_14_successful_login_cleans_pair_preserves_risk_evidence():
         redis_c = get_redis_client()
         primary_sec, primary_id, _, _ = get_hmac_secrets()
         acct_hmac = compute_account_hmac(VICTIM_EMAIL, primary_sec)
-        pair_key = f"v1:auth:pair:{ip_owner}:{primary_id}:{acct_hmac}:failures"
-        risk_key = f"v1:auth:risk:{primary_id}:{acct_hmac}:failures"
+        pair_key = f"vajra:auth:v1:login:pair:{ip_owner}:{primary_id}:{acct_hmac}:failures"
+        risk_key = f"vajra:auth:v1:login:risk:{primary_id}:{acct_hmac}:failures"
 
         exists_pair = await redis_c.exists(pair_key)
         assert exists_pair == 0  # Cleaned up!
@@ -563,8 +563,8 @@ def test_scenario_15_state_expiration_and_capacity_recovery():
     """
     async def test_expiry():
         redis_c = get_redis_client()
-        k_meta_ips = "v1:auth:meta:ips"
-        k_meta_accts = "v1:auth:meta:accounts"
+        k_meta_ips = "vajra:auth:v1:login:meta:ips"
+        k_meta_accts = "vajra:auth:v1:login:meta:accounts"
 
         # Inject expired items with score in the past
         past_time = time.time() - 100.0

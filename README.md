@@ -2,6 +2,10 @@
 
 This repository contains one tenant-aware FastAPI backend and independent frontend applications for NastaGhar and Digital Business Card. Product authorization, authentication, tenant isolation, and entitlements are enforced by the shared backend.
 
+## Super Admin authentication
+
+See [Super Admin recovery and AWS deployment](docs/admin-recovery.md) for the required database identity, Valkey, SMTP or SES configuration, release checks and rollback. Sign-in requires an email and a database password. The old password-only fallback and default development login are retired.
+
 ## Repository layout
 
 ```text

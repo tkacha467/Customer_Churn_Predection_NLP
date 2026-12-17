@@ -313,7 +313,7 @@ async def list_tenant_qrs(
     """Lists all assigned QR codes for the authenticated tenant."""
     # Tenant boundary enforcement: ensure user has access to this tenant
     resolved_id = store.resolve_tenant_id(tenant_id)
-    if auth_ctx.tenant_id != resolved_id and not auth_ctx.is_platform_admin and auth_ctx.role != "platform_admin":
+    if auth_ctx.tenant_id != resolved_id and not auth_ctx.is_platform_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden: Cannot view QR codes for another tenant.",
@@ -352,7 +352,7 @@ async def allocate_qr_code(
 ):
     """Allocates a QR code for a specific product and optional table."""
     resolved_id = store.resolve_tenant_id(tenant_id)
-    if auth_ctx.tenant_id != resolved_id and not auth_ctx.is_platform_admin and auth_ctx.role != "platform_admin":
+    if auth_ctx.tenant_id != resolved_id and not auth_ctx.is_platform_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden: Cannot allocate QR codes for another tenant.",
@@ -396,7 +396,7 @@ async def deactivate_qr_codes(
 ):
     """Deactivates assigned QR codes for the authenticated tenant."""
     resolved_id = store.resolve_tenant_id(tenant_id)
-    if auth_ctx.tenant_id != resolved_id and not auth_ctx.is_platform_admin and auth_ctx.role != "platform_admin":
+    if auth_ctx.tenant_id != resolved_id and not auth_ctx.is_platform_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden: Cannot deactivate QR codes for another tenant.",

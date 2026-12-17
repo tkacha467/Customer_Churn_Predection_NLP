@@ -283,8 +283,6 @@ def validate_environment_config(env: str | None = None) -> None:
                 raise RuntimeError(
                     "Production REDIS_URL cannot point to localhost/127.0.0.1 without explicit ALLOW_LOCALHOST_REDIS_IN_PRODUCTION=true override"
                 )
-        if len(os.getenv("OWNER_PASSWORD", "")) < 20:
-            raise RuntimeError("OWNER_PASSWORD must contain at least 20 characters in production")
         cors_raw = [
             origin.strip().rstrip("/")
             for origin in os.getenv("CORS_ORIGINS", "").split(",")

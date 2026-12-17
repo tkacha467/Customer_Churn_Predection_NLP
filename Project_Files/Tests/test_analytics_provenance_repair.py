@@ -88,7 +88,7 @@ def isolated_env(tmp_path, monkeypatch):
             active_tenant_id=tenant_id,
             expires_at=time.time() + SESSION_TTL_SECONDS,
         )
-        c = TestClient(app)
+        c = TestClient(app, base_url="https://testserver")
         c.cookies.set(OWNER_COOKIE, raw_token)
         return c
 

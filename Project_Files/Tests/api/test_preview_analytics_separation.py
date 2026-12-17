@@ -68,9 +68,9 @@ def client(tmp_path, monkeypatch):
     u_owner = store.create_user("owner@testcafe.com", hash_password("Password123!"), display_name="Cafe Owner")
     store.add_membership(u_owner["id"], "tenant_cafe", role="owner")
     
-    u_admin = store.create_user("admin@vajra.ai", hash_password("AdminPass123!"), display_name="Vajra Admin", is_platform_admin=True)
+    u_admin = store.create_user("vajra.techworks@gmail.com", hash_password("AdminPass123!"), display_name="Vajra Admin", is_platform_admin=True)
     
-    with TestClient(app) as test_client:
+    with TestClient(app, base_url="https://testserver") as test_client:
         test_client.u_owner = u_owner
         test_client.u_admin = u_admin
         test_client.store = store
@@ -183,6 +183,7 @@ def test_05_preview_session_and_events_segregated_to_preview_table(client):
 
 def test_06_owner_analytics_summary_never_polluted_by_preview_events(client, monkeypatch):
     """Owner analytics endpoint (/api/analytics) must reflect ONLY customer traffic."""
+    raw_token = make_session(user_id=client.u_owner["id"], tenant_id="tenant_cafe")
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("VAJRA_SIMULATE_PRODUCTION_EVENT", "1")
     monkeypatch.setenv("ALLOW_LOCALHOST_CUSTOMER_ANALYTICS", "true")
@@ -206,7 +207,6 @@ def test_06_owner_analytics_summary_never_polluted_by_preview_events(client, mon
         })
 
     # 3. Query owner analytics as authenticated owner
-    raw_token = make_session(user_id=client.u_owner["id"], tenant_id="tenant_cafe")
     client.cookies.set(OWNER_COOKIE, raw_token)
 
     analytics_res = client.get("/api/reviews/analytics?business_id=tenant_cafe")
@@ -313,10 +313,7 @@ def test_11_authenticated_session_bootstrap_without_owner_secret_in_local_env(cl
         server-side traffic_source='internal_admin' / 'preview'.
       - Production mode still fails closed (503, never 500).
     """
-    admin_user = client.store.create_user("admin_preview_test@platform.test", "SuperSecurePassword123!", "Admin")
-    with client.store._connect() as db:
-        db.execute("UPDATE users SET is_platform_admin = 1 WHERE id = ?", (admin_user["id"],))
-        db.commit()
+    admin_user = client.u_admin
     raw_token = make_session(user_id=admin_user["id"], tenant_id="tenant_cafe")
     client.cookies.set(OWNER_COOKIE, raw_token)
 

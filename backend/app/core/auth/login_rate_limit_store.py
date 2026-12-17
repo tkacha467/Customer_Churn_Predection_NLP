@@ -3,11 +3,14 @@ import hmac
 import ipaddress
 import logging
 import os
+import secrets
 import time
 import uuid
 from typing import Optional, Tuple, Dict, Any, List
 
 import httpx
+
+from backend.app.core.auth.admin_policy import SUPER_ADMIN_EMAIL, VAJRA_AUTH
 
 try:
     import redis
@@ -75,7 +78,7 @@ def get_hmac_secrets() -> Tuple[bytes, str, Optional[bytes], Optional[str]]:
                 f"SECURITY_HMAC_SECRET must be configured with at least 32 characters in '{env}'."
             )
         if _EPHEMERAL_HMAC_SECRET is None:
-            _EPHEMERAL_HMAC_SECRET = "dev-ephemeral-hmac-secret-at-least-32-chars-key-0001"
+            _EPHEMERAL_HMAC_SECRET = secrets.token_hex(32)
         raw_primary = _EPHEMERAL_HMAC_SECRET
 
     if len(raw_primary) < 32 and env in ("production", "staging"):
@@ -347,11 +350,11 @@ return {cooldown, new_step}
 # Lua Script 3: Successful Login Cleanup
 # Atomically removes composite pair for the authenticated IP without clearing risk evidence for other IPs
 LUA_RECORD_SUCCESS = """
--- KEYS[1]: v1:auth:pair:{ip}:{key_id}:{account_hmac}:failures
--- KEYS[2]: v1:auth:meta:pairs
+-- KEYS[1]: vajra:auth:v1:login:pair:{ip}:{key_id}:{account_hmac}:failures
+-- KEYS[2]: vajra:auth:v1:login:meta:pairs
 -- ARGV[1]: versioned_pair (string)
 -- ARGV[2]: has_prev (1 or 0)
--- KEYS[3]: v1:auth:pair:{ip}:{prev_key_id}:{prev_account_hmac}:failures (optional)
+-- KEYS[3]: vajra:auth:v1:login:pair:{ip}:{prev_key_id}:{prev_account_hmac}:failures (optional)
 -- ARGV[3]: prev_versioned_pair (string)
 
 redis.call('DEL', KEYS[1])
@@ -396,9 +399,15 @@ class SecurityStore:
         has_prev = 1 if prev_sec else 0
         versioned_acct_prev = f"{prev_id}:{compute_account_hmac(normalized_email, prev_sec)}" if prev_sec else ""
 
-        client = get_redis_client()
+        try:
+            client = get_redis_client()
+        except Exception:
+            return False, "valkey_unavailable", 30, False
         if client is None:
-            # Fallback to local auth check if Redis is not configured in dev/test
+            env = os.getenv("ENVIRONMENT", "development").strip().lower()
+            if normalized_email == SUPER_ADMIN_EMAIL or env not in ("development", "dev", "test", "testing"):
+                return False, "valkey_unavailable", 30, False
+            # Local fallback only for non-admin development/test identities.
             from backend.app.core.auth.auth import check_account_login_rate_limit, check_login_rate_limit
             if not check_login_rate_limit(client_ip):
                 return False, "ip_rate_limited", 60, False
@@ -408,14 +417,14 @@ class SecurityStore:
             return True, "admitted", 0, False
 
         # Key definitions
-        k_meta_ips = "v1:auth:meta:ips"
-        k_meta_accts = "v1:auth:meta:accounts"
-        k_ip_reqs = f"v1:auth:ip:{norm_ip}:reqs"
-        k_pair_primary = f"v1:auth:pair:{norm_ip}:{primary_id}:{acct_hmac_primary}:failures"
-        k_risk_primary = f"v1:auth:risk:{primary_id}:{acct_hmac_primary}:failures"
+        k_meta_ips = f"{VAJRA_AUTH}:login:meta:ips"
+        k_meta_accts = f"{VAJRA_AUTH}:login:meta:accounts"
+        k_ip_reqs = f"{VAJRA_AUTH}:login:ip:{norm_ip}:reqs"
+        k_pair_primary = f"{VAJRA_AUTH}:login:pair:{norm_ip}:{primary_id}:{acct_hmac_primary}:failures"
+        k_risk_primary = f"{VAJRA_AUTH}:login:risk:{primary_id}:{acct_hmac_primary}:failures"
 
-        k_pair_prev = f"v1:auth:pair:{norm_ip}:{prev_id}:{compute_account_hmac(normalized_email, prev_sec)}:failures" if prev_sec else ""
-        k_risk_prev = f"v1:auth:risk:{prev_id}:{compute_account_hmac(normalized_email, prev_sec)}:failures" if prev_sec else ""
+        k_pair_prev = f"{VAJRA_AUTH}:login:pair:{norm_ip}:{prev_id}:{compute_account_hmac(normalized_email, prev_sec)}:failures" if prev_sec else k_pair_primary
+        k_risk_prev = f"{VAJRA_AUTH}:login:risk:{prev_id}:{compute_account_hmac(normalized_email, prev_sec)}:failures" if prev_sec else k_risk_primary
 
         try:
             keys = [k_meta_ips, k_meta_accts, k_ip_reqs, k_pair_primary, k_risk_primary, k_pair_prev, k_risk_prev]
@@ -434,12 +443,8 @@ class SecurityStore:
             allowed, status_code, wait_sec, challenge_req = res
             return bool(allowed), str(status_code), int(wait_sec), bool(challenge_req)
         except (RedisError, Exception) as exc:
-            policy = os.getenv("REDIS_FAILURE_POLICY", "fail_closed").strip().lower()
             logger.warning(_sanitize_credential_log(f"Valkey/Redis communication error during pre-auth: {exc}"))
-            if policy == "fail_closed":
-                return False, "valkey_unavailable", 30, False
-            # Dev fallback
-            return True, "admitted_degraded", 0, False
+            return False, "valkey_unavailable", 30, False
 
     @staticmethod
     async def record_login_failure(client_ip: str, normalized_email: str) -> Tuple[int, int]:
@@ -460,9 +465,9 @@ class SecurityStore:
             local_fail(normalized_email, client_ip=client_ip)
             return 0, 0
 
-        k_meta_pairs = "v1:auth:meta:pairs"
-        k_pair = f"v1:auth:pair:{norm_ip}:{primary_id}:{acct_hmac}:failures"
-        k_risk = f"v1:auth:risk:{primary_id}:{acct_hmac}:failures"
+        k_meta_pairs = f"{VAJRA_AUTH}:login:meta:pairs"
+        k_pair = f"{VAJRA_AUTH}:login:pair:{norm_ip}:{primary_id}:{acct_hmac}:failures"
+        k_risk = f"{VAJRA_AUTH}:login:risk:{primary_id}:{acct_hmac}:failures"
 
         try:
             keys = [k_meta_pairs, k_pair, k_risk]
@@ -480,7 +485,7 @@ class SecurityStore:
             return 0, 0
 
     @staticmethod
-    async def record_login_success(client_ip: str, normalized_email: str) -> None:
+    async def record_login_success(client_ip: str, normalized_email: str) -> bool:
         """
         Atomically clears the calling client IP's pair cooldown upon successful login.
         Leaves the global risk ZSET intact to preserve evidence of ongoing bot attacks.
@@ -492,23 +497,27 @@ class SecurityStore:
 
         client = get_redis_client()
         if client is None:
+            if normalized_email == SUPER_ADMIN_EMAIL:
+                return False
             from backend.app.core.auth.auth import record_login_success as local_success
             local_success(normalized_email, client_ip=client_ip)
-            return
+            return True
 
-        k_pair_primary = f"v1:auth:pair:{norm_ip}:{primary_id}:{acct_hmac_primary}:failures"
-        k_meta_pairs = "v1:auth:meta:pairs"
+        k_pair_primary = f"{VAJRA_AUTH}:login:pair:{norm_ip}:{primary_id}:{acct_hmac_primary}:failures"
+        k_meta_pairs = f"{VAJRA_AUTH}:login:meta:pairs"
 
         has_prev = 1 if prev_sec else 0
-        k_pair_prev = f"v1:auth:pair:{norm_ip}:{prev_id}:{compute_account_hmac(normalized_email, prev_sec)}:failures" if prev_sec else ""
+        k_pair_prev = f"{VAJRA_AUTH}:login:pair:{norm_ip}:{prev_id}:{compute_account_hmac(normalized_email, prev_sec)}:failures" if prev_sec else k_pair_primary
         versioned_pair_prev = f"{norm_ip}:{prev_id}:{compute_account_hmac(normalized_email, prev_sec)}" if prev_sec else ""
 
         try:
             keys = [k_pair_primary, k_meta_pairs, k_pair_prev]
             args = [versioned_pair_primary, has_prev, versioned_pair_prev]
             await client.eval(LUA_RECORD_SUCCESS, len(keys), *keys, *args)
+            return True
         except Exception as exc:
             logger.warning(_sanitize_credential_log(f"Failed to clean up successful login state in Valkey: {exc}"))
+            return False
 
     @staticmethod
     async def clear_all_security_keys() -> None:
@@ -517,7 +526,7 @@ class SecurityStore:
         if client is not None:
             cursor = 0
             while True:
-                cursor, keys = await client.scan(cursor, match="v1:auth:*", count=100)
+                cursor, keys = await client.scan(cursor, match=f"{VAJRA_AUTH}:login:*", count=100)
                 if keys:
                     await client.delete(*keys)
                 if cursor == 0:

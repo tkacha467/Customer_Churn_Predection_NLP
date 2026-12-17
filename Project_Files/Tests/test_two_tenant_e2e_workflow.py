@@ -43,10 +43,10 @@ def setup_two_tenant_environment():
     store = get_store()
 
     # 1. Ensure Platform Administrator exists
-    admin = store.get_user_by_email("superadmin@platform.test")
+    admin = store.get_user_by_email("vajra.techworks@gmail.com")
     if not admin:
         admin = store.create_user(
-            email="superadmin@platform.test",
+            email="vajra.techworks@gmail.com",
             password_hash=hash_password("SuperSecurePlatformAdmin99!"),
             display_name="Global Administrator",
             is_active=1,
@@ -129,7 +129,7 @@ def test_platform_admin_onboarding_workflow():
     """Verify authorized platform administrator can onboard a second tenant with initial owner."""
     client = TestClient(app)
     store = get_store()
-    admin = store.get_user_by_email("superadmin@platform.test")
+    admin = store.get_user_by_email("vajra.techworks@gmail.com")
     token = _create_session_for_user(admin["id"], "default_business")
 
     # Clean up prior test run tenant if any
@@ -182,7 +182,7 @@ def test_platform_admin_duplicate_tenant_rejected():
     """Verify platform admin cannot overwrite or claim an existing tenant ID."""
     client = TestClient(app)
     store = get_store()
-    admin = store.get_user_by_email("superadmin@platform.test")
+    admin = store.get_user_by_email("vajra.techworks@gmail.com")
     token = _create_session_for_user(admin["id"], "default_business")
 
     # Attempt to onboard default_business again
@@ -333,7 +333,7 @@ def test_tenant_suspension_and_entitlement_enforcement():
     _ensure_vajra_cafe()
     client = TestClient(app)
     store = get_store()
-    admin = store.get_user_by_email("superadmin@platform.test")
+    admin = store.get_user_by_email("vajra.techworks@gmail.com")
     token_admin = _create_session_for_user(admin["id"], "default_business")
 
     owner2 = store.get_user_by_email("owner@vajracafe.test")

@@ -20,6 +20,7 @@ from typing import Optional, Dict, Any
 
 from fastapi import HTTPException, Request
 
+from backend.app.core.auth.admin_policy import is_super_admin, require_https
 from backend.app.core.database.storage import ReviewStore
 
 OWNER_COOKIE = "nasta_owner_session"
@@ -67,24 +68,25 @@ def get_store() -> ReviewStore:
 # ---------------------------------------------------------
 # Password Hashing & Verification (scrypt - RFC 7914)
 # ---------------------------------------------------------
-def hash_password(password: str) -> str:
-    """Hashes password using Python's standard library scrypt with OWASP-recommended parameters."""
+def hash_password(password: str, *, admin: bool = False) -> str:
+    """Use the stored scrypt format, increasing the work factor for new admin hashes."""
     if not password:
         raise ValueError("Password cannot be empty")
     salt = secrets.token_bytes(16)
+    parallelism = 5 if admin else 1
     key = hashlib.scrypt(
         password.encode("utf-8"),
         salt=salt,
         n=16384,
         r=8,
-        p=1,
+        p=parallelism,
         maxmem=32 * 1024 * 1024
     )
-    return f"scrypt$16384$8$1${salt.hex()}${key.hex()}"
+    return f"scrypt$16384$8${parallelism}${salt.hex()}${key.hex()}"
 
 
 # Precomputed dummy scrypt hash for constant-time authentication and zero user enumeration
-DUMMY_SCRYPT_HASH = hash_password("dummy-password-for-timing-defense")
+DUMMY_SCRYPT_HASH = hash_password(secrets.token_urlsafe(32))
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
@@ -219,12 +221,11 @@ def verify_preview_token(token: Optional[str]) -> Optional[Dict[str, Any]]:
         return None
 
 
-def make_session(user_id: Optional[str] = None, tenant_id: str = "default_business") -> str:
-    """Creates a valid server-side session token (used for backward compatibility and testing)."""
+def make_session(user_id: str, tenant_id: str = "default_business") -> str:
+    """Create fixture sessions only in isolated tests."""
+    if os.getenv("ENVIRONMENT") != "test":
+        raise RuntimeError("Fixture sessions are disabled")
     store = get_store()
-    if not user_id:
-        user = store.get_or_create_legacy_owner()
-        user_id = user["id"]
     # Ensure tenant exists and user has membership
     if not store.tenant_exists(tenant_id):
         store.upsert_tenant({"id": tenant_id, "business_name": tenant_id})
@@ -467,6 +468,8 @@ class TenantContext:
 
 def is_cookie_secure() -> bool:
     """Returns True if session cookies should be marked Secure (HTTPS)."""
+    if os.getenv("ENVIRONMENT", "").strip().lower() in ("production", "staging"):
+        return True
     explicit = os.getenv("COOKIE_SECURE", "").strip().lower()
     if explicit in ("true", "1", "yes"):
         return True
@@ -534,6 +537,7 @@ async def require_auth_context(request: Request, prefer_admin: bool = False) -> 
     Extracts and validates the server-side session from cookie or Authorization header.
     Verifies user status, active tenant membership, and CSRF origin.
     """
+    require_https(request)
     # 1. Extract raw token
     token = _extract_session_token(request, prefer_admin=prefer_admin)
 
@@ -556,7 +560,9 @@ async def require_auth_context(request: Request, prefer_admin: bool = False) -> 
 
     # 4. Verify membership in active tenant
     active_tenant_id = session["active_tenant_id"]
-    is_admin = bool(user.get("is_platform_admin", 0))
+    is_admin = is_super_admin(user)
+    if user.get("is_platform_admin") and not is_admin:
+        raise HTTPException(403, "Administrator access revoked.")
     membership = store.get_membership(user["id"], active_tenant_id)
     if not membership and not is_admin:
         raise HTTPException(status_code=403, detail="Active tenant access is revoked.")
@@ -591,6 +597,7 @@ def get_optional_auth_context(request: Request, prefer_admin: bool = False, stri
     if not token:
         return None
     try:
+        require_https(request)
         store = get_store()
         token_hash = hash_token(token)
         session = store.get_session(token_hash)
@@ -601,7 +608,9 @@ def get_optional_auth_context(request: Request, prefer_admin: bool = False, stri
         if not user or user.get("is_active") != 1:
             return None
         active_tenant_id = session["active_tenant_id"]
-        is_admin = bool(user.get("is_platform_admin", 0))
+        is_admin = is_super_admin(user)
+        if user.get("is_platform_admin") and not is_admin:
+            return None
         membership = store.get_membership(user["id"], active_tenant_id)
         if not membership and not is_admin:
             return None

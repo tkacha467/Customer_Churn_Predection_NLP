@@ -485,8 +485,6 @@ def migrate_database(
         except Exception as e:
             errors.append(f"Error migrating business '{b_id}': {e}")
 
-    # Ensure legacy owner user exists for backward compatibility
-    store.get_or_create_legacy_owner()
     total_tenants = len(store.list_tenants())
     
     return {
