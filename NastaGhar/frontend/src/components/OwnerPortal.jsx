@@ -143,6 +143,17 @@ export default function OwnerPortal({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordStatus, setPasswordStatus] = useState({ type: '', text: '' });
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [accountSummary, setAccountSummary] = useState(null);
+
+  useEffect(() => {
+    if (activeTab !== 'settings') return;
+    apiFetch('/api/auth/account-summary')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setAccountSummary(d);
+      })
+      .catch(() => {});
+  }, [activeTab]);
 
   // Check auth session
   useEffect(() => {
@@ -470,8 +481,12 @@ export default function OwnerPortal({
     e.preventDefault();
     setPasswordStatus({ type: '', text: '' });
 
-    if (newPassword.length < 8) {
-      setPasswordStatus({ type: 'error', text: 'New password must be at least 8 characters long.' });
+    if (newPassword.trim().length < 12 || newPassword.length > 256) {
+      setPasswordStatus({ type: 'error', text: 'New password must be 12 to 256 characters.' });
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordStatus({ type: 'error', text: 'New password must be different from your current password.' });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -1570,6 +1585,29 @@ export default function OwnerPortal({
                 </div>
               </div>
 
+              {accountSummary?.subscription && (
+                <div style={{ marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                  <div style={{ backgroundColor: '#FAF9F6', padding: '12px', borderRadius: '8px', border: '1px solid #E3E8E3' }}>
+                    <span style={{ fontSize: '11px', color: '#718078', textTransform: 'uppercase', fontWeight: 600 }}>Subscription Plan</span>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: '#26352D', marginTop: '4px' }}>
+                      {accountSummary.subscription.plan_name} ({accountSummary.subscription.status})
+                    </div>
+                  </div>
+                  <div style={{ backgroundColor: '#FAF9F6', padding: '12px', borderRadius: '8px', border: '1px solid #E3E8E3' }}>
+                    <span style={{ fontSize: '11px', color: '#718078', textTransform: 'uppercase', fontWeight: 600 }}>Activation / Expiry</span>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#26352D', marginTop: '4px' }}>
+                      {accountSummary.subscription.activation_date_str} → {accountSummary.subscription.expiry_date_str}
+                    </div>
+                  </div>
+                  <div style={{ backgroundColor: '#FAF9F6', padding: '12px', borderRadius: '8px', border: '1px solid #E3E8E3' }}>
+                    <span style={{ fontSize: '11px', color: '#718078', textTransform: 'uppercase', fontWeight: 600 }}>VAJRA Support</span>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#0284c7', marginTop: '4px' }}>
+                      <a href="mailto:vajra.techworks@gmail.com">vajra.techworks@gmail.com</a>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {onPreviewCustomer && (
                 <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #E3E8E3', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                   <div>
@@ -1613,13 +1651,16 @@ export default function OwnerPortal({
                 />
 
                 <AdminInput
-                  label="New Password (min 8 characters)"
+                  label="New Password (12–256 characters)"
                   id="owner-new-password"
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
                 />
+                <div style={{ fontSize: '12px', color: '#475569' }}>
+                  Checklist: minimum 12 characters, different from current password, avoid common phrases.
+                </div>
 
                 <AdminInput
                   label="Confirm New Password"

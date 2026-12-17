@@ -224,3 +224,137 @@ async def change_password(
     ctx: TenantContext = Depends(require_auth_context),
 ):
     return change_user_password(ctx, req.current_password, req.new_password)
+
+
+class ActivateAccountRequest(BaseModel):
+    token: str = Field(..., min_length=16, max_length=256)
+    new_password: str = Field(..., min_length=12, max_length=256)
+    tenant_slug: Optional[str] = Field(default=None, max_length=100)
+
+
+class TenantRecoveryRequest(BaseModel):
+    tenant_slug: str = Field(..., min_length=1, max_length=100)
+    email: str = Field(..., min_length=3, max_length=256)
+
+
+class TenantRecoveryResetRequest(BaseModel):
+    tenant_slug: str = Field(..., min_length=1, max_length=100)
+    email: str = Field(..., min_length=3, max_length=256)
+    otp: str = Field(..., pattern=r"^\d{6}$")
+    new_password: str = Field(..., min_length=12, max_length=256)
+
+
+class ConfirmEmailChangeRequest(BaseModel):
+    token: str = Field(..., min_length=16, max_length=256)
+
+
+@router.get("/auth/tenant-branding/{slug}")
+async def get_tenant_login_branding(slug: str):
+    """Public non-sensitive branding for /b/{slug}/login and /b/{slug}/activate."""
+    store = routes_override("get_store", get_store)()
+    clean = (slug or "").strip().lower()
+    with store._connect() as db:
+        row = db.execute(
+            """
+            SELECT t.id, t.business_name, t.slug, t.primary_accent, t.status, p.logo_url
+            FROM tenants t
+            LEFT JOIN business_profiles p ON p.tenant_id = t.id
+            WHERE (lower(t.slug) = ? OR lower(t.id) = ?) AND t.deleted_at IS NULL
+            """,
+            (clean, clean),
+        ).fetchone()
+    if not row:
+        raise HTTPException(404, "Business not found.")
+    return {
+        "tenant_id": row[0],
+        "business_name": row[1],
+        "slug": row[2] or row[0],
+        "primary_accent": row[3] or "#0ea5e9",
+        "status": row[4],
+        "logo_url": row[5] or "",
+        "support_email": "vajra.techworks@gmail.com",
+    }
+
+
+@router.post("/auth/activate")
+async def activate_client_account(req: ActivateAccountRequest, request: Request):
+    require_https(request)
+    from backend.app.core.auth.activation import consume_activation_token
+
+    store = routes_override("get_store", get_store)()
+    ip = request.client.host if request.client else ""
+    return consume_activation_token(
+        store,
+        raw_token=req.token,
+        new_password=req.new_password,
+        expected_slug=req.tenant_slug,
+        ip_address=ip,
+    )
+
+
+@router.post("/auth/tenant/recovery/request")
+async def request_tenant_password_recovery(req: TenantRecoveryRequest, request: Request):
+    require_https(request)
+    from backend.app.core.auth.tenant_recovery import request_tenant_recovery
+
+    store = routes_override("get_store", get_store)()
+    ip = request.client.host if request.client else "127.0.0.1"
+    msg = await request_tenant_recovery(store, tenant_slug_or_id=req.tenant_slug, email=req.email, ip=ip)
+    return {"status": "ok", "message": msg}
+
+
+@router.post("/auth/tenant/recovery/reset")
+async def reset_tenant_password(req: TenantRecoveryResetRequest, request: Request):
+    require_https(request)
+    from backend.app.core.auth.tenant_recovery import reset_tenant_password_with_otp
+
+    store = routes_override("get_store", get_store)()
+    ip = request.client.host if request.client else "127.0.0.1"
+    await reset_tenant_password_with_otp(
+        store,
+        tenant_slug_or_id=req.tenant_slug,
+        email=req.email,
+        otp=req.otp,
+        new_password=req.new_password,
+        ip=ip,
+    )
+    return {"status": "ok", "message": "Password reset successfully. Please sign in with your new password."}
+
+
+@router.post("/auth/email-change/confirm")
+async def confirm_registered_email_change(req: ConfirmEmailChangeRequest, request: Request):
+    require_https(request)
+    from backend.app.core.auth.activation import consume_email_change_token
+
+    store = routes_override("get_store", get_store)()
+    ip = request.client.host if request.client else ""
+    return consume_email_change_token(store, raw_token=req.token, ip_address=ip)
+
+
+@router.get("/auth/account-summary")
+async def get_client_account_summary(ctx: TenantContext = Depends(require_auth_context)):
+    """Read-only owner profile, subscription, and product summary for Client Settings."""
+    from backend.app.core.subscriptions import get_latest_subscription
+
+    store = routes_override("get_store", get_store)()
+    user = store.get_user_by_id(ctx.user_id)
+    tenant = store.get_tenant(ctx.tenant_id)
+    sub = get_latest_subscription(store, ctx.tenant_id)
+    return {
+        "user": {
+            "id": ctx.user_id,
+            "email": ctx.email,
+            "display_name": (user or {}).get("display_name", ""),
+            "role": ctx.role,
+            "activated": bool((user or {}).get("account_activated_at")),
+        },
+        "business": {
+            "tenant_id": ctx.tenant_id,
+            "business_name": (tenant or {}).get("business_name", ctx.tenant_id),
+            "slug": (tenant or {}).get("slug") or ctx.tenant_id,
+            "status": (tenant or {}).get("status", "active"),
+            "entitlements": ctx.entitlements,
+        },
+        "subscription": sub,
+        "support_email": "vajra.techworks@gmail.com",
+    }

@@ -125,7 +125,7 @@ def test_password_change_endpoint_enforces_rules(client, owner_credentials):
         "new_password": "short"
     })
     assert res_short.status_code == 400
-    assert "at least 8 characters" in res_short.json()["detail"]
+    assert "12 to 256 characters" in res_short.json()["detail"]
 
     # 4. Incorrect current password rejection
     res_wrong = client.post("/api/auth/change-password", json={

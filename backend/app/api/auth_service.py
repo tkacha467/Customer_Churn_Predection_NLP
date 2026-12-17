@@ -281,9 +281,15 @@ def switch_active_tenant(
 
 
 def change_user_password(ctx: TenantContext, current_password: str, new_password: str) -> Dict[str, str]:
-    """Verify current password and update password hash via UserRepository."""
-    if len(new_password) < 8:
-        raise HTTPException(status_code=400, detail="New password must be at least 8 characters long.")
+    """Verify current password, enforce policy, revoke prior sessions, and notify registered email."""
+    import time
+    import uuid
+    from backend.app.core.auth.activation import validate_client_password
+    from backend.app.core.email_outbox import dispatch_outbox_item, enqueue_email
+    from backend.app.core.email_templates import render_security_confirmation_email
+
+    if new_password == current_password:
+        raise HTTPException(status_code=400, detail="New password must be different from your current password.")
 
     store = routes_override("get_store", get_store)()
     user = store.get_user_by_id(ctx.user_id)
@@ -293,8 +299,15 @@ def change_user_password(ctx: TenantContext, current_password: str, new_password
     if not verify_password(current_password, user["password_hash"]):
         raise HTTPException(status_code=400, detail="Current password is incorrect.")
 
-    if ctx.is_platform_admin and (len(new_password.strip()) < 12 or len(new_password) > 256):
-        raise HTTPException(400, "Use a password of 12 to 256 characters.")
+    if ctx.is_platform_admin:
+        if len(new_password.strip()) < 12 or len(new_password) > 256:
+            raise HTTPException(400, "Use a password of 12 to 256 characters.")
+    else:
+        try:
+            validate_client_password(new_password)
+        except HTTPException as exc:
+            raise HTTPException(400, exc.detail) from exc
+
     new_hash = hash_password(new_password, admin=ctx.is_platform_admin)
     if ctx.is_platform_admin:
         updated = store.reset_admin_password(ctx.user_id, SUPER_ADMIN_EMAIL, user["password_hash"], new_hash)
@@ -302,4 +315,40 @@ def change_user_password(ctx: TenantContext, current_password: str, new_password
         updated = store.update_user_password(ctx.user_id, new_hash)
     if not updated:
         raise HTTPException(status_code=404, detail="User account not found.")
-    return {"status": "success", "message": "Password updated successfully."}
+
+    now = time.time()
+    outbox_id = None
+    with store._connect() as db:
+        db.execute("UPDATE users SET password_changed_at = ?, updated_at = ? WHERE id = ?", (now, now, ctx.user_id))
+        db.execute("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL", (now, ctx.user_id))
+        t_row = db.execute("SELECT business_name FROM tenants WHERE id = ?", (ctx.tenant_id,)).fetchone()
+        biz_name = t_row[0] if t_row else ctx.tenant_id
+        db.execute(
+            """
+            INSERT INTO client_security_audit (id, tenant_id, user_id, actor_user_id, event_type, reason, created_at)
+            VALUES (?, ?, ?, ?, 'password_changed', 'Authenticated password change', ?)
+            """,
+            (f"aud_{uuid.uuid4().hex[:14]}", ctx.tenant_id, ctx.user_id, ctx.user_id, now),
+        )
+        subj, txt, htm = render_security_confirmation_email(
+            title="Password Successfully Changed",
+            business_name=biz_name,
+            detail="Your VAJRA account password was changed and previous sessions were signed out.",
+        )
+        out = enqueue_email(
+            db,
+            idempotency_key=f"pw_chg:{ctx.user_id}:{int(now * 1000)}",
+            recipient_email=user["email"],
+            template_type="password_changed_confirmation",
+            subject=subj,
+            body_text=txt,
+            body_html=htm,
+            tenant_id=ctx.tenant_id,
+            user_id=ctx.user_id,
+        )
+        outbox_id = out["id"]
+        db.commit()
+
+    if outbox_id:
+        dispatch_outbox_item(store, outbox_id)
+    return {"status": "success", "message": "Password updated successfully. Please sign in again."}

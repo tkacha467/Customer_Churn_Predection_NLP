@@ -270,8 +270,16 @@ class TenantOnboardingRequest(BaseModel):
     tenant_id: str = Field(..., min_length=2, max_length=100, pattern=r"^[a-zA-Z0-9_\-]+$")
     business_name: str = Field(..., min_length=1, max_length=150)
     owner_email: str = Field(..., min_length=3, max_length=256)
-    owner_password: str = Field(..., min_length=10, max_length=256)
+    owner_password: Optional[str] = Field(default=None, min_length=10, max_length=256)
     owner_name: Optional[str] = Field(default="", max_length=150)
+    contact_phone: Optional[str] = Field(default="", max_length=40)
+    contact_email: Optional[str] = Field(default="", max_length=256)
+    plan_code: Optional[str] = Field(default="starter", pattern=r"^(starter|growth|business-pro)$")
+    billing_cycle: Optional[str] = Field(default="12_months", pattern=r"^(6_months|12_months|custom)$")
+    duration_days: Optional[int] = Field(default=None, ge=1, le=3650)
+    activated_at: Optional[float] = Field(default=None)
+    payment_status: Optional[str] = Field(default="paid", pattern=r"^(paid|pending|manual_confirmed)$")
+    send_welcome_email: bool = Field(default=True)
     category: Optional[str] = Field(default="Cafe", max_length=100)
     review_url: Optional[str] = Field(default="", max_length=2000)
     branch: Optional[str] = Field(default="", max_length=100)
@@ -328,6 +336,12 @@ class TenantOnboardingResponse(BaseModel):
     entitlements: List[str]
     created: bool
     slug: Optional[str] = None
+    login_url: Optional[str] = None
+    review_url: Optional[str] = None
+    card_url: Optional[str] = None
+    activation_status: str = "pending_activation"
+    welcome_email_status: str = "not_sent"
+    subscription: Optional[Dict[str, Any]] = None
 
 class TenantStatusUpdateRequest(BaseModel):
     status: str = Field(..., pattern=r"^(active|suspended|inactive)$")

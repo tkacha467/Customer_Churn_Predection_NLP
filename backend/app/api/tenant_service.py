@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import logging
+import os
+import re
+import secrets
+import time
 from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
@@ -55,7 +59,15 @@ def onboard_new_tenant(req: TenantOnboardingRequest) -> TenantOnboardingResponse
         )
 
     clean_slug = req.slug.strip().lower() if req.slug else None
-    if clean_slug:
+    if not clean_slug:
+        base = re.sub(r"[^a-z0-9]+", "-", (req.business_name or valid_id).strip().lower()).strip("-")[:50] or "business"
+        candidate = base
+        suffix = 1
+        while candidate in RESERVED_SUBDOMAINS or not validate_tenant_slug(candidate) or store.slug_exists(candidate):
+            suffix += 1
+            candidate = f"{base[:45]}-{suffix}"
+        clean_slug = candidate
+    else:
         if clean_slug in RESERVED_SUBDOMAINS:
             raise HTTPException(
                 status_code=400,
@@ -74,17 +86,25 @@ def onboard_new_tenant(req: TenantOnboardingRequest) -> TenantOnboardingResponse
 
     norm_email = req.owner_email.strip().lower()
     existing_user = store.get_user_by_email(norm_email)
+    has_explicit_password = bool(req.owner_password and req.owner_password.strip())
     if existing_user:
         owner_id = existing_user["id"]
+        activation_status = "activated" if existing_user.get("account_activated_at") or has_explicit_password else "pending_activation"
     else:
+        raw_pw = req.owner_password if has_explicit_password else secrets.token_urlsafe(32)
         new_user = store.create_user(
             email=norm_email,
-            password_hash=hash_password(req.owner_password),
+            password_hash=hash_password(raw_pw),
             display_name=req.owner_name or norm_email.split("@")[0].title(),
             is_active=1,
             is_platform_admin=0,
         )
         owner_id = new_user["id"]
+        activation_status = "activated" if has_explicit_password else "pending_activation"
+        if has_explicit_password:
+            with store._connect() as db:
+                db.execute("UPDATE users SET account_activated_at = ? WHERE id = ?", (time.time(), owner_id))
+                db.commit()
 
     tenant_payload = {
         "id": valid_id,
@@ -128,6 +148,76 @@ def onboard_new_tenant(req: TenantOnboardingRequest) -> TenantOnboardingResponse
         entitlements=req.entitlements or ["review_manager", "digital_card"],
     )
 
+    from backend.app.core.subscriptions import COMMERCIAL_PLANS, create_subscription_in_tx
+    from backend.app.core.auth.activation import create_invitation_in_tx
+    from backend.app.core.email_outbox import dispatch_outbox_item, enqueue_email
+    from backend.app.core.email_templates import render_welcome_email
+
+    chosen_entitlements = req.entitlements or ["review_manager", "digital_card"]
+    domain = (os.getenv("PRIMARY_PLATFORM_DOMAIN") or "vajra-tech.in").strip().lower()
+    login_url = f"https://{domain}/b/{clean_slug}/login"
+    review_url = f"https://{domain}/b/{clean_slug}/review"
+    card_url = f"https://{domain}/b/{clean_slug}/card"
+
+    outbox_id: Optional[str] = None
+    welcome_status = "not_sent"
+    with store._connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if req.contact_phone or req.contact_email:
+            db.execute(
+                "UPDATE tenants SET contact_phone = ?, contact_email = ? WHERE id = ?",
+                ((req.contact_phone or "").strip(), (req.contact_email or "").strip(), valid_id),
+            )
+        sub = create_subscription_in_tx(
+            db,
+            tenant_id=valid_id,
+            plan_code=req.plan_code or "starter",
+            billing_cycle=req.billing_cycle or "12_months",
+            entitlements=chosen_entitlements,
+            payment_status=req.payment_status or "paid",
+            activated_at=req.activated_at,
+            duration_days=req.duration_days,
+        )
+        if req.send_welcome_email:
+            raw_token = create_invitation_in_tx(db, user_id=owner_id, tenant_id=valid_id, purpose="activation")
+            act_url = f"https://{domain}/b/{clean_slug}/activate?token={raw_token}"
+            prod_labels = [
+                "Review Management System" if e == "review_manager" else "Digital Business Card"
+                for e in chosen_entitlements
+            ]
+            subj, txt, htm = render_welcome_email(
+                owner_name=req.owner_name or norm_email.split("@")[0].title(),
+                business_name=req.business_name,
+                purchased_products=prod_labels,
+                plan_name=COMMERCIAL_PLANS.get(sub["plan_code"], {"name": sub["plan_code"]})["name"],
+                duration_label=sub["duration_label"],
+                activation_date=sub["activation_date_str"],
+                expiry_date=sub["expiry_date_str"],
+                renewal_due_date=sub["expiry_date_str"],
+                activation_status="Pending Activation" if activation_status == "pending_activation" else "Active",
+                activation_url=act_url,
+                login_url=login_url,
+            )
+            out = enqueue_email(
+                db,
+                idempotency_key=f"welcome:{valid_id}:{owner_id}",
+                recipient_email=norm_email,
+                template_type="welcome_onboarding",
+                subject=subj,
+                body_text=txt,
+                body_html=htm,
+                tenant_id=valid_id,
+                user_id=owner_id,
+                sensitive_redacted=True,
+            )
+            outbox_id = out["id"]
+            welcome_status = out["status"]
+        db.commit()
+
+    if outbox_id:
+        res = dispatch_outbox_item(store, outbox_id)
+        welcome_status = res.get("status", welcome_status)
+
     return TenantOnboardingResponse(
         tenant_id=valid_id,
         business_name=tenant_record.get("business_name", req.business_name),
@@ -137,6 +227,12 @@ def onboard_new_tenant(req: TenantOnboardingRequest) -> TenantOnboardingResponse
         entitlements=tenant_record.get("entitlements", []),
         created=True,
         slug=tenant_record.get("slug"),
+        login_url=login_url,
+        review_url=review_url,
+        card_url=card_url,
+        activation_status=activation_status,
+        welcome_email_status=welcome_status,
+        subscription=sub,
     )
 
 
