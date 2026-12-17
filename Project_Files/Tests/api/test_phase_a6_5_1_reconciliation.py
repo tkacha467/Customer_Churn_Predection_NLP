@@ -145,7 +145,7 @@ def test_task1_reconciled_requirements_inventory():
     assert p_b_pkg["dependencies"]["react"] == "^19.2.7"
     assert p_b_pkg["devDependencies"]["vite"] == "^8.1.1"
     assert p_b_lock["packages"]["node_modules/react"]["version"] == "19.2.7"
-    assert p_b_lock["packages"]["node_modules/vite"]["version"] == "8.1.4"
+    assert p_b_lock["packages"]["node_modules/vite"]["version"] == "8.4.2"
 
     # 3. Dockerfile deployment targets
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
