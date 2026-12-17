@@ -212,6 +212,9 @@ def validate_environment_config(env: str | None = None) -> None:
     session_secret = os.getenv("OWNER_SESSION_SECRET", "").strip()
     if len(session_secret) < 32:
         raise RuntimeError(f"OWNER_SESSION_SECRET must contain at least 32 characters in {_env}")
+    outbox_key = os.getenv("VAJRA_OUTBOX_ENCRYPTION_KEY", "").strip()
+    if outbox_key and len(outbox_key) < 32:
+        raise RuntimeError(f"VAJRA_OUTBOX_ENCRYPTION_KEY must contain at least 32 characters in {_env}")
 
     # 2. Redis / Valkey URL
     redis_url = os.getenv("REDIS_URL", "").strip() or os.getenv("VALKEY_URL", "").strip()

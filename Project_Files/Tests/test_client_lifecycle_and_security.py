@@ -113,7 +113,7 @@ def test_onboarding_packages_subscriptions_and_welcome_outbox(lifecycle_env):
 
     assert len(sent_emails) == 2
     assert "Welcome to VAJRA" in sent_emails[0]["subject"]
-    assert "/b/synth-prod-a-cafe/activate?token=" in sent_emails[0]["body"]
+    assert "/b/synth-prod-a-cafe/activate#token=" in sent_emails[0]["body"]
 
     # Sensitive body scrubbed from outbox after delivery
     with store._connect() as db:
@@ -149,7 +149,7 @@ def test_activation_single_use_replay_change_pw_and_tenant_otp_recovery(lifecycl
 
             # Extract activation token from rendered email
             act_body = sent_emails[-1]["body"]
-            token = act_body.split("activate?token=")[1].splitlines()[0].strip()
+            token = act_body.split("activate#token=")[1].splitlines()[0].strip()
 
             # Cross-tenant slug mismatch rejected
             bad_slug = client.post(
@@ -369,3 +369,81 @@ def test_unified_dashboard_entitlements_and_cross_tenant_isolation(lifecycle_env
             ).status_code == 200
             assert client.get("/api/businesses/e2e_both/profile").status_code == 200
             assert client.get("/api/reviews/analytics", params={"business_id": "e2e_both"}).status_code == 200
+
+
+def test_aesgcm_outbox_fail_closed_superseded_otp_and_worker_recovery(lifecycle_env, monkeypatch):
+    from backend.app.core.email_outbox import (
+        ENC_PREFIX,
+        REDACTED_MARKER,
+        cancel_pending_by_type,
+        decrypt_sensitive_body,
+        encrypt_sensitive_body,
+        enqueue_email,
+        process_pending_outbox,
+    )
+
+    store = lifecycle_env["store"]
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("VAJRA_OUTBOX_ENCRYPTION_KEY", raising=False)
+    try:
+        try:
+            encrypt_sensitive_body("OTP 123456")
+            assert False, "Expected fail-closed RuntimeError when VAJRA_OUTBOX_ENCRYPTION_KEY is missing in production"
+        except RuntimeError:
+            pass
+    finally:
+        monkeypatch.setenv("ENVIRONMENT", "test")
+
+    monkeypatch.setenv("VAJRA_OUTBOX_ENCRYPTION_KEY", "independent-outbox-aesgcm-key-32-chars-minimum!")
+    ct = encrypt_sensitive_body("Secret OTP 654321")
+    assert ct.startswith(ENC_PREFIX)
+    assert "654321" not in ct
+    assert decrypt_sensitive_body(ct) == "Secret OTP 654321"
+
+    # Superseded OTP cancellation & stale 'processing' worker recovery
+    now = time.time()
+    with store._connect() as db:
+        m1 = enqueue_email(
+            db,
+            idempotency_key="sup_otp_1",
+            recipient_email="sup@example.com",
+            template_type="tenant_password_recovery_otp",
+            subject="OTP 1",
+            body_text="Your code is 111111",
+            body_html="<p>111111</p>",
+            tenant_id="t1",
+            sensitive_redacted=True,
+            expires_at=now + 300,
+        )
+        m2 = enqueue_email(
+            db,
+            idempotency_key="rec_interrupted_1",
+            recipient_email="rec@example.com",
+            template_type="welcome_activation",
+            subject="Welcome",
+            body_text="Hello recovered",
+            body_html="<p>Hello recovered</p>",
+            tenant_id="t1",
+            sensitive_redacted=False,
+        )
+        # Simulate worker crash mid-processing 200 seconds ago
+        db.execute("UPDATE email_outbox SET status='processing', updated_at=? WHERE id=?", (now - 200, m2["id"]))
+        cancelled = cancel_pending_by_type(
+            db,
+            recipient_email="sup@example.com",
+            template_type="tenant_password_recovery_otp",
+            tenant_id="t1",
+        )
+        assert cancelled == 1
+        db.commit()
+
+    with patch("backend.app.core.email_outbox.send_email") as mock_send:
+        process_pending_outbox(store, limit=10)
+        assert mock_send.call_count == 1
+        assert mock_send.call_args.kwargs["recipient"] == "rec@example.com"
+
+    with store._connect() as db:
+        row1 = db.execute("SELECT status, body_text FROM email_outbox WHERE id=?", (m1["id"],)).fetchone()
+        row2 = db.execute("SELECT status FROM email_outbox WHERE id=?", (m2["id"],)).fetchone()
+        assert tuple(row1) == ("failed", REDACTED_MARKER)
+        assert tuple(row2) == ("sent",)

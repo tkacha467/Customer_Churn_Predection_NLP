@@ -290,12 +290,13 @@ async def resend_tenant_activation(
         ).fetchone()
         if not owner:
             raise HTTPException(status_code=404, detail="No active tenant owner found.")
+        clean_domain = domain.replace("https://", "").replace("http://", "").rstrip("/")
         raw_tok = create_invitation_in_tx(db, user_id=owner[0], tenant_id=target_id, purpose="activation")
         subj, txt, htm = render_activation_email(
             owner_name=owner[2] or owner[1],
             business_name=tenant.get("business_name", target_id),
-            activation_url=f"https://{domain}/b/{slug}/activate?token={raw_tok}",
-            login_url=f"https://{domain}/b/{slug}/login",
+            activation_url=f"https://{clean_domain}/b/{slug}/activate#token={raw_tok}",
+            login_url=f"https://{clean_domain}/b/{slug}/login",
         )
         out = enqueue_email(
             db,
@@ -308,6 +309,7 @@ async def resend_tenant_activation(
             tenant_id=target_id,
             user_id=owner[0],
             sensitive_redacted=True,
+            expires_at=time.time() + 86400,
         )
         db.commit()
     res = dispatch_outbox_item(store, out["id"])
@@ -407,7 +409,7 @@ async def manual_support_account_recovery(
         )
         subj_new, txt_new, htm_new = render_email_change_verification(
             business_name=tenant.get("business_name", target_id),
-            verify_url=f"https://{domain}/b/{slug}/verify-email?token={raw_tok}",
+            verify_url=f"https://{domain.replace('https://', '').replace('http://', '').rstrip('/')}/b/{slug}/verify-email#token={raw_tok}",
         )
         out_new = enqueue_email(
             db,

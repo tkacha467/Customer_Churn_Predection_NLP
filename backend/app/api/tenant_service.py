@@ -180,7 +180,7 @@ def onboard_new_tenant(req: TenantOnboardingRequest) -> TenantOnboardingResponse
         )
         if req.send_welcome_email:
             raw_token = create_invitation_in_tx(db, user_id=owner_id, tenant_id=valid_id, purpose="activation")
-            act_url = f"https://{domain}/b/{clean_slug}/activate?token={raw_token}"
+            act_url = f"https://{domain.replace('https://', '').replace('http://', '').rstrip('/')}/b/{clean_slug}/activate#token={raw_token}"
             prod_labels = [
                 "Review Management System" if e == "review_manager" else "Digital Business Card"
                 for e in chosen_entitlements

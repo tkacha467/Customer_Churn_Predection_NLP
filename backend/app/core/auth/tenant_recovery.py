@@ -17,7 +17,7 @@ from redis.exceptions import WatchError
 from backend.app.core.auth.activation import validate_client_password
 from backend.app.core.auth.auth import hash_password
 from backend.app.core.auth.login_rate_limit_store import get_redis_client, normalize_ip_address
-from backend.app.core.email_outbox import dispatch_outbox_item, enqueue_email
+from backend.app.core.email_outbox import cancel_pending_by_type, dispatch_outbox_item, enqueue_email
 from backend.app.core.email_templates import render_security_confirmation_email, render_tenant_otp_email
 
 TENANT_AUTH_PREFIX = "vajra:tenant-auth:v1:password-reset:"
@@ -111,6 +111,12 @@ async def request_tenant_recovery(store, *, tenant_slug_or_id: str, email: str, 
 
     subj, txt, htm = render_tenant_otp_email(business_name=biz_name, otp=otp, ttl_minutes=max(1, TTL_SECONDS // 60))
     with store._connect() as db:
+        cancel_pending_by_type(
+            db,
+            recipient_email=reg_email,
+            template_type="tenant_password_recovery_otp",
+            tenant_id=tenant_id,
+        )
         out = enqueue_email(
             db,
             idempotency_key=f"totp:{tenant_id}:{user_id}:{secrets.token_hex(8)}",
@@ -212,6 +218,12 @@ async def reset_tenant_password_with_otp(
     now = time.time()
     with store._connect() as db:
         db.execute("BEGIN IMMEDIATE")
+        cancel_pending_by_type(
+            db,
+            recipient_email=reg_email,
+            template_type="tenant_password_recovery_otp",
+            tenant_id=tenant_id,
+        )
         db.execute(
             "UPDATE users SET password_hash = ?, account_activated_at = COALESCE(account_activated_at, ?), password_changed_at = ?, updated_at = ? WHERE id = ?",
             (new_hash, now, now, now, user_id),

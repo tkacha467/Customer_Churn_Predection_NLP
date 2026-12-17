@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import hashlib
-import hmac
 import logging
 import os
 import secrets
@@ -14,6 +12,9 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional
 
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from starlette.concurrency import run_in_threadpool
 
 from backend.app.core.email_delivery import send_email
@@ -22,58 +23,57 @@ logger = logging.getLogger("backend.app.email_outbox")
 
 MAX_ATTEMPTS = 3
 BASE_BACKOFF_SECONDS = 30
+STALE_PROCESSING_SECONDS = 120
 REDACTED_MARKER = "[REDACTED_SENSITIVE_CONTENT]"
-ENC_PREFIX = "ENC:v1:"
+ENC_PREFIX = "ENC:v2:"
 
 _worker_task: Optional[asyncio.Task] = None
 _worker_stop_event: Optional[asyncio.Event] = None
+_EPHEMERAL_TEST_KEY: Optional[bytes] = None
 
 
-def _outbox_keys() -> tuple[bytes, bytes]:
-    raw_secret = (
-        os.getenv("VAJRA_OUTBOX_ENCRYPTION_KEY", "").strip()
-        or os.getenv("SECURITY_HMAC_SECRET", "").strip()
-        or os.getenv("VAJRA_OTP_HMAC_SECRET", "").strip()
-        or "dev-only-ephemeral-outbox-key-32ch"
-    ).encode("utf-8")
-    enc_key = hmac.new(raw_secret, b"vajra:outbox:enc:v1", hashlib.sha256).digest()
-    mac_key = hmac.new(raw_secret, b"vajra:outbox:mac:v1", hashlib.sha256).digest()
-    return enc_key, mac_key
+def _outbox_aes_key() -> bytes:
+    """Derives an independent 256-bit AES-GCM key from VAJRA_OUTBOX_ENCRYPTION_KEY."""
+    global _EPHEMERAL_TEST_KEY
+    raw_secret = os.getenv("VAJRA_OUTBOX_ENCRYPTION_KEY", "").strip()
+    env_mode = os.getenv("ENVIRONMENT", "development").strip().lower()
+    if not raw_secret:
+        if env_mode in ("production", "staging"):
+            raise RuntimeError(
+                f"VAJRA_OUTBOX_ENCRYPTION_KEY must be configured independently in '{env_mode}'."
+            )
+        if _EPHEMERAL_TEST_KEY is None:
+            _EPHEMERAL_TEST_KEY = secrets.token_bytes(32)
+        ikm = _EPHEMERAL_TEST_KEY
+    else:
+        if env_mode in ("production", "staging") and len(raw_secret) < 32:
+            raise RuntimeError("VAJRA_OUTBOX_ENCRYPTION_KEY must be at least 32 characters.")
+        ikm = raw_secret.encode("utf-8")
 
-
-def _keystream(enc_key: bytes, nonce: bytes, length: int) -> bytes:
-    out = bytearray()
-    counter = 0
-    while len(out) < length:
-        block = hashlib.sha256(enc_key + nonce + counter.to_bytes(4, "big")).digest()
-        out.extend(block)
-        counter += 1
-    return bytes(out[:length])
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=b"vajra-email-outbox-salt-v2",
+        info=b"vajra:outbox:aesgcm:v2",
+    ).derive(ikm)
 
 
 def encrypt_sensitive_body(plaintext: str) -> str:
-    enc_key, mac_key = _outbox_keys()
-    raw = (plaintext or "").encode("utf-8")
-    nonce = secrets.token_bytes(16)
-    ks = _keystream(enc_key, nonce, len(raw))
-    ct = bytes(a ^ b for a, b in zip(raw, ks))
-    tag = hmac.new(mac_key, nonce + ct, hashlib.sha256).digest()
-    return ENC_PREFIX + base64.urlsafe_b64encode(nonce + ct + tag).decode("ascii")
+    key = _outbox_aes_key()
+    nonce = secrets.token_bytes(12)
+    ct = AESGCM(key).encrypt(nonce, (plaintext or "").encode("utf-8"), b"vajra:outbox:v2")
+    return ENC_PREFIX + base64.urlsafe_b64encode(nonce + ct).decode("ascii")
 
 
 def decrypt_sensitive_body(stored: str) -> str:
     if not stored.startswith(ENC_PREFIX):
         return stored
-    enc_key, mac_key = _outbox_keys()
+    key = _outbox_aes_key()
     blob = base64.urlsafe_b64decode(stored[len(ENC_PREFIX):].encode("ascii"))
-    if len(blob) < 48:
+    if len(blob) < 28:
         raise ValueError("Corrupted encrypted outbox payload")
-    nonce, ct, tag = blob[:16], blob[16:-32], blob[-32:]
-    expected_tag = hmac.new(mac_key, nonce + ct, hashlib.sha256).digest()
-    if not hmac.compare_digest(tag, expected_tag):
-        raise ValueError("Outbox payload authentication failed")
-    ks = _keystream(enc_key, nonce, len(ct))
-    return bytes(a ^ b for a, b in zip(ct, ks)).decode("utf-8")
+    nonce, ct = blob[:12], blob[12:]
+    return AESGCM(key).decrypt(nonce, ct, b"vajra:outbox:v2").decode("utf-8")
 
 
 def enqueue_email(
@@ -263,10 +263,77 @@ def dispatch_outbox_item(store: Any, outbox_id: str) -> Dict[str, Any]:
         return {"id": outbox_id, "status": final_status, "attempts": new_attempts}
 
 
-def process_pending_outbox(store: Any, limit: int = 20) -> List[Dict[str, Any]]:
-    """Processes due pending outbox items and scrubs any expired sensitive items."""
+def cancel_pending_by_type(
+    db: sqlite3.Connection,
+    *,
+    recipient_email: str,
+    template_type: str,
+    tenant_id: Optional[str] = None,
+) -> int:
+    """Cancels and scrubs any pending/processing outbox rows of a given type (e.g. superseded OTPs)."""
     now = time.time()
+    norm_email = recipient_email.strip().lower()
+    if tenant_id is not None:
+        cur = db.execute(
+            """
+            UPDATE email_outbox
+            SET status = 'failed',
+                last_error = 'Superseded or revoked before delivery',
+                updated_at = ?,
+                body_text = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_text END,
+                body_html = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_html END
+            WHERE recipient_email = ? AND template_type = ? AND tenant_id = ?
+              AND status IN ('pending', 'processing')
+            """,
+            (now, REDACTED_MARKER, REDACTED_MARKER, norm_email, template_type, tenant_id),
+        )
+    else:
+        cur = db.execute(
+            """
+            UPDATE email_outbox
+            SET status = 'failed',
+                last_error = 'Superseded or revoked before delivery',
+                updated_at = ?,
+                body_text = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_text END,
+                body_html = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_html END
+            WHERE recipient_email = ? AND template_type = ?
+              AND status IN ('pending', 'processing')
+            """,
+            (now, REDACTED_MARKER, REDACTED_MARKER, norm_email, template_type),
+        )
+    return cur.rowcount
+
+
+def process_pending_outbox(store: Any, limit: int = 20) -> List[Dict[str, Any]]:
+    """Reclaims interrupted processing rows, processes due pending items, and scrubs expired items."""
+    now = time.time()
+    stale_cutoff = now - STALE_PROCESSING_SECONDS
     with store._connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            """
+            UPDATE email_outbox
+            SET status = 'failed',
+                last_error = 'Interrupted worker; expired before recovery',
+                updated_at = ?,
+                body_text = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_text END,
+                body_html = CASE WHEN sensitive_redacted = 1 THEN ? ELSE body_html END
+            WHERE status = 'processing' AND updated_at < ?
+              AND expires_at IS NOT NULL AND expires_at <= ?
+            """,
+            (now, REDACTED_MARKER, REDACTED_MARKER, stale_cutoff, now),
+        )
+        db.execute(
+            """
+            UPDATE email_outbox
+            SET status = 'pending',
+                last_error = 'Recovered after worker interruption',
+                updated_at = ?
+            WHERE status = 'processing' AND updated_at < ?
+            """,
+            (now, stale_cutoff),
+        )
+        db.commit()
         rows = db.execute(
             """
             SELECT id FROM email_outbox
