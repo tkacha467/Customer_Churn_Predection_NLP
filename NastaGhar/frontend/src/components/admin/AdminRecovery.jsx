@@ -43,9 +43,25 @@ export default function AdminRecovery({ onClose }) {
         if (!reset) setRetry(seconds);
         setError('Too many requests. Try again in ' + seconds + ' seconds.');
       } else if (res.status === 400) {
-        setError('Invalid or expired code. Request a new code after five failed attempts.');
+        setError(
+          reset
+            ? 'Invalid or expired code. Request a new code after five failed attempts.'
+            : 'Invalid recovery request. Please check your connection and try again.'
+        );
+      } else if (res.status === 403) {
+        setError('Secure HTTPS connection and authorized origin are required.');
       } else if (res.status === 422) {
-        setError('Enter six digits and a password of 12 to 256 characters.');
+        setError(
+          reset
+            ? 'Enter six digits and a password of 12 to 256 characters.'
+            : 'Invalid recovery request.'
+        );
+      } else if (res.status === 503 || res.status >= 500) {
+        setError(
+          reset
+            ? 'Password recovery service is temporarily unavailable. Please try again later.'
+            : 'Password recovery is unavailable or email delivery failed. Please try again later.'
+        );
       } else if (!res.ok) {
         setError('Password recovery is unavailable. Please try again later.');
       } else if (reset) {
