@@ -13,11 +13,13 @@ Architectural Invariants:
 5. All requests are authenticated via the `X-Internal-Service-Key` header.
 """
 
+import asyncio
 import os
 import re
+import time
 import logging
 from typing import Optional, Dict, Any, List
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 import httpx
 
 logger = logging.getLogger("backend.app.qr_client")
@@ -78,9 +80,19 @@ class QRServiceClient:
         internal_key: Optional[str] = None,
         timeout: Optional[float] = None,
     ):
+        env = os.getenv("ENVIRONMENT", "development").strip().lower()
         self.base_url = (base_url or os.getenv("QR_SERVICE_INTERNAL_URL", DEFAULT_QR_INTERNAL_URL)).rstrip("/")
-        self.internal_key = internal_key or os.getenv("QR_SERVICE_INTERNAL_KEY", DEFAULT_INTERNAL_KEY)
+        raw_key = (internal_key if internal_key is not None else os.getenv("QR_SERVICE_INTERNAL_KEY", "")).strip()
+        if env in ("production", "staging"):
+            if not raw_key or len(raw_key) < 32 or raw_key == DEFAULT_INTERNAL_KEY:
+                raise QRAuthenticationError(
+                    "QR_SERVICE_INTERNAL_KEY must be configured (>=32 chars, non-default) in production/staging."
+                )
+            self.internal_key = raw_key
+        else:
+            self.internal_key = raw_key or DEFAULT_INTERNAL_KEY
         self.timeout = float(timeout or os.getenv("QR_SERVICE_TIMEOUT_SECONDS", str(DEFAULT_TIMEOUT)))
+        self.max_retries = 2
 
     @property
     def headers(self) -> Dict[str, str]:
@@ -138,7 +150,8 @@ class QRServiceClient:
         force_https: Optional[bool] = None,
     ) -> str:
         """
-        Constructs a strictly valid, DNS-compliant destination URL for Product C allocation.
+        Constructs a strictly valid, canonical path-based destination URL for Product C allocation:
+        https://{domain}/b/{slug}/review (with optional ?table=...) or https://{domain}/b/{slug}/card.
         """
         clean_slug = tenant_slug.strip().lower()
         if not SLUG_REGEX.match(clean_slug):
@@ -147,13 +160,16 @@ class QRServiceClient:
         if product_type not in ("review_manager", "digital_card"):
             raise QRValidationError(f"Unsupported product type '{product_type}'. Must be 'review_manager' or 'digital_card'.")
 
-        domain = platform_domain or os.getenv("PRIMARY_PLATFORM_DOMAIN")
-        if not domain:
-            # Check dev domain
+        raw_domain = (platform_domain or os.getenv("PRIMARY_PLATFORM_DOMAIN") or "").strip().lower()
+        if not raw_domain:
             env = os.getenv("ENVIRONMENT", "").strip().lower()
-            domain = "lvh.me" if env in ("test", "testing", "dev", "development") else "vajraai.com"
+            raw_domain = "lvh.me" if env in ("test", "testing", "dev", "development") else "vajra-tech.in"
 
-        # Determine scheme: HTTPS by default, HTTP for dev/test domains
+        parsed_dom = urlparse(raw_domain if "://" in raw_domain else f"https://{raw_domain}")
+        domain = (parsed_dom.hostname or "").lower()
+        if not domain or parsed_dom.port is not None:
+            raise QRValidationError(f"Invalid platform domain '{raw_domain}' for destination URL.")
+
         if force_https is not None:
             scheme = "https" if force_https else "http"
         else:
@@ -161,7 +177,7 @@ class QRServiceClient:
             scheme = "http" if is_dev else "https"
 
         product_path = "/review" if product_type == "review_manager" else "/card"
-        url = f"{scheme}://{clean_slug}.{domain}{product_path}"
+        url = f"{scheme}://{domain}/b/{clean_slug}{product_path}"
 
         if product_type == "review_manager" and table_number:
             clean_table = str(table_number).strip()
@@ -218,15 +234,26 @@ class QRServiceClient:
             "idempotency_key": idempotency_key,
         }
 
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                res = await client.post(url, json=payload, headers=self.headers)
-                if res.is_error:
-                    self._handle_response_error(res, f"QR Allocation for '{clean_slug}'")
-                return res.json()
-        except httpx.RequestError as exc:
-            logger.error(f"Failed to connect to QR service at {url}: {exc}")
-            raise QRServiceUnavailableError(f"Cannot connect to QR Management service: {exc}")
+        attempts = self.max_retries if idempotency_key else 1
+        last_exc: Optional[Exception] = None
+        for attempt in range(attempts):
+            try:
+                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                    res = await client.post(url, json=payload, headers=self.headers)
+                    if res.status_code in (502, 504) and attempt + 1 < attempts:
+                        await asyncio.sleep(0.15)
+                        continue
+                    if res.is_error:
+                        self._handle_response_error(res, f"QR Allocation for '{clean_slug}'")
+                    return res.json()
+            except httpx.RequestError as exc:
+                last_exc = exc
+                if attempt + 1 < attempts:
+                    await asyncio.sleep(0.15)
+                    continue
+                logger.error(f"Failed to connect to QR service at {url}: {exc}")
+                raise QRServiceUnavailableError(f"Cannot connect to QR Management service: {exc}")
+        raise QRServiceUnavailableError(f"Cannot connect to QR Management service: {last_exc}")
 
     async def list_tenant_qrs_async(
         self,

@@ -92,29 +92,29 @@ class TestSlugResolutionAndUrlBuilder:
         url = QRServiceClient.build_destination_url(
             tenant_slug="nastaghar",
             product_type="review_manager",
-            platform_domain="vajraai.com",
+            platform_domain="vajra-tech.in",
             force_https=True,
         )
-        assert url == "https://nastaghar.vajraai.com/review"
+        assert url == "https://vajra-tech.in/b/nastaghar/review"
 
     def test_build_destination_url_review_manager_with_table(self):
         url = QRServiceClient.build_destination_url(
             tenant_slug="nastaghar",
             product_type="review_manager",
             table_number="Table 12",
-            platform_domain="vajraai.com",
+            platform_domain="vajra-tech.in",
             force_https=True,
         )
-        assert url == "https://nastaghar.vajraai.com/review?table=Table+12"
+        assert url == "https://vajra-tech.in/b/nastaghar/review?table=Table+12"
 
     def test_build_destination_url_digital_card(self):
         url = QRServiceClient.build_destination_url(
             tenant_slug="nastaghar",
             product_type="digital_card",
-            platform_domain="vajraai.com",
+            platform_domain="vajra-tech.in",
             force_https=True,
         )
-        assert url == "https://nastaghar.vajraai.com/card"
+        assert url == "https://vajra-tech.in/b/nastaghar/card"
 
     def test_build_destination_url_dev_scheme_default(self):
         url = QRServiceClient.build_destination_url(
@@ -122,7 +122,13 @@ class TestSlugResolutionAndUrlBuilder:
             product_type="digital_card",
             platform_domain="lvh.me",
         )
-        assert url == "http://nastaghar.lvh.me/card"
+        assert url == "http://lvh.me/b/nastaghar/card"
+
+    def test_production_client_fails_closed_without_internal_key(self, monkeypatch):
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        monkeypatch.delenv("QR_SERVICE_INTERNAL_KEY", raising=False)
+        with pytest.raises(QRAuthenticationError):
+            QRServiceClient(base_url="http://127.0.0.1:8001")
 
     def test_build_destination_url_invalid_product_raises(self):
         with pytest.raises(QRValidationError):
