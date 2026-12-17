@@ -17,6 +17,7 @@ jobs:
   backend-security-and-tests:
     name: Python 3.11 Backend Tests & Safety Guards
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       valkey:
         image: valkey/valkey:8.0-alpine
@@ -103,6 +104,7 @@ jobs:
   browser-e2e-tests:
     name: Playwright Real Browser E2E Security Verification
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [backend-security-and-tests, frontend-builds-and-audit]
     services:
       valkey:

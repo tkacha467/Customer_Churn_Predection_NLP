@@ -290,29 +290,28 @@ def test_task4_synthetic_smtp_audit_and_rate_limiting(a6_5_1_env):
 # ==============================================================================
 def test_task5_google_reviews_1_to_5_stars_and_product_b_isolation(a6_5_1_env):
     """Verify Google Review link access across ratings 1-5 and Product B isolation."""
-    client = TestClient(app)
+    with TestClient(app) as client:
+        # 1. Verify direct Google Review access for ratings 1-5
+        link_resp = client.get("/api/businesses/default_business/review-link")
+        assert link_resp.status_code == 200
+        data = link_resp.json()
+        assert "google.com" in data.get("review_url", "")
 
-    # 1. Verify direct Google Review access for ratings 1-5
-    link_resp = client.get("/api/businesses/default_business/review-link")
-    assert link_resp.status_code == 200
-    data = link_resp.json()
-    assert "google.com" in data.get("review_url", "")
-
-    # Direct idea generation for all ratings 1 to 5 without blocking
-    for r in range(1, 6):
-        res = client.post(
-            "/api/reviews/ideas",
-            json={
-                "business_id": "default_business",
-                "rating": r,
-                "language": "en",
-                "aspects": ["Breakfast", "Chai & Tea"] if r >= 4 else ["Taste & Flavour"],
-                "user_note": "Test review note",
-            },
-        )
-        assert res.status_code == 200
-        ideas = res.json()["ideas"]
-        assert len(ideas) >= 1
+        # Direct idea generation for all ratings 1 to 5 without blocking
+        for r in range(1, 6):
+            res = client.post(
+                "/api/reviews/ideas",
+                json={
+                    "business_id": "default_business",
+                    "rating": r,
+                    "language": "en",
+                    "aspects": ["Breakfast", "Chai & Tea"] if r >= 4 else ["Taste & Flavour"],
+                    "user_note": "Test review note",
+                },
+            )
+            assert res.status_code == 200
+            ideas = res.json()["ideas"]
+            assert len(ideas) >= 1
 
     # 2. Verify Product B code has no unapproved edits beyond Phase 2 routing/QR and Implementation Correction Phase UI updates
     import subprocess
