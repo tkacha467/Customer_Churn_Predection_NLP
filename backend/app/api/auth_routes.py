@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -21,18 +22,33 @@ from backend.app.api.auth_service import (
 from backend.app.api.dependencies import get_client_ip, routes_override
 from backend.app.core.auth.auth import (
     ADMIN_COOKIE,
+    ADMIN_REFRESH_COOKIE,
     OWNER_COOKIE,
+    OWNER_REFRESH_COOKIE,
     TenantContext,
     check_csrf_origin,
-    get_optional_auth_context,
+    get_optional_auth_context_async,
     get_store,
-    hash_token,
     is_cookie_secure,
     require_auth_context,
+    require_platform_admin,
+)
+from backend.app.core.auth.security_audit import record_auth_audit_event
+from backend.app.core.auth.session_policy import get_session_policy
+from backend.app.core.auth.session_store import (
+    ConcurrentRefreshInFlightError,
+    RefreshReuseDetectedError,
+    SessionStoreUnavailableError,
+    revoke_all_user_sessions,
+    revoke_session_by_token,
+    rotate_refresh_token,
+    touch_session_activity,
+    validate_session,
 )
 from backend.app.schemas import (
     AuthSessionResponse,
     OwnerLoginRequest,
+    SessionPolicyInfo,
     SwitchTenantRequest,
 )
 
@@ -104,6 +120,21 @@ async def owner_login(req: OwnerLoginRequest, request: Request, response: Respon
     return await authenticate_owner_or_admin(req, request, response)
 
 
+def _build_session_policy_info(ctx: TenantContext) -> SessionPolicyInfo:
+    policy = get_session_policy(ctx.session_scope)
+    now = time.time()
+    return SessionPolicyInfo(
+        scope=policy.scope,
+        inactivity_timeout_seconds=policy.inactivity_timeout_seconds,
+        absolute_lifetime_seconds=policy.absolute_lifetime_seconds,
+        warning_seconds=policy.warning_seconds,
+        last_activity_at=ctx.last_activity_at or now,
+        inactivity_expires_at=ctx.inactivity_expires_at or (now + policy.inactivity_timeout_seconds),
+        absolute_expires_at=ctx.absolute_expires_at or (now + policy.absolute_lifetime_seconds),
+        server_time=now,
+    )
+
+
 @router.get("/auth/session", response_model=AuthSessionResponse)
 async def owner_session(ctx: TenantContext = Depends(require_auth_context)):
     store = routes_override("get_store", get_store)()
@@ -119,6 +150,7 @@ async def owner_session(ctx: TenantContext = Depends(require_auth_context)):
         business_name=business_name,
         role=ctx.role,
         memberships=memberships,
+        session=_build_session_policy_info(ctx),
     )
 
 
@@ -131,13 +163,14 @@ async def owner_session_status(
     norm_scope = (scope or "").strip().lower()
     prefer_admin = norm_scope == "admin"
     strict_scope = norm_scope in ("owner", "admin")
-    ctx = get_optional_auth_context(request, prefer_admin=prefer_admin, strict_scope=strict_scope)
+    ctx = await get_optional_auth_context_async(request, prefer_admin=prefer_admin, strict_scope=strict_scope)
     if not ctx or (prefer_admin and not ctx.is_platform_admin):
         return AuthSessionResponse(
             authenticated=False,
             user=None,
             active_tenant=None,
             available_tenants=[],
+            session=None,
         )
 
     store = routes_override("get_store", get_store)()
@@ -153,7 +186,155 @@ async def owner_session_status(
         business_name=business_name,
         role=ctx.role,
         memberships=memberships,
+        session=_build_session_policy_info(ctx),
     )
+
+
+@router.post("/auth/activity")
+async def record_session_activity(
+    request: Request,
+    scope: Optional[str] = Query(None),
+):
+    """Explicit user-interaction heartbeat to extend inactivity deadline within absolute lifetime."""
+    prefer_admin = (scope or "").strip().lower() == "admin"
+    ctx = await require_auth_context(request, prefer_admin=prefer_admin)
+    from backend.app.core.auth.auth import _extract_session_token
+    token = _extract_session_token(request, prefer_admin=prefer_admin)
+    store = routes_override("get_store", get_store)()
+    now = time.time()
+    try:
+        sess, reason, policy = await validate_session(store, token, now=now)
+        if not sess:
+            raise HTTPException(401, "Your session has expired. Please sign in again.")
+        updated = await touch_session_activity(store, sess, now=now)
+        if not updated:
+            raise HTTPException(401, "Your session has expired. Please sign in again.")
+    except SessionStoreUnavailableError:
+        raise HTTPException(503, "Session validation service temporarily unavailable.") from None
+
+    return {
+        "status": "ok",
+        "session": SessionPolicyInfo(
+            scope=policy.scope,
+            inactivity_timeout_seconds=policy.inactivity_timeout_seconds,
+            absolute_lifetime_seconds=policy.absolute_lifetime_seconds,
+            warning_seconds=policy.warning_seconds,
+            last_activity_at=float(updated["last_activity_at"]),
+            inactivity_expires_at=float(updated["inactivity_expires_at"]),
+            absolute_expires_at=float(updated["absolute_expires_at"]),
+            server_time=now,
+        ),
+    }
+
+
+@router.post("/auth/extend")
+async def extend_active_session(
+    request: Request,
+    scope: Optional[str] = Query(None),
+):
+    """Stay Signed In action: extends inactivity deadline only if session and absolute lifetime remain valid."""
+    prefer_admin = (scope or "").strip().lower() == "admin"
+    ctx = await require_auth_context(request, prefer_admin=prefer_admin)
+    from backend.app.core.auth.auth import _extract_session_token
+    token = _extract_session_token(request, prefer_admin=prefer_admin)
+    store = routes_override("get_store", get_store)()
+    now = time.time()
+    try:
+        sess, _reason, policy = await validate_session(store, token, now=now)
+        if not sess:
+            raise HTTPException(401, "Your session has expired. Please sign in again.")
+        updated = await touch_session_activity(store, sess, force=True, now=now)
+        if not updated:
+            raise HTTPException(401, "Your session has expired. Please sign in again.")
+    except SessionStoreUnavailableError:
+        raise HTTPException(503, "Session validation service temporarily unavailable.") from None
+
+    return {
+        "status": "ok",
+        "session": SessionPolicyInfo(
+            scope=policy.scope,
+            inactivity_timeout_seconds=policy.inactivity_timeout_seconds,
+            absolute_lifetime_seconds=policy.absolute_lifetime_seconds,
+            warning_seconds=policy.warning_seconds,
+            last_activity_at=float(updated["last_activity_at"]),
+            inactivity_expires_at=float(updated["inactivity_expires_at"]),
+            absolute_expires_at=float(updated["absolute_expires_at"]),
+            server_time=now,
+        ),
+    }
+
+
+@router.post("/auth/refresh")
+async def refresh_auth_session(
+    request: Request,
+    response: Response,
+    scope: Optional[str] = Query(None),
+):
+    """Rotate access and refresh tokens without extending inactivity or bypassing absolute lifetime."""
+    check_csrf_origin(request)
+    norm_scope = (scope or "").strip().lower()
+    prefer_admin = norm_scope == "admin"
+    refresh_cookie = ADMIN_REFRESH_COOKIE if prefer_admin else OWNER_REFRESH_COOKIE
+    raw_refresh = request.cookies.get(refresh_cookie, "")
+    if not raw_refresh and not norm_scope:
+        raw_refresh = request.cookies.get(ADMIN_REFRESH_COOKIE, "")
+        if raw_refresh:
+            prefer_admin = True
+
+    store = routes_override("get_store", get_store)()
+    if not raw_refresh:
+        raise HTTPException(401, "Refresh token missing.")
+
+    try:
+        new_access, new_refresh, updated, err = await rotate_refresh_token(store, raw_refresh)
+    except ConcurrentRefreshInFlightError:
+        raise HTTPException(409, "Session refresh already in progress.") from None
+    except RefreshReuseDetectedError as reuse:
+        record_auth_audit_event(
+            store,
+            event_type="refresh_token_reuse_detected",
+            user_id=reuse.user_id,
+            tenant_id=reuse.tenant_id,
+            reason=f"Refresh token reuse detected for session {reuse.session_id}",
+            request=request,
+        )
+        secure_flag = request.url.scheme == "https" or is_cookie_secure()
+        for cname, cpath in (
+            (OWNER_COOKIE, "/"),
+            (ADMIN_COOKIE, "/"),
+            (OWNER_REFRESH_COOKIE, "/api/auth"),
+            (ADMIN_REFRESH_COOKIE, "/api/auth"),
+        ):
+            response.delete_cookie(cname, path=cpath, httponly=True, secure=secure_flag, samesite="lax")
+        raise HTTPException(401, "Session compromised and revoked. Please sign in again.") from None
+    except SessionStoreUnavailableError:
+        raise HTTPException(503, "Session validation service temporarily unavailable.") from None
+
+    if not new_access or not updated:
+        raise HTTPException(401, "Your session has expired. Please sign in again.")
+
+    eff_scope = updated.get("session_scope", "owner")
+    access_cookie = ADMIN_COOKIE if eff_scope == "admin" else OWNER_COOKIE
+    refresh_cookie_name = ADMIN_REFRESH_COOKIE if eff_scope == "admin" else OWNER_REFRESH_COOKIE
+    secure_flag = request.url.scheme == "https" or is_cookie_secure()
+    response.set_cookie(access_cookie, new_access, httponly=True, secure=secure_flag, samesite="lax", path="/")
+    response.set_cookie(refresh_cookie_name, new_refresh, httponly=True, secure=secure_flag, samesite="lax", path="/api/auth")
+
+    policy = get_session_policy(eff_scope)
+    now = time.time()
+    return {
+        "status": "ok",
+        "session": SessionPolicyInfo(
+            scope=policy.scope,
+            inactivity_timeout_seconds=policy.inactivity_timeout_seconds,
+            absolute_lifetime_seconds=policy.absolute_lifetime_seconds,
+            warning_seconds=policy.warning_seconds,
+            last_activity_at=float(updated["last_activity_at"]),
+            inactivity_expires_at=float(updated["inactivity_expires_at"]),
+            absolute_expires_at=float(updated["absolute_expires_at"]),
+            server_time=now,
+        ),
+    }
 
 
 @router.post("/auth/logout")
@@ -162,24 +343,32 @@ async def owner_logout(
     response: Response,
     scope: Optional[str] = Query(None, description="Optional logout scope: 'owner' or 'admin'"),
 ):
+    check_csrf_origin(request)
     norm_scope = (scope or "").strip().lower()
     if norm_scope == "admin":
-        cookie_targets = (ADMIN_COOKIE,)
+        cookie_targets = ((ADMIN_COOKIE, "/"), (ADMIN_REFRESH_COOKIE, "/api/auth"))
     elif norm_scope == "owner":
-        cookie_targets = (OWNER_COOKIE,)
+        cookie_targets = ((OWNER_COOKIE, "/"), (OWNER_REFRESH_COOKIE, "/api/auth"))
     else:
-        cookie_targets = (OWNER_COOKIE, ADMIN_COOKIE)
+        cookie_targets = (
+            (OWNER_COOKIE, "/"),
+            (OWNER_REFRESH_COOKIE, "/api/auth"),
+            (ADMIN_COOKIE, "/"),
+            (ADMIN_REFRESH_COOKIE, "/api/auth"),
+        )
 
     store = routes_override("get_store", get_store)()
-    for cookie_name in cookie_targets:
+    secure_flag = request.url.scheme == "https" or is_cookie_secure()
+    revoked_any = False
+    for cookie_name, cookie_path in cookie_targets:
         tok = request.cookies.get(cookie_name)
-        if tok:
-            store.revoke_session(hash_token(tok))
+        if tok and cookie_name in (OWNER_COOKIE, ADMIN_COOKIE):
+            revoked_any = await revoke_session_by_token(store, tok, reason="manual_logout") or revoked_any
         response.delete_cookie(
             cookie_name,
-            path="/",
+            path=cookie_path,
             httponly=True,
-            secure=is_cookie_secure(),
+            secure=secure_flag,
             samesite="lax",
         )
 
@@ -187,7 +376,15 @@ async def owner_logout(
     if auth_header.startswith("Bearer "):
         bearer_tok = auth_header[7:].strip()
         if bearer_tok:
-            store.revoke_session(hash_token(bearer_tok))
+            revoked_any = await revoke_session_by_token(store, bearer_tok, reason="manual_logout") or revoked_any
+
+    if revoked_any:
+        record_auth_audit_event(
+            store,
+            event_type="manual_logout",
+            reason=f"Manual logout ({norm_scope or 'all'})",
+            request=request,
+        )
     return {"authenticated": False}
 
 
@@ -221,9 +418,47 @@ async def switch_tenant(
 @router.post("/auth/change-password")
 async def change_password(
     req: ChangePasswordRequest,
+    request: Request,
     ctx: TenantContext = Depends(require_auth_context),
 ):
-    return change_user_password(ctx, req.current_password, req.new_password)
+    result = change_user_password(ctx, req.current_password, req.new_password)
+    store = routes_override("get_store", get_store)()
+    await revoke_all_user_sessions(store, ctx.user_id, reason="password_change")
+    record_auth_audit_event(
+        store,
+        event_type="password_change",
+        user_id=ctx.user_id,
+        tenant_id=ctx.tenant_id,
+        reason="Authenticated password change",
+        request=request,
+    )
+    return result
+
+
+class AdminRevokeUserSessionsRequest(BaseModel):
+    user_id: str = Field(..., min_length=1, max_length=128)
+    reason: str = Field(default="admin_revocation", max_length=200)
+
+
+@router.post("/auth/admin/sessions/revoke-user")
+async def admin_revoke_user_sessions(
+    req: AdminRevokeUserSessionsRequest,
+    request: Request,
+    ctx: TenantContext = Depends(require_platform_admin),
+):
+    """Administrator-initiated revocation of all active sessions for a target user."""
+    store = routes_override("get_store", get_store)()
+    count = await revoke_all_user_sessions(store, req.user_id, reason=req.reason)
+    record_auth_audit_event(
+        store,
+        event_type="session_revocation",
+        user_id=req.user_id,
+        actor_user_id=ctx.user_id,
+        tenant_id="platform",
+        reason=req.reason,
+        request=request,
+    )
+    return {"status": "ok", "revoked_count": count}
 
 
 class ActivateAccountRequest(BaseModel):
@@ -237,10 +472,16 @@ class TenantRecoveryRequest(BaseModel):
     email: str = Field(..., min_length=3, max_length=256)
 
 
-class TenantRecoveryResetRequest(BaseModel):
+class TenantRecoveryVerifyRequest(BaseModel):
     tenant_slug: str = Field(..., min_length=1, max_length=100)
     email: str = Field(..., min_length=3, max_length=256)
     otp: str = Field(..., pattern=r"^\d{6}$")
+
+
+class TenantRecoveryResetRequest(BaseModel):
+    tenant_slug: str = Field(..., min_length=1, max_length=100)
+    email: str = Field(..., min_length=3, max_length=256)
+    reset_token: str = Field(..., min_length=16, max_length=256)
     new_password: str = Field(..., min_length=12, max_length=256)
 
 
@@ -295,26 +536,42 @@ async def activate_client_account(req: ActivateAccountRequest, request: Request)
 @router.post("/auth/tenant/recovery/request")
 async def request_tenant_password_recovery(req: TenantRecoveryRequest, request: Request):
     require_https(request)
+    check_csrf_origin(request)
     from backend.app.core.auth.tenant_recovery import request_tenant_recovery
 
     store = routes_override("get_store", get_store)()
-    ip = request.client.host if request.client else "127.0.0.1"
+    ip = get_client_ip(request)
     msg = await request_tenant_recovery(store, tenant_slug_or_id=req.tenant_slug, email=req.email, ip=ip)
     return {"status": "ok", "message": msg}
+
+
+@router.post("/auth/tenant/recovery/verify")
+async def verify_tenant_password_recovery_otp(req: TenantRecoveryVerifyRequest, request: Request):
+    require_https(request)
+    check_csrf_origin(request)
+    from backend.app.core.auth.tenant_recovery import verify_tenant_recovery_otp
+
+    store = routes_override("get_store", get_store)()
+    ip = get_client_ip(request)
+    reset_token = await verify_tenant_recovery_otp(
+        store, tenant_slug_or_id=req.tenant_slug, email=req.email, otp=req.otp, ip=ip
+    )
+    return {"status": "ok", "reset_token": reset_token}
 
 
 @router.post("/auth/tenant/recovery/reset")
 async def reset_tenant_password(req: TenantRecoveryResetRequest, request: Request):
     require_https(request)
+    check_csrf_origin(request)
     from backend.app.core.auth.tenant_recovery import reset_tenant_password_with_otp
 
     store = routes_override("get_store", get_store)()
-    ip = request.client.host if request.client else "127.0.0.1"
+    ip = get_client_ip(request)
     await reset_tenant_password_with_otp(
         store,
         tenant_slug_or_id=req.tenant_slug,
         email=req.email,
-        otp=req.otp,
+        reset_token=req.reset_token,
         new_password=req.new_password,
         ip=ip,
     )

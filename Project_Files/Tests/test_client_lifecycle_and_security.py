@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from unittest.mock import patch
 
@@ -30,7 +31,8 @@ def lifecycle_env(tmp_path, monkeypatch):
     monkeypatch.setenv("SECURITY_HMAC_SECRET", "test-security-hmac-secret-32-characters-min")
     monkeypatch.setenv("VAJRA_OTP_HMAC_SECRET", "test-otp-hmac-secret-32-characters-min-1234")
     monkeypatch.setenv("VAJRA_TENANT_OTP_HMAC_SECRET", "test-tenant-otp-hmac-secret-32-chars-min")
-    monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:6379/0")
+    if not os.getenv("REDIS_URL"):
+        monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:6379/0")
     monkeypatch.setenv("REDIS_FAILURE_POLICY", "fail_closed")
     monkeypatch.setenv("VAJRA_EMAIL_PROVIDER", "smtp")
 
@@ -225,19 +227,31 @@ def test_activation_single_use_replay_change_pw_and_tenant_otp_recovery(lifecycl
 
             # Wrong OTP rejected
             assert client.post(
-                "/api/auth/tenant/recovery/reset",
-                json={"tenant_slug": "rajkot-cafe", "email": "rajkot@example.com", "otp": "000000", "new_password": "ResetPass#2026!"},
+                "/api/auth/tenant/recovery/verify",
+                json={"tenant_slug": "rajkot-cafe", "email": "rajkot@example.com", "otp": "000000"},
             ).status_code == 400
 
-            # Correct OTP resets password; old password rejected; OTP replay rejected
+            # Correct OTP issues single-use reset_token; OTP replay rejected
+            ver = client.post(
+                "/api/auth/tenant/recovery/verify",
+                json={"tenant_slug": "rajkot-cafe", "email": "rajkot@example.com", "otp": otp},
+            )
+            assert ver.status_code == 200
+            reset_token = ver.json()["reset_token"]
+            assert client.post(
+                "/api/auth/tenant/recovery/verify",
+                json={"tenant_slug": "rajkot-cafe", "email": "rajkot@example.com", "otp": otp},
+            ).status_code == 400
+
+            # Reset password with single-use reset_token; replay rejected; old password rejected
             rst = client.post(
                 "/api/auth/tenant/recovery/reset",
-                json={"tenant_slug": "rajkot-cafe", "email": "rajkot@example.com", "otp": otp, "new_password": "ResetPass#2026!"},
+                json={"tenant_slug": "rajkot-cafe", "email": "rajkot@example.com", "reset_token": reset_token, "new_password": "ResetPass#2026!"},
             )
             assert rst.status_code == 200
             assert client.post(
                 "/api/auth/tenant/recovery/reset",
-                json={"tenant_slug": "rajkot-cafe", "email": "rajkot@example.com", "otp": otp, "new_password": "ResetPass2#2026!"},
+                json={"tenant_slug": "rajkot-cafe", "email": "rajkot@example.com", "reset_token": reset_token, "new_password": "ResetPass2#2026!"},
             ).status_code == 400
             assert client.post(
                 "/api/auth/login",

@@ -191,6 +191,20 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
     )
     db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at)")
+    for stmt in (
+        "ALTER TABLE sessions ADD COLUMN session_id TEXT DEFAULT ''",
+        "ALTER TABLE sessions ADD COLUMN session_scope TEXT DEFAULT 'owner'",
+        "ALTER TABLE sessions ADD COLUMN last_activity_at REAL DEFAULT NULL",
+        "ALTER TABLE sessions ADD COLUMN absolute_expires_at REAL DEFAULT NULL",
+        "ALTER TABLE sessions ADD COLUMN refresh_token_hash TEXT DEFAULT ''",
+        "ALTER TABLE sessions ADD COLUMN revocation_reason TEXT DEFAULT ''",
+    ):
+        try:
+            db.execute(stmt)
+        except sqlite3.OperationalError:
+            pass
+    db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_refresh ON sessions(refresh_token_hash)")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_family ON sessions(session_id)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_memberships_user ON tenant_memberships(user_id)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_memberships_tenant ON tenant_memberships(tenant_id)")
 
@@ -641,6 +655,17 @@ def validate_authoritative_schema(db: sqlite3.Connection, env: str, db_path: Pat
             bp_optional = {"linkedin_url", "card_studio_draft_json", "card_studio_published_json"}
             missing_t_cols = missing_t_cols - bp_optional
             unexpected_t_cols = unexpected_t_cols - bp_optional
+        elif table_name == "sessions":
+            sessions_optional = {
+                "session_id",
+                "session_scope",
+                "last_activity_at",
+                "absolute_expires_at",
+                "refresh_token_hash",
+                "revocation_reason",
+            }
+            missing_t_cols = missing_t_cols - sessions_optional
+            unexpected_t_cols = unexpected_t_cols - sessions_optional
         if missing_t_cols or unexpected_t_cols:
             raise RuntimeError(
                 f"Incompatible '{table_name}' table schema in environment '{env}': "

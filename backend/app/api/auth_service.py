@@ -13,17 +13,22 @@ from backend.app.api.dependencies import canonical_tenant_id, get_client_ip, rou
 from backend.app.core.auth.admin_policy import SUPER_ADMIN_EMAIL, is_super_admin
 from backend.app.core.auth.auth import (
     ADMIN_COOKIE,
+    ADMIN_REFRESH_COOKIE,
     DUMMY_SCRYPT_HASH,
     OWNER_COOKIE,
-    SESSION_TTL_SECONDS,
+    OWNER_REFRESH_COOKIE,
     TenantContext,
     _extract_session_token,
-    generate_session_token,
     get_store,
     hash_password,
     hash_token,
     is_cookie_secure,
     verify_password,
+)
+from backend.app.core.auth.security_audit import record_auth_audit_event
+from backend.app.core.auth.session_store import (
+    SessionStoreUnavailableError,
+    create_managed_session,
 )
 from backend.app.core.auth.login_rate_limit_store import (
     CF_DUMMY_FAIL_SITEKEY,
@@ -34,6 +39,7 @@ from backend.app.core.auth.login_rate_limit_store import (
 from backend.app.schemas import (
     AuthSessionResponse,
     OwnerLoginRequest,
+    SessionPolicyInfo,
     TenantInfo,
     UserResponse,
 )
@@ -51,6 +57,7 @@ def build_auth_session_response(
     business_name: str,
     role: str,
     memberships: List[Dict[str, Any]],
+    session: Optional[SessionPolicyInfo] = None,
 ) -> AuthSessionResponse:
     """Construct a standardized AuthSessionResponse from user, active tenant, and memberships."""
     available = [
@@ -75,6 +82,7 @@ def build_auth_session_response(
             role=role,
         ),
         available_tenants=available,
+        session=session,
     )
 
 
@@ -176,6 +184,15 @@ async def authenticate_owner_or_admin(
 
     is_admin = user_active and is_super_admin(user)
     if not user_active or not password_valid or (user.get("is_platform_admin") and not is_admin):
+        record_auth_audit_event(
+            store,
+            event_type="login_failed",
+            user_id=(user or {}).get("id"),
+            tenant_id=req.tenant_id or "platform",
+            reason="invalid_credentials_or_inactive",
+            request=request,
+            metadata={"scope": req.session_scope or "owner"},
+        )
         cooldown, _ = await SecurityStore.record_login_failure(client_ip, normalized_email)
         headers = {"Retry-After": str(cooldown)} if cooldown > 0 else None
         raise HTTPException(status_code=401, detail="Invalid email or password", headers=headers)
@@ -204,30 +221,65 @@ async def authenticate_owner_or_admin(
     if not is_admin and tenant_record and tenant_record.get("status") != "active":
         raise HTTPException(status_code=403, detail=f"Business '{active_tenant_id}' is inactive or suspended.")
     business_name = tenant_record.get("business_name", "Nasta Ghar") if tenant_record else "Nasta Ghar"
-    raw_token = generate_session_token()
-    token_hash = hash_token(raw_token)
-    expires_at = time.time() + SESSION_TTL_SECONDS
-    session = store.create_session(
-        token_hash=token_hash,
-        user_id=user["id"],
-        active_tenant_id=active_tenant_id,
-        expires_at=expires_at,
-        ip_address=client_ip,
-        user_agent=request.headers.get("user-agent", ""),
-        expected_password_hash=user["password_hash"],
-    )
-    if not session or session.get("revoked_at") is not None:
+
+    scope = "admin" if (req.session_scope == "admin" and is_admin) else "owner"
+    try:
+        raw_token, raw_refresh, sess_data, policy = await create_managed_session(
+            store,
+            user_id=user["id"],
+            active_tenant_id=active_tenant_id,
+            scope=scope,
+            ip_address=client_ip,
+            user_agent=request.headers.get("user-agent", ""),
+            expected_password_hash=user["password_hash"],
+        )
+    except SessionStoreUnavailableError:
+        raise HTTPException(503, "Session service temporarily unavailable.") from None
+
+    if not raw_token:
         raise HTTPException(401, "Credentials changed. Please sign in again.")
 
-    target_cookie = ADMIN_COOKIE if (req.session_scope == "admin" and is_admin) else OWNER_COOKIE
+    target_cookie = ADMIN_COOKIE if scope == "admin" else OWNER_COOKIE
+    target_refresh_cookie = ADMIN_REFRESH_COOKIE if scope == "admin" else OWNER_REFRESH_COOKIE
+    secure_flag = request.url.scheme == "https" or is_cookie_secure()
+    # Non-persistent session cookies (no max_age / expires) so browser closure drops the session.
     response.set_cookie(
         target_cookie,
         raw_token,
-        max_age=SESSION_TTL_SECONDS,
         httponly=True,
-        secure=request.url.scheme == "https" or is_cookie_secure(),
+        secure=secure_flag,
         samesite="lax",
         path="/",
+    )
+    response.set_cookie(
+        target_refresh_cookie,
+        raw_refresh,
+        httponly=True,
+        secure=secure_flag,
+        samesite="lax",
+        path="/api/auth",
+    )
+
+    record_auth_audit_event(
+        store,
+        event_type="login_success",
+        user_id=user["id"],
+        tenant_id=active_tenant_id,
+        reason=f"Authenticated ({scope})",
+        request=request,
+        metadata={"scope": scope, "session_id": sess_data.get("session_id", "")},
+    )
+
+    now_ts = time.time()
+    session_info = SessionPolicyInfo(
+        scope=policy.scope,
+        inactivity_timeout_seconds=policy.inactivity_timeout_seconds,
+        absolute_lifetime_seconds=policy.absolute_lifetime_seconds,
+        warning_seconds=policy.warning_seconds,
+        last_activity_at=float(sess_data["last_activity_at"]),
+        inactivity_expires_at=float(sess_data["expires_at"]),
+        absolute_expires_at=float(sess_data["absolute_expires_at"]),
+        server_time=now_ts,
     )
 
     return build_auth_session_response(
@@ -239,6 +291,7 @@ async def authenticate_owner_or_admin(
         business_name=business_name,
         role=current_role,
         memberships=memberships,
+        session=session_info,
     )
 
 

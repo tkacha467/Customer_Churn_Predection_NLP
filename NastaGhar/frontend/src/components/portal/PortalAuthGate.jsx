@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/api';
 import { usePortalSession } from './PortalSessionContext';
+import { TenantRecoveryFlow } from './TenantRecoveryFlow';
 
 export function PortalAuthGate({ children, initialBusinessId = 'default_business' }) {
   const {
@@ -24,15 +25,7 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
 
   // Tenant Forgot Password state
   const [forgotMode, setForgotMode] = useState(false);
-  const [recEmail, setRecEmail] = useState('');
-  const [recOtp, setRecOtp] = useState('');
-  const [recPw, setRecPw] = useState('');
-  const [recConfirm, setRecConfirm] = useState('');
-  const [recBusy, setRecBusy] = useState(false);
-  const [recMsg, setRecMsg] = useState('');
-  const [recErr, setRecErr] = useState('');
-  const [recStep, setRecStep] = useState('request'); // 'request' | 'reset' | 'done'
-  const [recCooldown, setRecCooldown] = useState(0);
+  const [resetNotice, setResetNotice] = useState('');
 
   useEffect(() => {
     const slug = (initialBusinessId || '').trim();
@@ -46,12 +39,6 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
   }, [initialBusinessId]);
 
   useEffect(() => {
-    if (!recCooldown) return;
-    const t = setTimeout(() => setRecCooldown((c) => Math.max(0, c - 1)), 1000);
-    return () => clearTimeout(t);
-  }, [recCooldown]);
-
-  useEffect(() => {
     if (!isAuthenticated) return;
     const path = window.location.pathname.toLowerCase();
     const targetSlug = activeTenant?.slug || activeTenant?.id || initialBusinessId;
@@ -59,73 +46,6 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
       window.history.replaceState({}, '', `/b/${encodeURIComponent(targetSlug)}/dashboard`);
     }
   }, [isAuthenticated, activeTenant, initialBusinessId]);
-
-  const handleRecoveryRequest = async (e) => {
-    e.preventDefault();
-    setRecErr('');
-    setRecMsg('');
-    const slug = (tenantId || initialBusinessId || 'default_business').trim();
-    setRecBusy(true);
-    try {
-      const res = await apiFetch('/api/auth/tenant/recovery/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenant_slug: slug, email: recEmail.trim() }),
-      });
-      if (res.status === 429) {
-        const sec = Number(res.headers.get('Retry-After')) || 60;
-        setRecCooldown(sec);
-        setRecErr(`Too many requests. Please wait ${sec} seconds.`);
-        return;
-      }
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setRecErr(d.detail || 'Password recovery is temporarily unavailable.');
-        return;
-      }
-      setRecMsg(d.message || 'If the email address is registered with your business account, a password recovery code will be sent to your inbox.');
-      setRecStep('reset');
-      setRecCooldown(60);
-    } catch {
-      setRecErr('Could not reach recovery service. Please try again.');
-    } finally {
-      setRecBusy(false);
-    }
-  };
-
-  const handleRecoveryReset = async (e) => {
-    e.preventDefault();
-    setRecErr('');
-    if (recPw !== recConfirm) {
-      setRecErr('Passwords do not match.');
-      return;
-    }
-    const slug = (tenantId || initialBusinessId || 'default_business').trim();
-    setRecBusy(true);
-    try {
-      const res = await apiFetch('/api/auth/tenant/recovery/reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tenant_slug: slug,
-          email: recEmail.trim(),
-          otp: recOtp.trim(),
-          new_password: recPw,
-        }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setRecErr(d.detail || 'Invalid or expired recovery code.');
-        return;
-      }
-      setRecStep('done');
-      setRecMsg('Password updated and previous sessions ended. Please sign in with your new password.');
-    } catch {
-      setRecErr('Could not reset password. Please try again.');
-    } finally {
-      setRecBusy(false);
-    }
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -177,69 +97,34 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
           </p>
 
           {forgotMode ? (
-            <div className="vajra-portal-login-form">
-              {recErr && (
-                <div className="vajra-portal-login-alert" role="alert">
-                  <span className="alert-icon">⚠️</span>
-                  <span className="alert-text">{recErr}</span>
-                </div>
-              )}
-              {recMsg && (
-                <div role="status" style={{ padding: '0.75rem', borderRadius: 8, background: '#ecfdf5', color: '#065f46', fontSize: '0.85rem' }}>
-                  {recMsg}
-                </div>
-              )}
-
-              {recStep === 'request' && (
-                <form onSubmit={handleRecoveryRequest} className="vajra-portal-login-form">
-                  <div className="vajra-portal-field">
-                    <label htmlFor="rec-email">Registered Email</label>
-                    <input id="rec-email" type="email" required value={recEmail} onChange={(e) => setRecEmail(e.target.value)} placeholder="owner@business.com" disabled={recBusy} />
-                  </div>
-                  <button type="submit" className="vajra-portal-submit-btn" disabled={recBusy}>
-                    {recBusy ? 'Sending...' : 'Send Recovery Code'}
-                  </button>
-                </form>
-              )}
-
-              {recStep === 'reset' && (
-                <form onSubmit={handleRecoveryReset} className="vajra-portal-login-form">
-                  <div className="vajra-portal-field">
-                    <label htmlFor="rec-otp">Six-Digit Code</label>
-                    <input id="rec-otp" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required value={recOtp} onChange={(e) => setRecOtp(e.target.value)} disabled={recBusy} />
-                  </div>
-                  <div className="vajra-portal-field">
-                    <label htmlFor="rec-pw">New Password (min 12 characters)</label>
-                    <input id="rec-pw" type="password" minLength={12} maxLength={256} required value={recPw} onChange={(e) => setRecPw(e.target.value)} disabled={recBusy} />
-                  </div>
-                  <div className="vajra-portal-field">
-                    <label htmlFor="rec-confirm">Confirm Password</label>
-                    <input id="rec-confirm" type="password" minLength={12} maxLength={256} required value={recConfirm} onChange={(e) => setRecConfirm(e.target.value)} disabled={recBusy} />
-                  </div>
-                  <button type="submit" className="vajra-portal-submit-btn" disabled={recBusy}>
-                    {recBusy ? 'Resetting...' : 'Reset Password'}
-                  </button>
-                  <button type="button" className="advanced-toggle-btn" disabled={recBusy || recCooldown > 0} onClick={handleRecoveryRequest}>
-                    {recCooldown > 0 ? `Resend code in ${recCooldown}s` : 'Resend code'}
-                  </button>
-                </form>
-              )}
-
-              <button
-                type="button"
-                className="advanced-toggle-btn"
-                onClick={() => {
-                  setForgotMode(false);
-                  setRecStep('request');
-                  setRecErr('');
-                  setRecMsg('');
-                }}
-              >
-                Back to Sign In
-              </button>
-            </div>
+            <TenantRecoveryFlow
+              initialBusinessId={tenantId || initialBusinessId}
+              initialEmail={email}
+              onBackToSignIn={() => setForgotMode(false)}
+              onResetSuccess={(msg) => {
+                setForgotMode(false);
+                setResetNotice(msg);
+                setPassword('');
+              }}
+            />
           ) : (
             <>
+              {resetNotice && (
+                <div
+                  role="status"
+                  style={{
+                    padding: '0.75rem 0.9rem',
+                    borderRadius: '10px',
+                    background: '#ecfdf5',
+                    border: '1px solid #a7f3d0',
+                    color: '#065f46',
+                    fontSize: '0.85rem',
+                    marginBottom: '0.75rem',
+                  }}
+                >
+                  {resetNotice}
+                </div>
+              )}
               {authError && (
                 <div className="vajra-portal-login-alert" role="alert">
                   <span className="alert-icon">⚠️</span>
@@ -267,7 +152,20 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
                 </div>
 
                 <div className="vajra-portal-field">
-                  <label htmlFor="portal-password">Password</label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label htmlFor="portal-password">Password</label>
+                    <button
+                      type="button"
+                      className="advanced-toggle-btn"
+                      onClick={() => {
+                        setResetNotice('');
+                        setAuthError('');
+                        setForgotMode(true);
+                      }}
+                    >
+                      Forgot Password?
+                    </button>
+                  </div>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <input
                       id="portal-password"
@@ -285,26 +183,20 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
                       type="button"
                       className="advanced-toggle-btn"
                       onClick={() => setShowPw((v) => !v)}
+                      aria-label={showPw ? 'Hide password' : 'Show password'}
                     >
                       {showPw ? 'Hide' : 'Show'}
                     </button>
                   </div>
                 </div>
 
-                <div className="vajra-portal-advanced-toggle" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="vajra-portal-advanced-toggle">
                   <button
                     type="button"
                     className="advanced-toggle-btn"
                     onClick={() => setShowAdvanced((v) => !v)}
                   >
                     {showAdvanced ? '▴ Hide location settings' : '▾ Specific branch / business ID'}
-                  </button>
-                  <button
-                    type="button"
-                    className="advanced-toggle-btn"
-                    onClick={() => setForgotMode(true)}
-                  >
-                    Forgot Password?
                   </button>
                 </div>
 

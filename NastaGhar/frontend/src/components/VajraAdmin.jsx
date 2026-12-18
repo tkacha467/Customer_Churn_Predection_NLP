@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch } from '../lib/api';
+import { useSessionGuard } from '../lib/useSessionGuard';
+import { SessionExpirationModal } from './common/SessionExpirationModal';
 import { applyPlatformAdminBranding, PLATFORM_FAVICON_URL } from '../lib/browserBranding';
 import AdminRecovery from './admin/AdminRecovery';
 import AdminTemplateStudio from './admin/AdminTemplateStudio';
@@ -104,20 +106,30 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   const [stagedLogoFile, setStagedLogoFile] = useState(null);
 
   // Check auth session without triggering browser 401 console errors on signed-out load
-  const verifySession = useCallback(async () => {
-    setIsCheckingSession(true);
+  const verifySession = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setIsCheckingSession(true);
+    }
     try {
       const res = await apiFetch('/api/auth/session-status?scope=admin');
       if (res.ok) {
         const data = await res.json();
-        setAuthSession(data?.authenticated ? data : null);
+        const isOk = Boolean(data?.authenticated);
+        setAuthSession(isOk ? data : null);
+        return isOk;
       } else {
         setAuthSession(null);
+        return false;
       }
     } catch {
-      setAuthSession(null);
+      if (!silent) {
+        setAuthSession(null);
+      }
+      return false;
     } finally {
-      setIsCheckingSession(false);
+      if (!silent) {
+        setIsCheckingSession(false);
+      }
     }
   }, []);
 
@@ -206,7 +218,30 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
     setAuthSession(null);
     setTenants([]);
     setRemovedTenants([]);
+    adminNotifyLogout();
   };
+
+  const handleAdminSessionExpired = useCallback((msg) => {
+    setAuthSession(null);
+    setTenants([]);
+    setRemovedTenants([]);
+    setLoginError(msg || 'Your session has expired. Please sign in again.');
+  }, []);
+
+  const {
+    showWarning: showAdminWarning,
+    remainingSeconds: adminRemainingSeconds,
+    isExtending: isAdminExtending,
+    warningError: adminWarningError,
+    staySignedIn: adminStaySignedIn,
+    notifyLogout: adminNotifyLogout,
+  } = useSessionGuard({
+    scope: 'admin',
+    isAuthenticated: Boolean(authSession?.user?.is_platform_admin),
+    sessionPolicy: authSession?.session || null,
+    onValidateServerSession: verifySession,
+    onSessionExpired: handleAdminSessionExpired,
+  });
 
   // Handle Soft-Delete (Remove Account) for suspended tenant
   const handleConfirmRemoveTenant = async (e) => {
@@ -2048,6 +2083,14 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
           </div>
         </div>
       )}
+      <SessionExpirationModal
+        isOpen={showAdminWarning}
+        remainingSeconds={adminRemainingSeconds}
+        isExtending={isAdminExtending}
+        error={adminWarningError}
+        onStaySignedIn={adminStaySignedIn}
+        onSignOut={handleLogout}
+      />
     </div>
   );
 }

@@ -349,6 +349,37 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def enforce_protected_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    has_auth = (
+        "nasta_owner_session" in request.cookies
+        or "nasta_admin_session" in request.cookies
+        or request.headers.get("authorization", "").startswith("Bearer ")
+    )
+    is_protected_path = (
+        path.startswith("/api/auth/")
+        or path.startswith("/api/platform/")
+        or path.startswith("/api/security/")
+        or path.startswith("/api/reviews/private-tickets")
+        or (path.startswith("/api/businesses/") and not path.startswith("/api/public/"))
+    )
+    is_public_path = (
+        path.startswith("/api/public/")
+        or "/shared-profile/logo" in path
+        or "/shared-profile/cover" in path
+    )
+    if not is_public_path and (has_auth or is_protected_path):
+        if not path.startswith("/api/auth/admin/recovery/"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+        elif "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+
 @app.exception_handler(HTTPException)
 async def custom_http_exception_handler(request: Request, exc: HTTPException):
     """

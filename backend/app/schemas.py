@@ -257,11 +257,23 @@ class TenantInfo(BaseModel):
     role: str
     slug: Optional[str] = None
 
+class SessionPolicyInfo(BaseModel):
+    scope: Literal["owner", "admin"]
+    inactivity_timeout_seconds: int
+    absolute_lifetime_seconds: int
+    warning_seconds: int
+    last_activity_at: float
+    inactivity_expires_at: float
+    absolute_expires_at: float
+    server_time: float
+
+
 class AuthSessionResponse(BaseModel):
     authenticated: bool
     user: Optional[UserResponse] = None
     active_tenant: Optional[TenantInfo] = None
     available_tenants: List[TenantInfo] = Field(default_factory=list)
+    session: Optional[SessionPolicyInfo] = None
 
 class SwitchTenantRequest(BaseModel):
     tenant_id: str = Field(..., min_length=1, max_length=100)
