@@ -122,7 +122,7 @@ def test_all_email_templates_render_html_and_escape_xss():
     assert "Current Subscription Expiry" in renewal_html
     assert "Renewed Service Period" in renewal_html
     assert "Next Renewal Date" in renewal_html
-    assert "TEST EMAIL" in renewal_html
+    assert "Staging Test" in renewal_html
 
 
 def test_pdf_receipt_generation_and_pending_guard():

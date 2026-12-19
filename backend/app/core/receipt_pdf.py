@@ -1,11 +1,11 @@
-"""Server-side A4 PDF payment receipt generator for VAJRA Techworks (ReportLab)."""
+"""VAJRA Techworks — Minimalist Commercial A4 PDF Payment Receipt Generator (V2)."""
 
 from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
-from typing import Iterable, Optional
+from typing import Iterable
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -15,18 +15,15 @@ from reportlab.pdfgen import canvas
 
 from backend.app.core.brand_assets import get_vajra_logo_png
 
-DEEP_EMERALD = colors.HexColor("#174D3A")
-MUTED_GOLD = colors.HexColor("#C6A66B")
-VAJRA_PURPLE = colors.HexColor("#7E14FF")
-FOREST_CHARCOAL = colors.HexColor("#26352D")
-MUTED_GREY_GREEN = colors.HexColor("#718078")
-WARM_IVORY = colors.HexColor("#F5F3EC")
-SUBTLE_BORDER = colors.HexColor("#E3E8E3")
-SUCCESS_BG = colors.HexColor("#E8F5EE")
-SUCCESS_TEXT = colors.HexColor("#1D7A4D")
-TEST_BG = colors.HexColor("#FEF7E6")
-TEST_BORDER = colors.HexColor("#F9DF9C")
-TEST_TEXT = colors.HexColor("#945B09")
+INK = colors.HexColor("#181A18")
+BODY = colors.HexColor("#4A4F4A")
+MUTED = colors.HexColor("#737873")
+RULE = colors.HexColor("#E2E3DE")
+EMERALD = colors.HexColor("#174D3A")
+GOLD = colors.HexColor("#B89758")
+TEST_INK = colors.HexColor("#8A5A14")
+TEST_BG = colors.HexColor("#FDF8EE")
+TEST_BORDER = colors.HexColor("#EFE0BE")
 
 SUPPORT_EMAIL = "vajra.techworks@gmail.com"
 OFFICIAL_WEBSITE = "https://vajra-tech.in"
@@ -75,9 +72,9 @@ def generate_payment_receipt_pdf(
     is_test: bool = False,
 ) -> bytes:
     """
-    Generate an A4 PDF payment receipt from an immutable payment snapshot.
+    Generate a clean, print-friendly A4 PDF payment receipt from an immutable snapshot.
 
-    Refuses to generate a receipt for pending, failed, or unconfirmed payments.
+    Refuses to generate confirmed receipts for pending, failed, or unconfirmed payments.
     """
     norm_status = (payment_status or "").strip().lower()
     if norm_status not in ("paid", "manual_confirmed"):
@@ -88,202 +85,172 @@ def generate_payment_receipt_pdf(
     buf = BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     width, height = A4
-    margin_x = 18 * mm
-    content_w = width - 2 * margin_x
+    mx = 22 * mm
+    cw = width - 2 * mx
 
-    # Top branded emerald band
-    header_h = 34 * mm
-    c.setFillColor(DEEP_EMERALD)
-    c.rect(0, height - header_h, width, header_h, stroke=0, fill=1)
+    y = height - 22 * mm
 
-    # Gold hairline below header
-    c.setFillColor(MUTED_GOLD)
-    c.rect(0, height - header_h - 1.6 * mm, width, 1.6 * mm, stroke=0, fill=1)
-
-    # Official VAJRA PNG logo
-    logo_bytes = get_vajra_logo_png(128)
-    c.drawImage(
-        ImageReader(BytesIO(logo_bytes)),
-        margin_x,
-        height - 25 * mm,
-        width=16 * mm,
-        height=16 * mm,
-        mask="auto",
-    )
-
-    c.setFillColor(colors.white)
-    c.setFont("Helvetica-Bold", 17)
-    c.drawString(margin_x + 20 * mm, height - 15.5 * mm, "VAJRA Techworks")
-    c.setFillColor(colors.HexColor("#DCE5DD"))
-    c.setFont("Helvetica", 9.5)
-    c.drawString(margin_x + 20 * mm, height - 21 * mm, "Enterprise Customer Experience & Digital Presence")
-
-    # Right header title
-    c.setFillColor(MUTED_GOLD)
-    c.setFont("Helvetica-Bold", 13)
-    c.drawRightString(width - margin_x, height - 15.5 * mm, "PAYMENT RECEIPT")
-    c.setFillColor(colors.white)
-    c.setFont("Helvetica", 9.5)
-    c.drawRightString(width - margin_x, height - 21 * mm, receipt_number)
-
-    y = height - header_h - 12 * mm
-
-    # Optional test watermark banner
+    # Optional subtle test banner (staging / QA only)
     if is_test:
         c.setFillColor(TEST_BG)
         c.setStrokeColor(TEST_BORDER)
-        c.roundRect(margin_x, y - 9 * mm, content_w, 10 * mm, 2 * mm, stroke=1, fill=1)
-        c.setFillColor(TEST_TEXT)
-        c.setFont("Helvetica-Bold", 9.5)
-        c.drawCentredString(width / 2, y - 5.5 * mm, "TEST — NOT A REAL PAYMENT (STAGING / QA DOCUMENT)")
+        c.setLineWidth(0.6)
+        c.rect(mx, y - 7 * mm, cw, 8 * mm, stroke=1, fill=1)
+        c.setFillColor(TEST_INK)
+        c.setFont("Helvetica-Bold", 7.8)
+        c.drawCentredString(width / 2, y - 4.3 * mm, "TEST DOCUMENT  —  NOT A REAL PAYMENT  (STAGING / QA)")
         y -= 16 * mm
 
-    # Status pill + Receipt summary row
-    c.setFillColor(SUCCESS_BG)
-    c.setStrokeColor(colors.HexColor("#BFE4CE"))
-    c.roundRect(margin_x, y - 7 * mm, 44 * mm, 8 * mm, 4 * mm, stroke=1, fill=1)
-    c.setFillColor(SUCCESS_TEXT)
-    c.setFont("Helvetica-Bold", 8.5)
-    status_label = "PAID & CONFIRMED" if norm_status == "paid" else "MANUALLY CONFIRMED"
-    c.drawCentredString(margin_x + 22 * mm, y - 4.2 * mm, status_label)
+    # Minimal white header row: Brand left, Receipt title right
+    logo_bytes = get_vajra_logo_png(128)
+    c.drawImage(
+        ImageReader(BytesIO(logo_bytes)),
+        mx,
+        y - 10 * mm,
+        width=11 * mm,
+        height=11 * mm,
+        mask="auto",
+    )
+    c.setFillColor(INK)
+    c.setFont("Helvetica-Bold", 14.5)
+    c.drawString(mx + 14.5 * mm, y - 4.8 * mm, "VAJRA Techworks")
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica", 8.5)
+    c.drawString(mx + 14.5 * mm, y - 9.2 * mm, "vajra-tech.in")
 
-    c.setFillColor(MUTED_GREY_GREEN)
-    c.setFont("Helvetica", 9)
-    c.drawRightString(width - margin_x, y - 4 * mm, f"Issued: {payment_date}")
-    y -= 15 * mm
+    c.setFillColor(INK)
+    c.setFont("Helvetica-Bold", 16)
+    c.drawRightString(width - mx, y - 4.2 * mm, "Payment Receipt")
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica", 8.8)
+    c.drawRightString(width - mx, y - 9.2 * mm, receipt_number)
 
-    # Two-column Customer / Payment info card
-    card_h = 34 * mm
-    c.setFillColor(WARM_IVORY)
-    c.setStrokeColor(SUBTLE_BORDER)
-    c.roundRect(margin_x, y - card_h, content_w, card_h, 2.5 * mm, stroke=1, fill=1)
+    y -= 18 * mm
+    # Crisp emerald primary rule + delicate gold accent
+    c.setStrokeColor(EMERALD)
+    c.setLineWidth(1.2)
+    c.line(mx, y, width - mx, y)
+    c.setStrokeColor(GOLD)
+    c.setLineWidth(0.5)
+    c.line(mx, y - 1.2 * mm, mx + 26 * mm, y - 1.2 * mm)
 
-    col_mid = margin_x + content_w / 2 + 4 * mm
-    # Left column: Billed To
-    c.setFillColor(MUTED_GREY_GREEN)
-    c.setFont("Helvetica-Bold", 8)
-    c.drawString(margin_x + 5 * mm, y - 7 * mm, "RECEIVED FROM")
-    c.setFillColor(FOREST_CHARCOAL)
+    y -= 13 * mm
+
+    # Clean borderless 2-column metadata grid
+    col2_x = mx + cw * 0.54
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica-Bold", 7.5)
+    c.drawString(mx, y, "BILLED TO")
+    c.drawString(col2_x, y, "PAYMENT SUMMARY")
+
+    y -= 6.5 * mm
+    c.setFillColor(INK)
     c.setFont("Helvetica-Bold", 11)
-    c.drawString(margin_x + 5 * mm, y - 13 * mm, (business_name or "Customer")[:42])
-    c.setFont("Helvetica", 9.5)
-    c.drawString(margin_x + 5 * mm, y - 19 * mm, (customer_name or "")[:45])
-    c.setFillColor(MUTED_GREY_GREEN)
-    c.setFont("Helvetica", 9)
-    c.drawString(margin_x + 5 * mm, y - 24.5 * mm, (customer_email or "")[:50])
+    c.drawString(mx, y, (business_name or "Customer")[:42])
+    c.setFont("Helvetica", 9.2)
+    c.drawString(col2_x, y, f"Payment Date:  {payment_date}")
 
-    # Right column: Payment Info
-    c.setFillColor(MUTED_GREY_GREEN)
-    c.setFont("Helvetica-Bold", 8)
-    c.drawString(col_mid, y - 7 * mm, "PAYMENT DETAILS")
-    c.setFillColor(FOREST_CHARCOAL)
-    c.setFont("Helvetica", 9.5)
-    c.drawString(col_mid, y - 13 * mm, f"Receipt No: {receipt_number}")
-    c.drawString(col_mid, y - 19 * mm, f"Payment Date: {payment_date}")
-    c.drawString(col_mid, y - 24.5 * mm, f"Reference: {(payment_reference or 'Confirmed via Platform Admin')[:36]}")
+    y -= 5.8 * mm
+    c.setFillColor(BODY)
+    c.setFont("Helvetica", 9.2)
+    c.drawString(mx, y, (customer_name or "")[:44])
+    c.drawString(col2_x, y, f"Reference:  {(payment_reference or 'Confirmed via Admin')[:34]}")
 
-    y -= card_h + 10 * mm
+    y -= 5.4 * mm
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica", 8.8)
+    c.drawString(mx, y, (customer_email or "")[:48])
+    c.setFillColor(EMERALD)
+    c.setFont("Helvetica-Bold", 8.8)
+    status_label = "Paid & Confirmed" if norm_status == "paid" else "Manually Confirmed"
+    c.drawString(col2_x, y, f"Status:  {status_label}")
 
-    # Subscription Details Table Header
-    c.setFillColor(DEEP_EMERALD)
-    c.rect(margin_x, y - 9 * mm, content_w, 9 * mm, stroke=0, fill=1)
-    c.setFillColor(colors.white)
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(margin_x + 4 * mm, y - 6 * mm, "SUBSCRIPTION ITEM")
-    c.drawString(margin_x + 92 * mm, y - 6 * mm, "PERIOD & DURATION")
-    c.drawRightString(width - margin_x - 4 * mm, y - 6 * mm, "AMOUNT")
-    y -= 9 * mm
+    y -= 16 * mm
 
-    # Line item row
+    # Itemized financial table (hairline rules only)
+    c.setStrokeColor(INK)
+    c.setLineWidth(0.9)
+    c.line(mx, y, width - mx, y)
+    y -= 5.5 * mm
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica-Bold", 7.5)
+    c.drawString(mx, y, "DESCRIPTION")
+    c.drawString(mx + cw * 0.46, y, "SERVICE PERIOD")
+    c.drawRightString(width - mx, y, "AMOUNT")
+    y -= 3.5 * mm
+    c.setStrokeColor(RULE)
+    c.setLineWidth(0.6)
+    c.line(mx, y, width - mx, y)
+
+    y -= 8 * mm
     products_str = ", ".join(purchased_products) or "VAJRA Subscription"
-    row_h = 22 * mm
-    c.setFillColor(colors.white)
-    c.setStrokeColor(SUBTLE_BORDER)
-    c.rect(margin_x, y - row_h, content_w, row_h, stroke=1, fill=1)
-
-    c.setFillColor(FOREST_CHARCOAL)
+    c.setFillColor(INK)
     c.setFont("Helvetica-Bold", 10)
-    c.drawString(margin_x + 4 * mm, y - 7.5 * mm, plan_name)
-    c.setFillColor(MUTED_GREY_GREEN)
-    c.setFont("Helvetica", 8.5)
-    c.drawString(margin_x + 4 * mm, y - 13 * mm, products_str[:52])
-
-    c.setFillColor(FOREST_CHARCOAL)
-    c.setFont("Helvetica", 9)
-    c.drawString(margin_x + 92 * mm, y - 7.5 * mm, duration_label)
-    c.setFillColor(MUTED_GREY_GREEN)
-    c.setFont("Helvetica", 8.5)
-    c.drawString(margin_x + 92 * mm, y - 13 * mm, f"{start_date}  to  {expiry_date}")
-
-    c.setFillColor(FOREST_CHARCOAL)
+    c.drawString(mx, y, plan_name)
+    c.setFillColor(INK)
+    c.setFont("Helvetica", 9.2)
+    c.drawString(mx + cw * 0.46, y, duration_label)
     c.setFont("Helvetica-Bold", 10)
-    c.drawRightString(width - margin_x - 4 * mm, y - 9 * mm, format_indian_amount(base_price, currency))
-    y -= row_h + 6 * mm
+    c.drawRightString(width - mx, y, format_indian_amount(base_price, currency))
 
-    # Totals block (right-aligned)
-    totals_x = width - margin_x - 78 * mm
-    totals_w = 78 * mm
+    y -= 5.5 * mm
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica", 8.2)
+    c.drawString(mx, y, products_str)
+    c.drawString(mx + cw * 0.46, y, f"{start_date} – {expiry_date}")
 
-    c.setFont("Helvetica", 9.5)
-    c.setFillColor(MUTED_GREY_GREEN)
-    c.drawString(totals_x, y - 4 * mm, "Original Plan Price")
-    c.setFillColor(FOREST_CHARCOAL)
-    c.drawRightString(width - margin_x - 4 * mm, y - 4 * mm, format_indian_amount(base_price, currency))
-    y -= 7 * mm
+    y -= 8 * mm
+    c.setStrokeColor(RULE)
+    c.setLineWidth(0.6)
+    c.line(mx, y, width - mx, y)
+
+    # Right-aligned totals ledger
+    totals_label_x = mx + cw * 0.56
+    y -= 8 * mm
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica", 9.2)
+    c.drawString(totals_label_x, y, "Subtotal")
+    c.setFillColor(INK)
+    c.drawRightString(width - mx, y, format_indian_amount(base_price, currency))
 
     if discount_amount and float(discount_amount) > 0:
-        c.setFillColor(MUTED_GREY_GREEN)
-        c.drawString(totals_x, y - 4 * mm, "Discount")
-        c.setFillColor(SUCCESS_TEXT)
-        c.drawRightString(width - margin_x - 4 * mm, y - 4 * mm, f"- {format_indian_amount(discount_amount, currency)}")
-        y -= 7 * mm
+        y -= 6.5 * mm
+        c.setFillColor(MUTED)
+        c.drawString(totals_label_x, y, "Discount")
+        c.setFillColor(EMERALD)
+        c.drawRightString(width - mx, y, f"- {format_indian_amount(discount_amount, currency)}")
 
-    # Highlighted Final Paid box
-    c.setFillColor(DEEP_EMERALD)
-    c.roundRect(totals_x - 3 * mm, y - 12 * mm, totals_w + 3 * mm, 12 * mm, 2 * mm, stroke=0, fill=1)
-    c.setFillColor(MUTED_GOLD)
-    c.setFont("Helvetica-Bold", 9.5)
-    c.drawString(totals_x, y - 7.5 * mm, "TOTAL PAID")
-    c.setFillColor(colors.white)
-    c.setFont("Helvetica-Bold", 11)
-    c.drawRightString(width - margin_x - 4 * mm, y - 7.5 * mm, format_indian_amount(final_amount, currency))
-    y -= 24 * mm
-
-    # Accent notice line
-    c.setStrokeColor(MUTED_GOLD)
-    c.setLineWidth(0.8)
-    c.line(margin_x, y, margin_x + content_w, y)
-    y -= 8 * mm
-
-    c.setFillColor(FOREST_CHARCOAL)
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(margin_x, y, "Important Notice")
     y -= 5.5 * mm
-    c.setFillColor(MUTED_GREY_GREEN)
-    c.setFont("Helvetica", 8.5)
-    c.drawString(margin_x, y, "This is a payment receipt, not a GST tax invoice.")
+    c.setStrokeColor(INK)
+    c.setLineWidth(0.9)
+    c.line(totals_label_x, y, width - mx, y)
+
+    y -= 7.5 * mm
+    c.setFillColor(INK)
+    c.setFont("Helvetica-Bold", 10.5)
+    c.drawString(totals_label_x, y, "Total paid")
+    c.setFillColor(EMERALD)
+    c.setFont("Helvetica-Bold", 11.5)
+    c.drawRightString(width - mx, y, format_indian_amount(final_amount, currency))
+
+    # Subtle legal disclaimer
+    y -= 24 * mm
+    c.setFillColor(MUTED)
+    c.setFont("Helvetica", 8.3)
+    c.drawString(mx, y, "This is a payment receipt, not a GST tax invoice.")
     y -= 4.5 * mm
-    c.drawString(margin_x, y, "Please retain this document for your accounting records. It confirms receipt of the subscription payment stated above.")
+    c.drawString(mx, y, "Retain this receipt for your records. It confirms receipt of the subscription payment stated above.")
 
-    # Footer
-    footer_y = 18 * mm
-    c.setStrokeColor(SUBTLE_BORDER)
+    # Minimal footer
+    fy = 20 * mm
+    c.setStrokeColor(RULE)
     c.setLineWidth(0.6)
-    c.line(margin_x, footer_y + 7 * mm, width - margin_x, footer_y + 7 * mm)
+    c.line(mx, fy + 6 * mm, width - mx, fy + 6 * mm)
 
-    c.setFillColor(FOREST_CHARCOAL)
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawString(margin_x, footer_y + 1.5 * mm, "VAJRA Techworks")
-    c.setFillColor(MUTED_GREY_GREEN)
+    c.setFillColor(MUTED)
     c.setFont("Helvetica", 8)
-    c.drawString(margin_x, footer_y - 3.5 * mm, f"Support: {SUPPORT_EMAIL}  |  Website: {OFFICIAL_WEBSITE}")
-
-    year = datetime.now().year
-    c.drawRightString(width - margin_x, footer_y - 3.5 * mm, f"© {year} VAJRA Techworks")
-
-    # Purple subtle corner accent bar
-    c.setFillColor(VAJRA_PURPLE)
-    c.rect(0, 0, width, 2.2 * mm, stroke=0, fill=1)
+    c.drawString(mx, fy, f"Support: {SUPPORT_EMAIL}   ·   Website: {OFFICIAL_WEBSITE}")
+    c.drawRightString(width - mx, fy, f"© {datetime.now().year} VAJRA Techworks")
 
     c.showPage()
     c.save()
