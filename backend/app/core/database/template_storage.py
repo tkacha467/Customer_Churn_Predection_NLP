@@ -617,9 +617,9 @@ class TemplateRepository:
             "tagline": s_branding.get("tagline", ""),
         }
         eff_url = (
-            s_cfg.get("google_review_url")
+            t_dict.get("review_url")
+            or s_cfg.get("google_review_url")
             or biz_cfg.get("google_review_url")
-            or t_dict.get("review_url")
             or (
                 "https://search.google.com/local/writereview?placeid=ChIJZeK7NwDLWTkR1pOxt51jLro"
                 if t_dict["id"] in ("default_business", "nasta_ghar")
