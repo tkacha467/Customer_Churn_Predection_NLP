@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import JSONResponse
 
 from backend.app.api.dependencies import (
     canonical_tenant_id,
@@ -15,6 +16,7 @@ from backend.app.api.dependencies import (
 )
 from backend.app.api.document_storage import DocumentStorageService, get_document_storage
 from backend.app.api.tenant_service import (
+    TenantProvisioningError,
     build_tenant_appearance_response,
     change_tenant_entitlements,
     change_tenant_status,
@@ -44,7 +46,10 @@ async def onboard_tenant(
     req: TenantOnboardingRequest,
     _: TenantContext = Depends(require_platform_admin),
 ):
-    return onboard_new_tenant(req)
+    try:
+        return onboard_new_tenant(req)
+    except TenantProvisioningError as exc:
+        return JSONResponse(status_code=exc.status_code, content=exc.to_dict())
 
 
 @router.get("/tenants/by-slug/{slug}")
@@ -340,6 +345,9 @@ async def renew_tenant_subscription_route(
         duration_days=payload.get("duration_days"),
         payment_status=payload.get("payment_status", "paid"),
         action=payload.get("action", "renewed"),
+        currency=payload.get("currency", "INR"),
+        discount_amount=float(payload.get("discount_amount") or 0.0),
+        payment_reference=payload.get("payment_reference") or "",
     )
     process_pending_outbox(store, limit=5)
     return {"status": "ok", "subscription": sub}

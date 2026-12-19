@@ -205,7 +205,10 @@ def render_subscription_lifecycle_email(
         "expired": "Subscription Expired",
         "renewed": "Subscription Renewed",
         "upgraded": "Subscription Plan Upgraded",
+        "downgraded": "Subscription Plan Downgraded",
         "suspended": "Business Account Suspended",
+        "restored": "Business Account Restored",
+        "removed": "Business Account Removed",
     }
     title = titles.get(notification_type, "Subscription Update")
     subject = f"VAJRA — {title} ({business_name})"
@@ -229,5 +232,153 @@ def render_subscription_lifecycle_email(
         f"Activation Date: {activation_date}\n"
         f"Expiry Date: {expiry_date}\n\n"
         f"Client Login: {login_url}\nSupport: {SUPPORT_EMAIL}\n"
+    )
+    return subject, body_text, body_html
+
+
+def render_payment_receipt_email(
+    *,
+    owner_name: str,
+    business_name: str,
+    receipt_number: str,
+    payment_reference: str,
+    payment_status: str,
+    payment_date: str,
+    purchased_products: Iterable[str],
+    plan_name: str,
+    duration_label: str,
+    activation_date: str,
+    expiry_date: str,
+    currency: str,
+    base_price: float,
+    discount_amount: float,
+    final_amount: float,
+    login_url: str,
+) -> tuple[str, str, str]:
+    subject = f"VAJRA — Payment Receipt {receipt_number} ({business_name})"
+    products_str = ", ".join(purchased_products) or "Review Management System"
+    ref_display = payment_reference or "Confirmed via Platform Admin"
+    discount_row = (
+        f"<tr><td><strong>Discount</strong></td><td>- {_esc(currency)} {discount_amount:,.2f}</td></tr>"
+        if discount_amount > 0
+        else ""
+    )
+    body_html = _wrap_html(
+        subject,
+        f"""
+        <h2 style="margin:0 0 8px;font-size:20px;color:#0f172a;">Payment Receipt</h2>
+        <p style="margin:0 0 16px;font-size:12px;color:#64748b;">Confirmation of payment received &mdash; <strong>Not a GST Tax Invoice</strong>.</p>
+        <p style="margin:0 0 16px;line-height:1.6;">Hello {_esc(owner_name)}, thank you for your confirmed payment for <strong>{_esc(business_name)}</strong>.</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:18px;font-size:14px;">
+          <tr><td><strong>Receipt Reference</strong></td><td><code>{_esc(receipt_number)}</code></td></tr>
+          <tr><td><strong>Payment Date</strong></td><td>{_esc(payment_date)}</td></tr>
+          <tr><td><strong>Payment Status</strong></td><td>{_esc(payment_status.replace('_', ' ').title())}</td></tr>
+          <tr><td><strong>Payment Reference</strong></td><td>{_esc(ref_display)}</td></tr>
+          <tr><td><strong>Products</strong></td><td>{_esc(products_str)}</td></tr>
+          <tr><td><strong>Subscription Plan</strong></td><td>{_esc(plan_name)}</td></tr>
+          <tr><td><strong>Duration</strong></td><td>{_esc(duration_label)}</td></tr>
+          <tr><td><strong>Start Date</strong></td><td>{_esc(activation_date)}</td></tr>
+          <tr><td><strong>Expiry Date</strong></td><td>{_esc(expiry_date)}</td></tr>
+          <tr><td><strong>Plan Price</strong></td><td>{_esc(currency)} {base_price:,.2f}</td></tr>
+          {discount_row}
+          <tr><td><strong>Total Paid</strong></td><td><strong>{_esc(currency)} {final_amount:,.2f}</strong></td></tr>
+        </table>
+        <p style="margin:0 0 8px;font-size:13px;">Client Dashboard: <a href="{_esc(login_url)}" style="color:#0284c7;">{_esc(login_url)}</a></p>
+        <p style="margin:0;font-size:12px;color:#64748b;">Questions about this receipt? Contact <a href="mailto:{SUPPORT_EMAIL}" style="color:#0284c7;">{SUPPORT_EMAIL}</a>.</p>
+        """,
+    )
+    body_text = (
+        f"VAJRA Payment Receipt (Not a GST Tax Invoice)\n"
+        f"Receipt Reference: {receipt_number}\n"
+        f"Business: {business_name}\n"
+        f"Payment Date: {payment_date}\n"
+        f"Payment Status: {payment_status}\n"
+        f"Payment Reference: {ref_display}\n"
+        f"Products: {products_str}\n"
+        f"Plan: {plan_name} ({duration_label})\n"
+        f"Period: {activation_date} to {expiry_date}\n"
+        f"Plan Price: {currency} {base_price:,.2f}\n"
+        f"Discount: {currency} {discount_amount:,.2f}\n"
+        f"Total Paid: {currency} {final_amount:,.2f}\n\n"
+        f"Client Dashboard: {login_url}\nSupport: {SUPPORT_EMAIL}\n"
+    )
+    return subject, body_text, body_html
+
+
+def render_entitlement_change_email(
+    *,
+    business_name: str,
+    previous_products: Iterable[str],
+    new_products: Iterable[str],
+    login_url: str,
+) -> tuple[str, str, str]:
+    prev_str = ", ".join(previous_products) or "None"
+    new_str = ", ".join(new_products) or "None"
+    subject = f"VAJRA — Product Access Updated ({business_name})"
+    body_html = _wrap_html(
+        subject,
+        f"""
+        <h2 style="margin:0 0 12px;font-size:20px;color:#0f172a;">Product Access Updated</h2>
+        <p style="margin:0 0 16px;line-height:1.6;">The authorized VAJRA modules for <strong>{_esc(business_name)}</strong> have been updated.</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:18px;font-size:14px;">
+          <tr><td><strong>Previous Access</strong></td><td>{_esc(prev_str)}</td></tr>
+          <tr><td><strong>Current Access</strong></td><td><strong>{_esc(new_str)}</strong></td></tr>
+        </table>
+        <p style="margin:0 0 8px;font-size:13px;">Sign in to view your updated dashboard: <a href="{_esc(login_url)}" style="color:#0284c7;">{_esc(login_url)}</a></p>
+        <p style="margin:0;font-size:12px;color:#64748b;">Support: <a href="mailto:{SUPPORT_EMAIL}" style="color:#0284c7;">{SUPPORT_EMAIL}</a></p>
+        """,
+    )
+    body_text = (
+        f"Product Access Updated — {business_name}\n"
+        f"Previous Access: {prev_str}\n"
+        f"Current Access: {new_str}\n\n"
+        f"Client Dashboard: {login_url}\nSupport: {SUPPORT_EMAIL}\n"
+    )
+    return subject, body_text, body_html
+
+
+def render_account_status_email(
+    *,
+    business_name: str,
+    event_status: str,
+    login_url: str,
+) -> tuple[str, str, str]:
+    status_meta = {
+        "suspended": (
+            "Business Account Suspended",
+            "Your VAJRA business account has been temporarily suspended. Owner logins and public links are paused until reactivated.",
+        ),
+        "restored": (
+            "Business Account Restored",
+            "Your VAJRA business account has been restored in suspended status. Contact VAJRA Support when you are ready for reactivation.",
+        ),
+        "reactivated": (
+            "Business Account Reactivated",
+            "Your VAJRA business account is active again. Your Owner Portal and authorized public links are now accessible.",
+        ),
+        "removed": (
+            "Business Account Removed",
+            "Your VAJRA business account has been removed from active operations. Historical records are preserved safely for audit and potential restoration.",
+        ),
+    }
+    title, detail = status_meta.get(
+        event_status,
+        ("Account Status Updated", f"Your VAJRA business account status is now '{event_status}'."),
+    )
+    subject = f"VAJRA — {title} ({business_name})"
+    body_html = _wrap_html(
+        subject,
+        f"""
+        <h2 style="margin:0 0 12px;font-size:20px;color:#0f172a;">{_esc(title)}</h2>
+        <p style="margin:0 0 12px;line-height:1.6;">Account: <strong>{_esc(business_name)}</strong></p>
+        <p style="margin:0 0 16px;line-height:1.6;">{_esc(detail)}</p>
+        <p style="margin:0 0 8px;font-size:13px;">Client Portal: <a href="{_esc(login_url)}" style="color:#0284c7;">{_esc(login_url)}</a></p>
+        <p style="margin:0;font-size:12px;color:#64748b;">Questions? Contact <a href="mailto:{SUPPORT_EMAIL}" style="color:#0284c7;">{SUPPORT_EMAIL}</a>.</p>
+        """,
+    )
+    body_text = (
+        f"{title} — {business_name}\n\n"
+        f"{detail}\n\n"
+        f"Client Portal: {login_url}\nSupport: {SUPPORT_EMAIL}\n"
     )
     return subject, body_text, body_html

@@ -341,12 +341,32 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
             expires_at REAL NOT NULL,
             renewal_due_at REAL NOT NULL,
             duration_days INTEGER DEFAULT NULL,
+            currency TEXT DEFAULT 'INR',
+            base_price REAL DEFAULT NULL,
+            discount_amount REAL DEFAULT 0,
+            final_amount REAL DEFAULT NULL,
+            payment_reference TEXT DEFAULT '',
+            receipt_number TEXT DEFAULT '',
+            payment_date REAL DEFAULT NULL,
             created_at REAL NOT NULL,
             updated_at REAL NOT NULL
         )
         """
     )
     db.execute("CREATE INDEX IF NOT EXISTS idx_subscriptions_tenant_status ON subscriptions(tenant_id, status, expires_at)")
+    for stmt in (
+        "ALTER TABLE subscriptions ADD COLUMN currency TEXT DEFAULT 'INR'",
+        "ALTER TABLE subscriptions ADD COLUMN base_price REAL DEFAULT NULL",
+        "ALTER TABLE subscriptions ADD COLUMN discount_amount REAL DEFAULT 0",
+        "ALTER TABLE subscriptions ADD COLUMN final_amount REAL DEFAULT NULL",
+        "ALTER TABLE subscriptions ADD COLUMN payment_reference TEXT DEFAULT ''",
+        "ALTER TABLE subscriptions ADD COLUMN receipt_number TEXT DEFAULT ''",
+        "ALTER TABLE subscriptions ADD COLUMN payment_date REAL DEFAULT NULL",
+    ):
+        try:
+            db.execute(stmt)
+        except sqlite3.OperationalError:
+            pass
 
     db.execute(
         """

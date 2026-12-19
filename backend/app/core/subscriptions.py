@@ -95,6 +95,9 @@ def create_subscription_in_tx(
     payment_status: str = "paid",
     activated_at: Optional[float] = None,
     duration_days: Optional[int] = None,
+    currency: str = "INR",
+    discount_amount: float = 0.0,
+    payment_reference: str = "",
 ) -> Dict[str, Any]:
     norm_plan = (plan_code or "starter").strip().lower()
     if norm_plan not in COMMERCIAL_PLANS:
@@ -102,38 +105,87 @@ def create_subscription_in_tx(
     if payment_status not in ("paid", "pending", "manual_confirmed"):
         raise ValueError(f"Invalid payment_status '{payment_status}'.")
 
+    plan_price = float(COMMERCIAL_PLANS[norm_plan]["price_inr"])
+    norm_currency = (currency or "INR").strip().upper() or "INR"
+    disc = round(float(discount_amount or 0.0), 2)
+    if disc < 0 or disc > plan_price:
+        raise ValueError(f"Discount must be between 0 and {plan_price:.2f} {norm_currency}.")
+    final_amount = round(plan_price - disc, 2)
+    clean_ref = (payment_reference or "").strip()
+
     dates = calculate_subscription_dates(
         activated_at=activated_at,
         billing_cycle=billing_cycle,
         duration_days=duration_days,
     )
-    sub_status = "active" if payment_status in ("paid", "manual_confirmed") else "pending_payment"
+    is_confirmed = payment_status in ("paid", "manual_confirmed")
+    sub_status = "active" if is_confirmed else "pending_payment"
     now = time.time()
     sub_id = f"sub_{uuid.uuid4().hex[:16]}"
-    db.execute(
-        """
-        INSERT INTO subscriptions (
-            id, tenant_id, plan_code, billing_cycle, entitlements_json,
-            status, payment_status, activated_at, expires_at, renewal_due_at,
-            duration_days, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            sub_id,
-            tenant_id,
-            norm_plan,
-            billing_cycle,
-            json.dumps(list(entitlements)),
-            sub_status,
-            payment_status,
-            dates["activated_at"],
-            dates["expires_at"],
-            dates["renewal_due_at"],
-            duration_days,
-            now,
-            now,
-        ),
-    )
+    receipt_number = f"RCP-{datetime.fromtimestamp(now, tz=IST).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}" if is_confirmed else ""
+    payment_date = now if is_confirmed else None
+
+    sub_cols = {r[1] for r in db.execute("PRAGMA table_info(subscriptions)").fetchall()}
+    has_pricing_cols = {"currency", "base_price", "discount_amount", "final_amount", "payment_reference", "receipt_number", "payment_date"}.issubset(sub_cols)
+
+    if has_pricing_cols:
+        db.execute(
+            """
+            INSERT INTO subscriptions (
+                id, tenant_id, plan_code, billing_cycle, entitlements_json,
+                status, payment_status, activated_at, expires_at, renewal_due_at,
+                duration_days, currency, base_price, discount_amount, final_amount,
+                payment_reference, receipt_number, payment_date, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                sub_id,
+                tenant_id,
+                norm_plan,
+                billing_cycle,
+                json.dumps(list(entitlements)),
+                sub_status,
+                payment_status,
+                dates["activated_at"],
+                dates["expires_at"],
+                dates["renewal_due_at"],
+                duration_days,
+                norm_currency,
+                plan_price,
+                disc,
+                final_amount,
+                clean_ref,
+                receipt_number,
+                payment_date,
+                now,
+                now,
+            ),
+        )
+    else:
+        db.execute(
+            """
+            INSERT INTO subscriptions (
+                id, tenant_id, plan_code, billing_cycle, entitlements_json,
+                status, payment_status, activated_at, expires_at, renewal_due_at,
+                duration_days, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                sub_id,
+                tenant_id,
+                norm_plan,
+                billing_cycle,
+                json.dumps(list(entitlements)),
+                sub_status,
+                payment_status,
+                dates["activated_at"],
+                dates["expires_at"],
+                dates["renewal_due_at"],
+                duration_days,
+                now,
+                now,
+            ),
+        )
     return {
         "id": sub_id,
         "tenant_id": tenant_id,
@@ -144,6 +196,14 @@ def create_subscription_in_tx(
         "entitlements": list(entitlements),
         "status": sub_status,
         "payment_status": payment_status,
+        "currency": norm_currency,
+        "base_price": plan_price,
+        "discount_amount": disc,
+        "final_amount": final_amount,
+        "payment_reference": clean_ref,
+        "receipt_number": receipt_number,
+        "payment_date": payment_date,
+        "payment_date_str": format_ist_date(payment_date) if payment_date else None,
         "activated_at": dates["activated_at"],
         "expires_at": dates["expires_at"],
         "renewal_due_at": dates["renewal_due_at"],
@@ -154,24 +214,46 @@ def create_subscription_in_tx(
 
 def get_latest_subscription(store: Any, tenant_id: str) -> Optional[Dict[str, Any]]:
     with store._connect() as db:
-        row = db.execute(
-            """
-            SELECT id, tenant_id, plan_code, billing_cycle, entitlements_json,
-                   status, payment_status, activated_at, expires_at, renewal_due_at, duration_days
-            FROM subscriptions
-            WHERE tenant_id = ?
-            ORDER BY created_at DESC LIMIT 1
-            """,
-            (tenant_id,),
-        ).fetchone()
+        sub_cols = {r[1] for r in db.execute("PRAGMA table_info(subscriptions)").fetchall()}
+        has_pricing_cols = {"currency", "base_price", "discount_amount", "final_amount", "payment_reference", "receipt_number", "payment_date"}.issubset(sub_cols)
+        if has_pricing_cols:
+            row = db.execute(
+                """
+                SELECT id, tenant_id, plan_code, billing_cycle, entitlements_json,
+                       status, payment_status, activated_at, expires_at, renewal_due_at, duration_days,
+                       currency, base_price, discount_amount, final_amount, payment_reference, receipt_number, payment_date
+                FROM subscriptions
+                WHERE tenant_id = ?
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (tenant_id,),
+            ).fetchone()
+        else:
+            row = db.execute(
+                """
+                SELECT id, tenant_id, plan_code, billing_cycle, entitlements_json,
+                       status, payment_status, activated_at, expires_at, renewal_due_at, duration_days
+                FROM subscriptions
+                WHERE tenant_id = ?
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (tenant_id,),
+            ).fetchone()
     if not row:
         return None
     now = time.time()
     status = row[5]
     if status == "active" and row[8] <= now:
         status = "expired"
-    plan_info = COMMERCIAL_PLANS.get(row[2], {"name": row[2]})
+    plan_info = COMMERCIAL_PLANS.get(row[2], {"name": row[2], "price_inr": 0})
     remaining_days = max(0, int((row[8] - now) // 86400))
+    currency = row[11] if len(row) > 11 and row[11] else "INR"
+    base_price = float(row[12]) if len(row) > 12 and row[12] is not None else float(plan_info.get("price_inr", 0))
+    discount_amount = float(row[13]) if len(row) > 13 and row[13] is not None else 0.0
+    final_amount = float(row[14]) if len(row) > 14 and row[14] is not None else round(base_price - discount_amount, 2)
+    payment_reference = row[15] if len(row) > 15 and row[15] else ""
+    receipt_number = row[16] if len(row) > 16 and row[16] else ""
+    payment_date = row[17] if len(row) > 17 else None
     return {
         "id": row[0],
         "tenant_id": row[1],
@@ -181,6 +263,14 @@ def get_latest_subscription(store: Any, tenant_id: str) -> Optional[Dict[str, An
         "entitlements": json.loads(row[4] or "[]"),
         "status": status,
         "payment_status": row[6],
+        "currency": currency,
+        "base_price": base_price,
+        "discount_amount": discount_amount,
+        "final_amount": final_amount,
+        "payment_reference": payment_reference,
+        "receipt_number": receipt_number,
+        "payment_date": payment_date,
+        "payment_date_str": format_ist_date(payment_date) if payment_date else None,
         "activated_at": row[7],
         "expires_at": row[8],
         "renewal_due_at": row[9],
@@ -201,7 +291,12 @@ def renew_or_upgrade_subscription(
     duration_days: Optional[int] = None,
     payment_status: str = "paid",
     action: str = "renewed",
+    currency: str = "INR",
+    discount_amount: float = 0.0,
+    payment_reference: str = "",
 ) -> Dict[str, Any]:
+    from backend.app.core.email_templates import render_payment_receipt_email
+
     current = get_latest_subscription(store, tenant_id)
     target_plan = (plan_code or (current["plan_code"] if current else "starter")).strip().lower()
     target_entitlements = entitlements or (current["entitlements"] if current else ["review_manager"])
@@ -224,6 +319,9 @@ def renew_or_upgrade_subscription(
             payment_status=payment_status,
             activated_at=base_start,
             duration_days=duration_days,
+            currency=currency,
+            discount_amount=discount_amount,
+            payment_reference=payment_reference,
         )
         db.execute(
             "UPDATE tenants SET entitlements_json = ?, updated_at = ? WHERE id = ?",
@@ -231,7 +329,7 @@ def renew_or_upgrade_subscription(
         )
         owner_row = db.execute(
             """
-            SELECT u.id, u.email, t.business_name, t.slug
+            SELECT u.id, u.email, u.display_name, t.business_name, t.slug
             FROM tenant_memberships m
             JOIN users u ON u.id = m.user_id
             JOIN tenants t ON t.id = m.tenant_id
@@ -241,26 +339,60 @@ def renew_or_upgrade_subscription(
             (tenant_id,),
         ).fetchone()
         if owner_row and sub["status"] == "active":
-            slug = owner_row[3] or tenant_id
+            owner_id, owner_email, owner_name, biz_name, slug_val = owner_row
+            slug = slug_val or tenant_id
+            login_url = f"https://vajra-tech.in/b/{slug}/login"
             subj, txt, htm = render_subscription_lifecycle_email(
                 notification_type=action,
-                business_name=owner_row[2],
+                business_name=biz_name,
                 plan_name=sub["plan_name"],
                 activation_date=sub["activation_date_str"],
                 expiry_date=sub["expiry_date_str"],
-                login_url=f"https://vajra-tech.in/b/{slug}/login",
+                login_url=login_url,
             )
             enqueue_email(
                 db,
                 idempotency_key=f"sub:{sub['id']}:{action}",
-                recipient_email=owner_row[1],
+                recipient_email=owner_email,
                 template_type=f"subscription_{action}",
                 subject=subj,
                 body_text=txt,
                 body_html=htm,
                 tenant_id=tenant_id,
-                user_id=owner_row[0],
+                user_id=owner_id,
             )
+            if sub.get("receipt_number"):
+                label_map = {"review_manager": "Review Management System", "digital_card": "Digital Business Card"}
+                r_subj, r_txt, r_htm = render_payment_receipt_email(
+                    owner_name=owner_name or owner_email.split("@")[0].title(),
+                    business_name=biz_name,
+                    receipt_number=sub["receipt_number"],
+                    payment_reference=sub.get("payment_reference", ""),
+                    payment_status=sub["payment_status"],
+                    payment_date=sub.get("payment_date_str") or sub["activation_date_str"],
+                    purchased_products=[label_map.get(e, e) for e in target_entitlements],
+                    plan_name=sub["plan_name"],
+                    duration_label=sub["duration_label"],
+                    activation_date=sub["activation_date_str"],
+                    expiry_date=sub["expiry_date_str"],
+                    currency=sub.get("currency", "INR"),
+                    base_price=float(sub.get("base_price", 0.0)),
+                    discount_amount=float(sub.get("discount_amount", 0.0)),
+                    final_amount=float(sub.get("final_amount", 0.0)),
+                    login_url=login_url,
+                )
+                enqueue_email(
+                    db,
+                    idempotency_key=f"receipt:{tenant_id}:{sub['id']}",
+                    recipient_email=owner_email,
+                    template_type="payment_receipt",
+                    subject=r_subj,
+                    body_text=r_txt,
+                    body_html=r_htm,
+                    tenant_id=tenant_id,
+                    user_id=owner_id,
+                    sensitive_redacted=False,
+                )
         db.commit()
     return sub
 

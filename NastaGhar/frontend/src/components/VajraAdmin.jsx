@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { apiFetch } from '../lib/api';
 import { useSessionGuard } from '../lib/useSessionGuard';
 import { SessionExpirationModal } from './common/SessionExpirationModal';
@@ -36,6 +36,153 @@ const PACKAGE_OPTIONS = [
   { id: 'review', name: 'Review System Only', label: 'Review System Only', desc: 'Review management', entitlements: ['review_manager'], moduleText: 'Module: review_manager' },
   { id: 'card', name: 'Digital Business Card Only', label: 'Digital Business Card Only', desc: 'Digital business card', entitlements: ['digital_card'], moduleText: 'Module: digital_card' },
 ];
+
+const PLAN_PRICES_INR = {
+  starter: 999,
+  growth: 1699,
+  'business-pro': 2199,
+};
+
+function computePreviewExpiry(startDateStr, billingCycle, durationDays) {
+  if (!startDateStr) return '';
+  const dt = new Date(`${startDateStr}T00:00:00+05:30`);
+  if (Number.isNaN(dt.getTime())) return '';
+  if (billingCycle === '6_months') {
+    dt.setMonth(dt.getMonth() + 6);
+  } else if (billingCycle === '12_months') {
+    dt.setFullYear(dt.getFullYear() + 1);
+  } else if (billingCycle === 'custom') {
+    const days = Number(durationDays || 0);
+    if (days < 1 || days > 3650) return 'Enter 1–3650 days';
+    dt.setDate(dt.getDate() + days);
+  } else {
+    return '';
+  }
+  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) + ' (IST)';
+}
+
+const DEFAULT_ONBOARD_FORM = {
+  tenant_id: '',
+  business_name: '',
+  owner_email: '',
+  owner_password: '',
+  owner_name: '',
+  contact_phone: '',
+  contact_email: '',
+  package_type: 'both',
+  plan_code: 'starter',
+  billing_cycle: '12_months',
+  start_date: '',
+  duration_days: '',
+  discount_amount: '0',
+  payment_status: 'paid',
+  payment_reference: '',
+  send_welcome_email: true,
+  category: 'Cafe',
+  review_url: '',
+  branch: '',
+};
+
+function formatOnboardingError(status, data) {
+  if (status === 401) {
+    return {
+      message: 'Your session has expired. Please sign in again.',
+      restorable: false,
+      field: null,
+    };
+  }
+  const code = data?.error_code || '';
+  const field = data?.field || null;
+  const restorable = Boolean(data?.restorable);
+  const existingTenantId = data?.existing_tenant_id || '';
+  switch (code) {
+    case 'TENANT_ALREADY_EXISTS':
+      return {
+        message: 'A tenant with this identifier already exists.',
+        suggestion: data?.suggested_action || (existingTenantId ? `Manage '${existingTenantId}' in the Tenant Directory or choose a different identifier.` : 'Choose a different tenant identifier.'),
+        restorable: false,
+        field: field || 'tenant_id',
+      };
+    case 'TENANT_REMOVED':
+      return {
+        message: 'This tenant was previously removed. Review the restoration options.',
+        suggestion: data?.suggested_action || 'Open Removed Accounts to restore this tenant instead of creating a duplicate.',
+        restorable: true,
+        field: field || 'tenant_id',
+      };
+    case 'TENANT_SLUG_EXISTS':
+      return {
+        message: 'This public URL slug is already registered to another tenant.',
+        suggestion: data?.suggested_action || 'Choose a different slug or tenant identifier.',
+        restorable: false,
+        field: field || 'slug',
+      };
+    case 'OWNER_EMAIL_EXISTS':
+      return {
+        message: 'This email address is already associated with an account.',
+        suggestion: data?.suggested_action || 'Use a unique owner email address for this tenant.',
+        restorable: false,
+        field: field || 'owner_email',
+      };
+    case 'OWNER_ACCOUNT_ORPHANED':
+      return {
+        message: 'This email address is already associated with an unassigned account.',
+        suggestion: data?.suggested_action || 'Use a different owner email address or resolve the existing account conflict.',
+        restorable: false,
+        field: field || 'owner_email',
+      };
+    case 'OWNER_ACCOUNT_REMOVED_TENANT':
+      return {
+        message: 'This email address belongs to a previously removed tenant. Review the restoration options.',
+        suggestion: data?.suggested_action || 'Open Removed Accounts to restore the previous tenant or use a different email address.',
+        restorable: true,
+        field: field || 'owner_email',
+      };
+    case 'RESERVED_TENANT_SLUG':
+    case 'INVALID_TENANT_SLUG':
+    case 'INVALID_OWNER_EMAIL':
+    case 'INVALID_SUBSCRIPTION_CONFIG':
+    case 'INVALID_ENTITLEMENTS':
+    case 'INVALID_BUSINESS_NAME':
+    case 'INVALID_PROVISIONING_DATA':
+      return {
+        message: typeof data?.detail === 'string' ? data.detail : 'Please check the entered tenant details and try again.',
+        suggestion: data?.suggested_action || '',
+        restorable: false,
+        field,
+      };
+    case 'PROVISIONING_CONFLICT':
+      return {
+        message: 'A tenant identifier, slug, or owner email conflict prevented provisioning.',
+        suggestion: data?.suggested_action || 'Verify the tenant identifier and owner email are unique before retrying.',
+        restorable: false,
+        field,
+      };
+    default:
+      if (status === 409) {
+        return {
+          message: typeof data?.detail === 'string' ? data.detail : 'A conflict prevented provisioning this tenant.',
+          suggestion: '',
+          restorable,
+          field,
+        };
+      }
+      if (status === 403) {
+        return {
+          message: 'You are not authorized to provision tenants. Please verify your Super Admin permissions.',
+          suggestion: '',
+          restorable: false,
+          field: null,
+        };
+      }
+      return {
+        message: typeof data?.detail === 'string' ? data.detail : 'Tenant onboarding failed. Please try again.',
+        suggestion: '',
+        restorable: false,
+        field,
+      };
+  }
+}
 
 export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavigateToReview }) {
   // Session & Auth state
@@ -76,29 +223,14 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
 
   // Onboarding Modal state
   const [showOnboardModal, setShowOnboardModal] = useState(false);
-  const [onboardForm, setOnboardForm] = useState({
-    tenant_id: '',
-    business_name: '',
-    owner_email: '',
-    owner_password: '',
-    owner_name: '',
-    contact_phone: '',
-    contact_email: '',
-    package_type: 'both',
-    plan_code: 'starter',
-    billing_cycle: '12_months',
-    duration_days: '',
-    payment_status: 'paid',
-    send_welcome_email: true,
-    category: 'Cafe',
-    review_url: '',
-    branch: '',
-  });
+  const [onboardForm, setOnboardForm] = useState({ ...DEFAULT_ONBOARD_FORM });
   const [lifecycleData, setLifecycleData] = useState(null);
   const [lifecycleMsg, setLifecycleMsg] = useState('');
   const [supRecForm, setSupRecForm] = useState({ admin_password: '', reason: '', replacement_email: '' });
   const [isOnboarding, setIsOnboarding] = useState(false);
+  const onboardSubmitLockRef = useRef(false);
   const [onboardError, setOnboardError] = useState('');
+  const [onboardErrorMeta, setOnboardErrorMeta] = useState(null);
   const [onboardFieldErrors, setOnboardFieldErrors] = useState({});
   const [onboardSuccess, setOnboardSuccess] = useState(null);
   const [showOnboardPassword, setShowOnboardPassword] = useState(false);
@@ -147,6 +279,11 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       if (res.ok) {
         const data = await res.json();
         setTenants(Array.isArray(data) ? data : []);
+      } else if (res.status === 401) {
+        setAuthSession(null);
+        setTenants([]);
+        setRemovedTenants([]);
+        setLoginError('Your session has expired. Please sign in again.');
       } else {
         const err = await res.json().catch(() => ({}));
         setTenantError(err.detail || 'Failed to load tenants list.');
@@ -166,9 +303,14 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       if (res.ok) {
         const data = await res.json();
         setRemovedTenants(Array.isArray(data) ? data : []);
+      } else if (res.status === 401) {
+        setAuthSession(null);
+        setTenants([]);
+        setRemovedTenants([]);
+        setLoginError('Your session has expired. Please sign in again.');
       }
     } catch {
-      // ignore secondary list errors
+      // ignore secondary network errors
     } finally {
       setIsLoadingRemoved(false);
     }
@@ -408,8 +550,9 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   // Handle Onboarding New Tenant
   const handleOnboardSubmit = async (e) => {
     e.preventDefault();
-    if (isOnboarding) return;
+    if (isOnboarding || onboardSubmitLockRef.current) return;
     setOnboardError('');
+    setOnboardErrorMeta(null);
     setOnboardSuccess(null);
 
     const fieldErrors = {};
@@ -432,8 +575,8 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
     if (onboardForm.package_type !== 'card' && cleanReviewUrl) {
       try {
         const parsed = new URL(cleanReviewUrl);
-        if (!['http:', 'https:'].includes(parsed.protocol)) {
-          fieldErrors.review_url = 'URL must start with https:// or http://.';
+        if (parsed.protocol !== 'https:') {
+          fieldErrors.review_url = 'Google Review URL must start with https://.';
         }
       } catch {
         fieldErrors.review_url = 'Enter a valid Google Review URL (e.g. https://g.page/r/...).';
@@ -446,6 +589,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
     }
 
     setOnboardFieldErrors({});
+    onboardSubmitLockRef.current = true;
     setIsOnboarding(true);
 
     const chosenPkg = PACKAGE_OPTIONS.find((p) => p.id === onboardForm.package_type);
@@ -462,6 +606,10 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       plan_code: onboardForm.plan_code || 'starter',
       billing_cycle: onboardForm.billing_cycle || '12_months',
       duration_days: onboardForm.billing_cycle === 'custom' && onboardForm.duration_days ? Number(onboardForm.duration_days) : undefined,
+      activated_at: onboardForm.start_date ? Math.floor(new Date(`${onboardForm.start_date}T00:00:00+05:30`).getTime() / 1000) : undefined,
+      currency: 'INR',
+      discount_amount: Number(onboardForm.discount_amount || 0) || 0,
+      payment_reference: onboardForm.payment_reference?.trim() || '',
       payment_status: onboardForm.payment_status || 'paid',
       send_welcome_email: Boolean(onboardForm.send_welcome_email),
       category: onboardForm.category.trim() || 'Cafe',
@@ -479,6 +627,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        let logoWarning = '';
         if (stagedLogoFile) {
           try {
             const fd = new FormData();
@@ -488,36 +637,45 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
               { method: 'POST', body: fd }
             );
             if (!logoRes.ok) {
-              const logoErr = await logoRes.json().catch(() => ({}));
-              setOnboardError(logoErr.detail || 'Tenant created, but initial logo upload failed. You can upload it from Card Studio.');
+              logoWarning = ' Initial logo upload failed; you can upload it from Card Studio.';
             }
           } catch {
-            setOnboardError('Tenant created, but initial logo upload failed. You can upload it from Card Studio.');
+            logoWarning = ' Initial logo upload failed; you can upload it from Card Studio.';
           }
         }
-        setOnboardSuccess(data);
-        fetchTenants();
-        // Reset form & clear password from memory immediately
-        setOnboardForm({
-          tenant_id: '',
-          business_name: '',
-          owner_email: '',
-          owner_password: '',
-          owner_name: '',
-          package_type: 'both',
-          category: 'Cafe',
-          review_url: '',
-          branch: '',
-        });
+        await Promise.all([fetchTenants(), fetchRemovedTenants()]);
+        setOnboardForm({ ...DEFAULT_ONBOARD_FORM });
         setShowOnboardPassword(false);
         setOnboardSlugTouched(false);
         setStagedLogoFile(null);
+        setOnboardError('');
+        setOnboardErrorMeta(null);
+        setOnboardSuccess(null);
+        setShowOnboardModal(false);
+        setActionMessage({
+          type: 'success',
+          text: `Tenant '${data.business_name || cleanName}' (${data.tenant_id || cleanId}) provisioned successfully.${logoWarning}`,
+        });
       } else {
-        setOnboardError(typeof data.detail === 'string' ? data.detail : 'Tenant onboarding failed.');
+        const formatted = formatOnboardingError(res.status, data);
+        setOnboardError(formatted.message);
+        setOnboardErrorMeta(formatted);
+        if (formatted.field && (formatted.field === 'tenant_id' || formatted.field === 'owner_email' || formatted.field === 'review_url' || formatted.field === 'business_name')) {
+          setOnboardFieldErrors((prev) => ({ ...prev, [formatted.field]: formatted.message }));
+        }
+        if (res.status === 401) {
+          setShowOnboardModal(false);
+          setAuthSession(null);
+          setTenants([]);
+          setRemovedTenants([]);
+          setLoginError('Your session has expired. Please sign in again.');
+        }
       }
     } catch {
-      setOnboardError('Network error during tenant onboarding.');
+      setOnboardError('Network error during tenant onboarding. Your entries have been preserved.');
+      setOnboardErrorMeta(null);
     } finally {
+      onboardSubmitLockRef.current = false;
       setIsOnboarding(false);
     }
   };
@@ -990,6 +1148,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
               onClick={() => {
                 setShowOnboardModal(true);
                 setOnboardError('');
+                setOnboardErrorMeta(null);
                 setOnboardFieldErrors({});
                 setOnboardSuccess(null);
                 setShowOnboardPassword(false);
@@ -1407,7 +1566,28 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                 <div className="onboard-modal-body">
                   {onboardError && (
                     <div className="admin-alert admin-alert-danger" role="alert" data-testid="onboard-api-error">
-                      {onboardError}
+                      <div><strong>{onboardError}</strong></div>
+                      {onboardErrorMeta?.suggestion && (
+                        <div style={{ marginTop: '4px', fontSize: '0.88em', opacity: 0.92 }}>
+                          {onboardErrorMeta.suggestion}
+                        </div>
+                      )}
+                      {onboardErrorMeta?.restorable && (
+                        <div style={{ marginTop: '8px' }}>
+                          <button
+                            type="button"
+                            className="vajra-btn vajra-btn-sm vajra-btn-secondary"
+                            data-testid="onboard-open-removed-btn"
+                            onClick={() => {
+                              setShowOnboardModal(false);
+                              setShowRemovedView(true);
+                              fetchRemovedTenants();
+                            }}
+                          >
+                            Review Removed Accounts
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1618,6 +1798,42 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                       )}
 
                       <div className="admin-form-group">
+                        <label className="admin-label-text" htmlFor="onboard-start-date">Subscription Start Date</label>
+                        <input
+                          id="onboard-start-date"
+                          type="date"
+                          className="admin-input"
+                          value={onboardForm.start_date}
+                          onChange={(e) => setOnboardForm((p) => ({ ...p, start_date: e.target.value }))}
+                        />
+                        {onboardForm.start_date && (
+                          <small className="admin-hint">
+                            Estimated Expiry: <strong>{computePreviewExpiry(onboardForm.start_date, onboardForm.billing_cycle, onboardForm.duration_days)}</strong>
+                          </small>
+                        )}
+                      </div>
+
+                      <div className="admin-form-group">
+                        <label className="admin-label-text" htmlFor="onboard-discount">Discount (INR)</label>
+                        <input
+                          id="onboard-discount"
+                          type="number"
+                          min={0}
+                          max={PLAN_PRICES_INR[onboardForm.plan_code] || 999}
+                          step="1"
+                          className="admin-input"
+                          value={onboardForm.discount_amount}
+                          onChange={(e) => setOnboardForm((p) => ({ ...p, discount_amount: e.target.value }))}
+                        />
+                        <small className="admin-hint">
+                          Plan Price: ₹{(PLAN_PRICES_INR[onboardForm.plan_code] || 999).toLocaleString('en-IN')} &bull; Final Payable:{' '}
+                          <strong>
+                            ₹{Math.max(0, (PLAN_PRICES_INR[onboardForm.plan_code] || 999) - (Number(onboardForm.discount_amount || 0) || 0)).toLocaleString('en-IN')} INR
+                          </strong>
+                        </small>
+                      </div>
+
+                      <div className="admin-form-group">
                         <label className="admin-label-text" htmlFor="onboard-payment">Payment Confirmation</label>
                         <select
                           id="onboard-payment"
@@ -1630,6 +1846,20 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                           <option value="pending">Pending Payment (Do Not Auto-Activate)</option>
                         </select>
                       </div>
+
+                      {onboardForm.payment_status !== 'pending' && (
+                        <div className="admin-form-group">
+                          <label className="admin-label-text" htmlFor="onboard-payment-ref">Payment Reference (Optional)</label>
+                          <input
+                            id="onboard-payment-ref"
+                            type="text"
+                            className="admin-input"
+                            placeholder="UPI / Bank Ref / Transaction ID"
+                            value={onboardForm.payment_reference}
+                            onChange={(e) => setOnboardForm((p) => ({ ...p, payment_reference: e.target.value }))}
+                          />
+                        </div>
+                      )}
 
                       <label className="admin-form-group" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexDirection: 'row' }}>
                         <input
@@ -1706,7 +1936,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                           }}
                           className="admin-input"
                         />
-                        <small className="admin-hint">Positive review customers (4–5★) are directed to this Google Review destination.</small>
+                        <small className="admin-hint">All customers can choose to leave an honest public Google review regardless of their rating.</small>
                         {onboardFieldErrors.review_url && (
                           <span className="onboard-field-error" data-testid="err-review-url">{onboardFieldErrors.review_url}</span>
                         )}
@@ -1730,8 +1960,17 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                     className="vajra-btn vajra-btn-primary"
                     data-testid="onboard-submit-btn"
                     disabled={isOnboarding}
+                    aria-busy={isOnboarding}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                   >
-                    {isOnboarding ? 'Provisioning Tenant…' : 'Provision Customer Tenant'}
+                    {isOnboarding && (
+                      <span
+                        className="admin-spinner"
+                        aria-hidden="true"
+                        style={{ width: 14, height: 14, borderWidth: 2, display: 'inline-block', margin: 0 }}
+                      />
+                    )}
+                    <span>{isOnboarding ? 'Provisioning Tenant…' : 'Provision Customer Tenant'}</span>
                   </button>
                 </div>
               </form>
@@ -1804,6 +2043,44 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                     {lifecycleData.subscription && (
                       <div>
                         <strong>Subscription:</strong> {lifecycleData.subscription.plan_name} ({lifecycleData.subscription.status}) &bull; {lifecycleData.subscription.activation_date_str} → {lifecycleData.subscription.expiry_date_str} ({lifecycleData.subscription.remaining_days}d left)
+                        <div style={{ marginTop: '4px', color: '#475569' }}>
+                          <strong>Payment:</strong> {lifecycleData.subscription.payment_status}
+                          {lifecycleData.subscription.final_amount != null && ` • ${lifecycleData.subscription.currency || 'INR'} ${Number(lifecycleData.subscription.final_amount).toLocaleString('en-IN')}`}
+                          {lifecycleData.subscription.receipt_number && ` • Receipt: ${lifecycleData.subscription.receipt_number}`}
+                        </div>
+                      </div>
+                    )}
+                    {Array.isArray(lifecycleData.email_history) && lifecycleData.email_history.length > 0 && (
+                      <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '8px' }}>
+                        <strong>Email Outbox History ({lifecycleData.email_history.length})</strong>
+                        <div style={{ display: 'grid', gap: '4px', marginTop: '4px' }}>
+                          {lifecycleData.email_history.slice(0, 8).map((em) => (
+                            <div key={em.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.8rem', padding: '4px 6px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+                              <span>
+                                <strong>{em.template_type}</strong> &rarr; {em.status} (attempts: {em.attempts})
+                              </span>
+                              {(em.status === 'failed' || em.status === 'pending') && (
+                                <button
+                                  type="button"
+                                  className="vajra-btn vajra-btn-sm vajra-btn-secondary"
+                                  onClick={async () => {
+                                    const r = await apiFetch(`/api/platform/tenants/${encodeURIComponent(selectedTenant.id)}/outbox/${encodeURIComponent(em.id)}/resend`, { method: 'POST' });
+                                    if (r.ok) {
+                                      setLifecycleMsg(`Retry triggered for ${em.template_type}.`);
+                                      const lr = await apiFetch(`/api/platform/tenants/${encodeURIComponent(selectedTenant.id)}/lifecycle`);
+                                      if (lr.ok) setLifecycleData(await lr.json());
+                                    } else {
+                                      const err = await r.json().catch(() => ({}));
+                                      setLifecycleMsg(err.detail || 'Retry unavailable for sensitive/already-sent item.');
+                                    }
+                                  }}
+                                >
+                                  Retry
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>

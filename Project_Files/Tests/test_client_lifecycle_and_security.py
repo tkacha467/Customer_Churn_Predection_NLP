@@ -113,7 +113,11 @@ def test_onboarding_packages_subscriptions_and_welcome_outbox(lifecycle_env):
             assert r2.status_code == 201
             assert r2.json()["subscription"]["status"] == "pending_payment"
 
-    assert len(sent_emails) == 2
+    assert len(sent_emails) == 3
+    subjects = [e["subject"] for e in sent_emails]
+    assert sum("Welcome to VAJRA" in s for s in subjects) == 2
+    assert sum("Payment Receipt" in s for s in subjects) == 1
+    assert "Not a GST Tax Invoice" in next(e["body"] for e in sent_emails if "Payment Receipt" in e["subject"])
     assert "Welcome to VAJRA" in sent_emails[0]["subject"]
     assert "/b/synth-prod-a-cafe/activate#token=" in sent_emails[0]["body"]
 
@@ -149,8 +153,8 @@ def test_activation_single_use_replay_change_pw_and_tenant_otp_recovery(lifecycl
             )
             assert r.status_code == 201
 
-            # Extract activation token from rendered email
-            act_body = sent_emails[-1]["body"]
+            # Extract activation token from rendered welcome email
+            act_body = next(e["body"] for e in sent_emails if "activate#token=" in e["body"])
             token = act_body.split("activate#token=")[1].splitlines()[0].strip()
 
             # Cross-tenant slug mismatch rejected
