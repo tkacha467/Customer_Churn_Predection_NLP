@@ -323,9 +323,11 @@ def test_05_frontend_architecture_consolidation_invariants():
     ):
         assert 'type="color"' not in src_text, f"Customer component {src_name} still contains color picker!"
 
-    # Master Admin controls Business Appearance
-    assert "AdminBusinessAppearance" in admin_jsx
-    assert "admin-nav-tab-appearance" in admin_jsx
+    # Master Admin controls Appearance via Template Studio and Digital Card Studio (redundant Business Appearance removed)
+    assert "AdminBusinessAppearance" not in admin_jsx
+    assert "admin-nav-tab-appearance" not in admin_jsx
+    assert "AdminTemplateStudio" in admin_jsx
+    assert "AdminDigitalCardStudio" in admin_jsx
 
 
 def test_06_audit_and_safe_migration_flags_ambiguous_without_guessing(unified_env):
