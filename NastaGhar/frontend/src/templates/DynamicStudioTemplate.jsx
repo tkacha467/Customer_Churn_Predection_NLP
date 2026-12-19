@@ -665,6 +665,7 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
           <div
             role="region"
             aria-label="Private feedback option"
+            data-testid="feedback-choice-card"
             style={{
               margin: '0 0 10px',
               padding: '9px 11px',
@@ -724,6 +725,28 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
           >
             <span>{t.continueBtn || 'Continue →'}</span>
           </button>
+        )}
+        {!showFeedbackChoice && !privateSent && (
+          <div style={{ marginTop: '8px', textAlign: 'center' }}>
+            <button
+              type="button"
+              data-testid="share-private-feedback-link"
+              onClick={onOpenPrivateFeedback}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: '2px 6px',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: palette.mutedInk,
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px',
+                cursor: 'pointer',
+              }}
+            >
+              {t.sharePrivateFeedbackLink || 'Share private feedback'}
+            </button>
+          </div>
         )}
       </div>
     );
