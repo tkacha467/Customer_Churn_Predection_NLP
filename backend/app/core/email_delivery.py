@@ -5,6 +5,7 @@ import os
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import formataddr
 
 
 def _setting(*names: str) -> str:
@@ -18,10 +19,14 @@ def _smtp(recipient: str, subject: str, body: str) -> None:
     host = _setting("SMTP_HOST") or "smtp.gmail.com"
     port = int(_setting("SMTP_PORT") or "587")
     sender = _setting("SMTP_FROM_EMAIL", "EMAIL_FROM", "SMTP_FROM") or user
+    sender_name = _setting("SMTP_FROM_NAME", "EMAIL_FROM_NAME") or "VAJRA Techworks"
+    reply_to = _setting("SMTP_REPLY_TO", "EMAIL_REPLY_TO") or sender
     if not user or not password:
         raise ValueError("SMTP credentials required")
     msg = EmailMessage()
-    msg["From"], msg["To"], msg["Subject"] = sender, recipient, subject
+    msg["From"] = formataddr((sender_name, sender))
+    msg["Reply-To"] = reply_to
+    msg["To"], msg["Subject"] = recipient, subject
     msg.set_content(body)
     context = ssl.create_default_context()
     implicit = port == 465 or _setting("SMTP_SECURE").lower() == "true"
