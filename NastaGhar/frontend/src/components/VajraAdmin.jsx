@@ -6,14 +6,12 @@ import { applyPlatformAdminBranding, PLATFORM_FAVICON_URL } from '../lib/browser
 import AdminRecovery from './admin/AdminRecovery';
 import AdminTemplateStudio from './admin/AdminTemplateStudio';
 import AdminDigitalCardStudio from './admin/AdminDigitalCardStudio';
-import AdminBusinessAppearance from './admin/AdminBusinessAppearance';
 import SecurityShieldDashboard from './admin/SecurityShieldDashboard';
 import BusinessLogoUploader from './admin/BusinessLogoUploader';
 import EditTenantDrawer from './admin/EditTenantDrawer';
 import {
   BuildingIcon,
   SparklesIcon,
-  PaletteIcon,
   LayersIcon,
   ShieldIcon,
   RefreshIcon,
@@ -220,7 +218,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   const [removeConfirmInput, setRemoveConfirmInput] = useState('');
   const [removeError, setRemoveError] = useState('');
   const [isRemoving, setIsRemoving] = useState(false);
-  const [adminTab, setAdminTab] = useState('tenants'); // 'tenants' | 'studio' | 'appearance' | 'templates' | 'security'
+  const [adminTab, setAdminTab] = useState('tenants'); // 'tenants' | 'studio' | 'card_studio' | 'security'
   const [studioTenantId, setStudioTenantId] = useState('');
 
   // Onboarding Modal state
@@ -961,17 +959,6 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
           </button>
           <button
             type="button"
-            data-testid="admin-nav-tab-appearance"
-            className={`admin-nav-tab ${adminTab === 'appearance' ? 'active' : ''}`}
-            onClick={() => setAdminTab('appearance')}
-            role="tab"
-            aria-selected={adminTab === 'appearance'}
-          >
-            <PaletteIcon size={16} />
-            <span>Business Appearance</span>
-          </button>
-          <button
-            type="button"
             className={`admin-nav-tab ${adminTab === 'security' ? 'active' : ''}`}
             onClick={() => setAdminTab('security')}
             role="tab"
@@ -1004,18 +991,6 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             selectedBusinessId={studioTenantId}
             onChangeBusinessId={(tid) => setStudioTenantId(tid)}
             onOpenCardPreview={(tid) => onNavigateToCard && onNavigateToCard(tid)}
-          />
-        ) : adminTab === 'appearance' ? (
-          <AdminBusinessAppearance
-            tenants={tenants}
-            selectedBusinessId={studioTenantId}
-            onChangeBusinessId={(tid) => setStudioTenantId(tid)}
-            onOpenTemplateStudio={(tid) => {
-              setStudioTenantId(tid);
-              setAdminTab('studio');
-            }}
-            onOpenCardPreview={(tid) => onNavigateToCard && onNavigateToCard(tid)}
-            onOpenReviewPreview={(tid) => onNavigateToReview && onNavigateToReview(tid)}
           />
         ) : (
           <>
@@ -2199,18 +2174,6 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                     ✨ Template Studio
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="admin-btn admin-btn-secondary"
-                  data-testid="detail-modal-open-appearance-btn"
-                  onClick={() => {
-                    setStudioTenantId(selectedTenant.id);
-                    setSelectedTenant(null);
-                    setAdminTab('appearance');
-                  }}
-                >
-                  🎨 Appearance Studio
-                </button>
                 {selectedTenant.entitlements?.includes('review_manager') && (
                   <button
                     type="button"
