@@ -373,6 +373,8 @@ export const UI_STRINGS = {
     backToIdeas: '← Back to review ideas',
     googleNotice: "Your words, your review. Paste the copy into Google and post it yourself.",
     copyAndOpenGoogle: 'Copy & open Google Review',
+    tapReviewHint: 'Tap a review to copy it and open Google Reviews.',
+    cardCopyOpenHint: 'Copy & open',
     privatePromptGood: 'Want to tell us privately? ',
     privatePromptBad: 'Want to tell the team what could have been better? ',
     feedbackChoiceQuestion: 'We value your feedback. Would you also like to share a private message with the business?',
@@ -435,6 +437,8 @@ export const UI_STRINGS = {
     backToIdeas: '← Wapas sujhav par jayein',
     googleNotice: 'Aapka review, aapke shabd. Google par paste karke khud post karein.',
     copyAndOpenGoogle: 'Copy karein aur Google Review kholein',
+    tapReviewHint: 'Review copy karne aur Google Reviews kholne ke liye kisi card par tap karein.',
+    cardCopyOpenHint: 'Copy & kholein',
     privatePromptGood: 'Kya humein niji taur par kuch batana chahte hain? ',
     privatePromptBad: 'Kya team ko batana chahte hain ki kya behtar ho sakta tha? ',
     feedbackChoiceQuestion: 'Humein aapke feedback ki qadr hai. Kya aap business ke saath koi niji sandesh bhi share karna chahenge?',
@@ -497,6 +501,8 @@ export const UI_STRINGS = {
     backToIdeas: '← Pacha sujhav par jao',
     googleNotice: 'Tamaro review, tamara shabdo. Google par paste kari jate post karo.',
     copyAndOpenGoogle: 'Copy kari ne Google Review kholo',
+    tapReviewHint: 'Review copy karva ane Google Reviews kholva mate card par tap karo.',
+    cardCopyOpenHint: 'Copy & kholo',
     privatePromptGood: 'Shu amne khangi ma kai janavva mango cho? ',
     privatePromptBad: 'Shu team sathe share karva mango cho ke shu vadhu saru thai shakyu hot? ',
     feedbackChoiceQuestion: 'Amne tamara feedback ni kimat che. Shu tame business sathe khangi sandesho pan share karva mango cho?',
@@ -1148,6 +1154,7 @@ export default function CustomerReview({
   const [copyingReview, setCopyingReview] = useState(false);
   const [showCopyToast, setShowCopyToast] = useState(false);
   const [copyAgainSuccess, setCopyAgainSuccess] = useState(false);
+  const handoffInFlightRef = useRef(false);
 
   // Private feedback & optional rating-triggered choice
   const [showPrivate, setShowPrivate] = useState(false);
@@ -1748,12 +1755,21 @@ export default function CustomerReview({
   }, [rating, selectedTopics, nothingSpecific, personalNote, businessId, language, businessCategory, industryId, customerSessionToken]);
 
   const handlePostDirectly = async (idea) => {
-    if (copyingReview) return;
+    if (!idea?.text?.trim() || copyingReview || handoffInFlightRef.current) return;
     await startReviewHandoff(idea.text, idea.id);
   };
 
+  const handleUpdateIdeaText = (ideaId, newText) => {
+    const cleaned = String(newText || '');
+    setIdeas((prev) => (prev || []).map((item) => (item.id === ideaId ? { ...item, text: cleaned } : item)));
+    setSelectedIdeaId(ideaId);
+    setDraftReview(cleaned);
+    saveDraft(businessId, { draftReview: cleaned, selectedIdeaId: ideaId });
+  };
+
   const startReviewHandoff = async (reviewText, reviewId) => {
-    if (!reviewText?.trim()) return;
+    if (!reviewText?.trim() || handoffInFlightRef.current) return;
+    handoffInFlightRef.current = true;
     setSelectedIdeaId(reviewId);
     setDraftReview(reviewText);
     setHandoffOpen(true);
@@ -1776,16 +1792,18 @@ export default function CustomerReview({
     if (copiedSuccessfully) {
       if (!isSafeGoogleUrl(googleReviewUrl)) {
         console.error('Blocked redirect to unsafe review URL destination:', googleReviewUrl);
+        handoffInFlightRef.current = false;
         setHandoffOpen(true);
         return;
       }
       logEvent('google_maps_redirect', { destination: googleReviewUrl });
-      // Clear draft upon successful completion so customer or new session does not restore stale draft
       clearSessionDraft(businessId);
+      setTimeout(() => { handoffInFlightRef.current = false; }, 2500);
       window.location.href = googleReviewUrl;
       return;
     }
 
+    handoffInFlightRef.current = false;
     setHandoffOpen(true);
   };
 
@@ -2321,13 +2339,7 @@ export default function CustomerReview({
       ideas,
       selectedIdeaId,
       onSelectIdea: (idea) => handlePostDirectly(idea),
-      onHighlightIdea: (idea) => {
-        setSelectedIdeaId(idea.id);
-        isDraftManuallyEditedRef.current = false;
-        setDraftReview(idea.text);
-        saveDraft(businessId, { draftReview: idea.text, selectedIdeaId: idea.id });
-        logEvent('review_selected', { review_id: idea.id });
-      },
+      onUpdateIdeaText: handleUpdateIdeaText,
       onLoadDraftFromIdea: (idea) => {
         setSelectedIdeaId(idea.id);
         setDraftReview(idea.text);

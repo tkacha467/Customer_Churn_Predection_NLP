@@ -388,9 +388,9 @@ def compute_prompt_length_bounds(topic_count: int, length: str = "medium") -> tu
     n = max(0, int(topic_count))
     norm_len = (length or "medium").lower().strip()
     if n <= 2:
-        base_min, base_max = (15, 35) if norm_len == "short" else ((30, 65) if norm_len == "detailed" else (15, 45))
+        base_min, base_max = (10, 20) if norm_len == "short" else ((35, 50) if norm_len == "detailed" else (20, 35))
     elif n <= 5:
-        base_min, base_max = (25, 60) if norm_len == "short" else ((45, 90) if norm_len == "detailed" else (30, 75))
+        base_min, base_max = (15, 30) if norm_len == "short" else ((40, 58) if norm_len == "detailed" else (25, 42))
     elif n <= 10:
         base_min, base_max = (40, 85) if norm_len == "short" else ((65, 130) if norm_len == "detailed" else (50, 110))
     else:
