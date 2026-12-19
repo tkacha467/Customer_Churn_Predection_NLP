@@ -582,3 +582,251 @@ async def download_own_subscription_receipt(
     store: ReviewStore = Depends(get_store),
 ):
     return _render_subscription_receipt_response(store, ctx.tenant_id, subscription_id)
+
+
+from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field  # noqa: E402
+
+
+class AdminTenantUpdateRequest(_BaseModel):
+    """Explicit allowlist for Super Admin post-onboarding tenant edits. Never allows tenant_id or slug."""
+
+    model_config = _ConfigDict(extra="forbid")
+
+    business_name: Optional[str] = _Field(default=None, min_length=1, max_length=150)
+    category: Optional[str] = _Field(default=None, max_length=100)
+    branch: Optional[str] = _Field(default=None, max_length=100)
+    description: Optional[str] = _Field(default=None, max_length=2000)
+    tagline: Optional[str] = _Field(default=None, max_length=300)
+    contact_phone: Optional[str] = _Field(default=None, max_length=40)
+    contact_email: Optional[str] = _Field(default=None, max_length=256)
+    address: Optional[str] = _Field(default=None, max_length=500)
+    website_url: Optional[str] = _Field(default=None, max_length=500)
+    opening_hours: Optional[str] = _Field(default=None, max_length=250)
+    review_url: Optional[str] = _Field(default=None, max_length=2000)
+    instagram_url: Optional[str] = _Field(default=None, max_length=500)
+    facebook_url: Optional[str] = _Field(default=None, max_length=500)
+    whatsapp_url: Optional[str] = _Field(default=None, max_length=500)
+    owner_name: Optional[str] = _Field(default=None, max_length=150)
+
+
+@router.patch("/platform/tenants/{business_id}")
+async def update_tenant_admin(
+    business_id: str,
+    req: AdminTenantUpdateRequest,
+    ctx: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    """Atomically update editable tenant, business profile, and owner display name fields with audit logging."""
+    import time as _time
+    import uuid as _uuid
+    from backend.app.core.database.transaction import transaction as _tx
+    from backend.app.core.tenants.google_reviews import google_review_manager, validate_google_review_url
+
+    valid_id = validate_business_id(business_id)
+    target_id = canonical_tenant_id(valid_id)
+    existing = store.get_tenant(target_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Tenant '{valid_id}' not found.")
+
+    fields = req.model_fields_set
+    if not fields:
+        return {"tenant_id": target_id, "updated_fields": [], "tenant": store.get_tenant_admin_details(target_id)}
+
+    if "review_url" in fields and req.review_url is not None and req.review_url.strip():
+        try:
+            validated_review_url = validate_google_review_url(req.review_url, allow_empty=True)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    else:
+        validated_review_url = req.review_url.strip() if ("review_url" in fields and req.review_url is not None) else None
+
+    now = _time.time()
+    changed_fields: list[str] = []
+
+    with _tx(store._connect, immediate=True) as db:
+        t_cols = {r[1] for r in db.execute("PRAGMA table_info(tenants)").fetchall()}
+        t_updates: dict[str, object] = {}
+        if "business_name" in fields and req.business_name is not None:
+            t_updates["business_name"] = req.business_name.strip()
+        if "category" in fields and req.category is not None:
+            t_updates["category"] = req.category.strip()
+        if "branch" in fields and req.branch is not None:
+            t_updates["branch"] = req.branch.strip()
+        if "description" in fields and req.description is not None:
+            t_updates["description"] = req.description.strip()
+        if "review_url" in fields and validated_review_url is not None:
+            t_updates["review_url"] = validated_review_url
+        if "contact_phone" in fields and req.contact_phone is not None and "contact_phone" in t_cols:
+            t_updates["contact_phone"] = req.contact_phone.strip()
+        if "contact_email" in fields and req.contact_email is not None and "contact_email" in t_cols:
+            t_updates["contact_email"] = req.contact_email.strip().lower()
+
+        if t_updates:
+            set_sql = ", ".join(f"{k} = ?" for k in t_updates) + ", updated_at = ?"
+            db.execute(f"UPDATE tenants SET {set_sql} WHERE id = ?", [*t_updates.values(), now, target_id])
+            changed_fields.extend(t_updates.keys())
+
+        bp_cols = {r[1] for r in db.execute("PRAGMA table_info(business_profiles)").fetchall()}
+        bp_map = {
+            "business_name": ("display_name", req.business_name.strip() if req.business_name is not None else None),
+            "category": ("category", req.category.strip() if req.category is not None else None),
+            "branch": ("branch_name", req.branch.strip() if req.branch is not None else None),
+            "description": ("description", req.description.strip() if req.description is not None else None),
+            "tagline": ("tagline", req.tagline.strip() if req.tagline is not None else None),
+            "contact_phone": ("phone_number", req.contact_phone.strip() if req.contact_phone is not None else None),
+            "contact_email": ("email", req.contact_email.strip().lower() if req.contact_email is not None else None),
+            "address": ("address", req.address.strip() if req.address is not None else None),
+            "website_url": ("website_url", req.website_url.strip() if req.website_url is not None else None),
+            "opening_hours": ("opening_hours", req.opening_hours.strip() if req.opening_hours is not None else None),
+            "instagram_url": ("instagram_url", req.instagram_url.strip() if req.instagram_url is not None else None),
+            "facebook_url": ("facebook_url", req.facebook_url.strip() if req.facebook_url is not None else None),
+            "whatsapp_url": ("whatsapp_url", req.whatsapp_url.strip() if req.whatsapp_url is not None else None),
+        }
+        bp_updates = {col: val for fkey, (col, val) in bp_map.items() if fkey in fields and val is not None and col in bp_cols}
+        if bp_updates:
+            has_bp = db.execute("SELECT 1 FROM business_profiles WHERE tenant_id = ?", (target_id,)).fetchone()
+            if has_bp:
+                set_sql = ", ".join(f"{k} = ?" for k in bp_updates) + ", updated_at = ?"
+                db.execute(f"UPDATE business_profiles SET {set_sql} WHERE tenant_id = ?", [*bp_updates.values(), now, target_id])
+            else:
+                cols = ["tenant_id", *bp_updates.keys(), "created_at", "updated_at"]
+                vals = [target_id, *bp_updates.values(), now, now]
+                db.execute(
+                    f"INSERT INTO business_profiles ({', '.join(cols)}) VALUES ({', '.join(['?'] * len(cols))})",
+                    vals,
+                )
+            for fkey in bp_map:
+                if fkey in fields and fkey not in changed_fields:
+                    changed_fields.append(fkey)
+
+        if "owner_name" in fields and req.owner_name is not None:
+            owner_row = db.execute(
+                """
+                SELECT u.id FROM tenant_memberships m
+                JOIN users u ON u.id = m.user_id
+                WHERE m.tenant_id = ? AND m.role = 'owner'
+                LIMIT 1
+                """,
+                (target_id,),
+            ).fetchone()
+            if owner_row:
+                db.execute("UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?", (req.owner_name.strip(), now, owner_row[0]))
+                changed_fields.append("owner_name")
+
+        audit_tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='client_security_audit'").fetchall()}
+        if audit_tables and changed_fields:
+            db.execute(
+                """
+                INSERT INTO client_security_audit (id, tenant_id, user_id, actor_user_id, event_type, reason, created_at)
+                VALUES (?, ?, NULL, ?, 'tenant_profile_updated', ?, ?)
+                """,
+                (f"aud_{_uuid.uuid4().hex[:14]}", target_id, ctx.user_id, f"Updated fields: {', '.join(sorted(set(changed_fields)))}", now),
+            )
+
+    # Post-commit sync with google_review_manager (never pollutes config on rollback)
+    try:
+        fresh = store.get_tenant(target_id) or existing
+        google_review_manager.update_business_config(
+            business_id=target_id,
+            google_review_url=fresh.get("review_url", ""),
+            business_name=fresh.get("business_name", target_id),
+            branch=fresh.get("branch", ""),
+            category=fresh.get("category", "Cafe"),
+            description=fresh.get("description", ""),
+        )
+    except Exception:
+        pass
+
+    return {
+        "tenant_id": target_id,
+        "updated_fields": sorted(set(changed_fields)),
+        "tenant": store.get_tenant_admin_details(target_id),
+    }
+
+
+@router.get("/platform/tenants/{business_id}/subscriptions")
+async def list_tenant_subscriptions_admin(
+    business_id: str,
+    _: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    """Return immutable subscription & payment history for a tenant (newest first)."""
+    import json as _json
+    from backend.app.core.subscriptions import COMMERCIAL_PLANS, format_ist_date
+
+    valid_id = validate_business_id(business_id)
+    target_id = canonical_tenant_id(valid_id)
+    if not store.get_tenant(target_id):
+        raise HTTPException(status_code=404, detail=f"Tenant '{valid_id}' not found.")
+
+    with store._connect() as db:
+        cols = {r[1] for r in db.execute("PRAGMA table_info(subscriptions)").fetchall()}
+        has_pricing = {"currency", "base_price", "discount_amount", "final_amount", "payment_reference", "receipt_number", "payment_date"}.issubset(cols)
+        if has_pricing:
+            rows = db.execute(
+                """
+                SELECT id, plan_code, billing_cycle, entitlements_json, status, payment_status,
+                       activated_at, expires_at, currency, base_price, discount_amount, final_amount,
+                       payment_reference, receipt_number, payment_date, created_at
+                FROM subscriptions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 50
+                """,
+                (target_id,),
+            ).fetchall()
+        else:
+            rows = []
+    return [
+        {
+            "id": r[0],
+            "plan_code": r[1],
+            "plan_name": COMMERCIAL_PLANS.get(r[1], {"name": r[1]})["name"],
+            "billing_cycle": r[2],
+            "entitlements": _json.loads(r[3] or "[]"),
+            "status": r[4],
+            "payment_status": r[5],
+            "activation_date_str": format_ist_date(r[6]),
+            "expiry_date_str": format_ist_date(r[7]),
+            "currency": r[8] or "INR",
+            "base_price": r[9],
+            "discount_amount": r[10] or 0.0,
+            "final_amount": r[11],
+            "payment_reference": r[12] or "",
+            "receipt_number": r[13] or "",
+            "payment_date_str": format_ist_date(r[14]) if r[14] else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/platform/tenants/{business_id}/revoke-sessions")
+async def revoke_tenant_sessions_admin(
+    business_id: str,
+    ctx: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    """Revoke all active sessions for a tenant and record an audit event."""
+    import time as _time
+    import uuid as _uuid
+    from backend.app.core.database.transaction import transaction as _tx
+
+    valid_id = validate_business_id(business_id)
+    target_id = canonical_tenant_id(valid_id)
+    if not store.get_tenant(target_id):
+        raise HTTPException(status_code=404, detail=f"Tenant '{valid_id}' not found.")
+
+    now = _time.time()
+    with _tx(store._connect, immediate=True) as db:
+        cur = db.execute(
+            "UPDATE sessions SET revoked_at = ? WHERE active_tenant_id = ? AND revoked_at IS NULL",
+            (now, target_id),
+        )
+        revoked = cur.rowcount
+        audit_tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='client_security_audit'").fetchall()}
+        if audit_tables:
+            db.execute(
+                """
+                INSERT INTO client_security_audit (id, tenant_id, user_id, actor_user_id, event_type, reason, created_at)
+                VALUES (?, ?, NULL, ?, 'admin_sessions_revoked', ?, ?)
+                """,
+                (f"aud_{_uuid.uuid4().hex[:14]}", target_id, ctx.user_id, f"Revoked {revoked} active session(s)", now),
+            )
+    return {"tenant_id": target_id, "revoked_sessions": revoked}
