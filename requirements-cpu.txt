@@ -1,0 +1,3 @@
+# Reproducible CPU-only production dependencies (excludes NVIDIA/CUDA/Triton wheels)
+--extra-index-url https://download.pytorch.org/whl/cpu
+-r requirements.txt
