@@ -17,10 +17,7 @@ export default function FallbackTemplate({ templateData, journeyState }) {
     personalNote,
     setPersonalNote,
     ideas,
-    selectedIdeaId,
     onSelectIdea,
-    draftReview,
-    onDirectGoogleHandoff,
     onOpenPrivateFeedback,
     showFeedbackChoice = false,
     onDismissFeedbackChoice = () => {},
@@ -189,51 +186,38 @@ export default function FallbackTemplate({ templateData, journeyState }) {
         )}
       </section>
 
-      {/* Suggestions or Direct Review Action */}
+      {/* Suggestions — Direct Tap Handoff */}
       <section className="vt-card" style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '20px', marginBottom: '20px' }}>
-        <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#334155', marginBottom: '12px' }}>{t.reviewIdeas}</h3>
-        {ideas.map((idea) => (
-          <div
+        <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>{t.reviewIdeas}</h3>
+        <p data-testid="tap-review-hint" style={{ margin: '0 0 12px', fontSize: '0.82rem', color: '#64748B' }}>
+          {t.tapReviewHint || 'Tap a review to copy it and open Google Reviews.'}
+        </p>
+        {ideas.map((idea, idx) => (
+          <button
             key={idea.id}
+            type="button"
+            data-testid={`fallback-idea-card-${idx}`}
             onClick={() => onSelectIdea(idea)}
             style={{
+              display: 'block',
+              width: '100%',
+              textAlign: 'left',
               padding: '14px',
-              border: selectedIdeaId === idea.id ? `2px solid ${accent}` : '1px solid #E2E8F0',
+              border: '1px solid #E2E8F0',
               borderRadius: '10px',
               marginBottom: '10px',
               cursor: 'pointer',
-              background: selectedIdeaId === idea.id ? `${accent}0A` : '#FFFFFF',
+              background: '#FFFFFF',
               transition: 'all 0.15s',
             }}
           >
-            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: accent, textTransform: 'uppercase', marginBottom: '4px' }}>{idea.focus}</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: accent, textTransform: 'uppercase' }}>{idea.focus}</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748B' }}>{t.cardCopyOpenHint || 'Copy & open'} ↗</span>
+            </div>
             <p style={{ margin: 0, fontSize: '0.92rem', color: '#1E293B', lineHeight: '1.4' }}>{idea.text}</p>
-          </div>
+          </button>
         ))}
-
-        {/* Google Handoff CTA */}
-        <button
-          type="button"
-          onClick={() => onDirectGoogleHandoff(draftReview)}
-          style={{
-            width: '100%',
-            padding: '14px',
-            backgroundColor: accent,
-            color: '#FFFFFF',
-            border: 'none',
-            borderRadius: '10px',
-            fontWeight: 700,
-            fontSize: '1rem',
-            cursor: 'pointer',
-            marginTop: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '8px',
-          }}
-        >
-          <span>{t.copyAndOpenGoogle}</span>
-        </button>
         {!showFeedbackChoice && !privateSent && (
           <div style={{ marginTop: '8px', textAlign: 'center' }}>
             <button

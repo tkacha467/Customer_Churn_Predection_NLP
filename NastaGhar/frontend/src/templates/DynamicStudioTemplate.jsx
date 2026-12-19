@@ -78,7 +78,7 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
     loadingIdeas = false,
     selectedIdeaId = null,
     onSelectIdea = () => {},
-    onHighlightIdea,
+    onUpdateIdeaText = null,
     onLoadDraftFromIdea,
     draftReview = '',
     setDraftReview = () => {},
@@ -100,6 +100,7 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
   const [logoLoadError, setLogoLoadError] = useState(false);
   const [coverLoadError, setCoverLoadError] = useState(false);
   const [showEditorMode, setShowEditorMode] = useState(false);
+  const [editingIdeaId, setEditingIdeaId] = useState(null);
   const [localStarted, setLocalStarted] = useState(Boolean(reviewStarted));
   const [activeProgressStep, setActiveProgressStep] = useState(
     (isAdminPreview || reviewStarted) ? 2 : 1
@@ -1116,18 +1117,13 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
 
   const handleCardSelect = (idea) => {
     setActiveProgressStep(3);
-    if (typeof onHighlightIdea === 'function') {
-      onHighlightIdea(idea);
-    } else if (typeof onLoadDraftFromIdea === 'function') {
-      onLoadDraftFromIdea(idea);
-    } else {
-      onSelectIdea(idea);
-    }
+    onSelectIdea(idea);
   };
 
   const handleOpenEditForIdea = (idea, e) => {
     if (e) e.stopPropagation();
     setActiveProgressStep(3);
+    setEditingIdeaId(idea.id || null);
     if (typeof onLoadDraftFromIdea === 'function') {
       onLoadDraftFromIdea(idea);
     } else {
@@ -1135,6 +1131,13 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
     }
     setShowEditorMode(true);
     window.setTimeout(() => editorTextareaRef.current?.focus(), 60);
+  };
+
+  const handleSaveAndBackFromEditor = () => {
+    if (editingIdeaId && typeof onUpdateIdeaText === 'function' && draftReview.trim()) {
+      onUpdateIdeaText(editingIdeaId, draftReview.trim());
+    }
+    setShowEditorMode(false);
   };
 
   // ── STEP 3: SUGGESTIONS, EDIT & GOOGLE HANDOFF (MATCHING LIGHT GLASSMORPHISM) ──
@@ -1159,7 +1162,15 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
           </h3>
           <button
             type="button"
-            onClick={() => setShowEditorMode(!showEditorMode)}
+            data-testid="studio-toggle-editor-btn"
+            onClick={() => {
+              if (showEditorMode) {
+                handleSaveAndBackFromEditor();
+              } else {
+                setEditingIdeaId(null);
+                setShowEditorMode(true);
+              }
+            }}
             style={{
               background: 'rgba(255, 255, 255, 0.72)',
               border: `1px solid ${palette.stepBorder}`,
@@ -1228,104 +1239,111 @@ export default function DynamicStudioTemplate({ templateData, journeyState = {},
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
-            {loadingIdeas && (!ideas || ideas.length === 0) ? (
-              <div style={{ padding: '16px', textAlign: 'center', fontSize: '0.88rem', color: palette.mutedInk }}>
-                {t.refiningIdeas || 'Crafting review suggestions...'}
-              </div>
-            ) : (
-              (ideas || []).map((idea, idx) => {
-                const isSelected = selectedIdeaId ? selectedIdeaId === idea.id : idx === 0;
-                return (
+          <>
+            <p
+              data-testid="tap-review-hint"
+              style={{
+                margin: '4px 0 10px',
+                fontSize: '0.8rem',
+                color: palette.mutedInk,
+                lineHeight: 1.4,
+              }}
+            >
+              {t.tapReviewHint || 'Tap a review to copy it and open Google Reviews.'}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {loadingIdeas && (!ideas || ideas.length === 0) ? (
+                <div style={{ padding: '16px', textAlign: 'center', fontSize: '0.88rem', color: palette.mutedInk }}>
+                  {t.refiningIdeas || 'Crafting review suggestions...'}
+                </div>
+              ) : (
+                (ideas || []).map((idea, idx) => (
                   <div
                     key={idea.id || idx}
                     className="vt-idea-card"
-                    data-testid={`studio-idea-card-${idx}`}
-                    onClick={() => handleCardSelect(idea)}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isSelected}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleCardSelect(idea);
-                      }
-                    }}
                     style={{
-                      padding: '13px 14px',
+                      padding: '12px 14px',
                       borderRadius: '14px',
-                      border: isSelected ? `2px solid ${palette.accentInk}` : `1px solid ${palette.stepBorder}`,
-                      backgroundColor: isSelected ? `${palette.ctaSolid}12` : 'rgba(255, 255, 255, 0.74)',
-                      cursor: 'pointer',
+                      border: `1px solid ${palette.stepBorder}`,
+                      backgroundColor: 'rgba(255, 255, 255, 0.78)',
                       transition: 'all 0.15s ease',
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <span
-                          style={{
-                            fontSize: '0.7rem',
-                            fontWeight: 800,
-                            color: palette.accentInk,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.5px',
-                          }}
-                        >
-                          {formatStyleLabel(idea.focus)}
-                        </span>
-                        {isSelected && (
-                          <span
-                            style={{
-                              fontSize: '0.67rem',
-                              fontWeight: 700,
-                              padding: '1px 7px',
-                              borderRadius: '9999px',
-                              backgroundColor: palette.accentInk,
-                              color: getContrastTextColor(palette.accentInk),
-                            }}
-                          >
-                            {t.selectedBadge || 'Selected'} ✓
-                          </span>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        data-testid={`studio-edit-idea-${idx}`}
-                        onClick={(e) => handleOpenEditForIdea(idea, e)}
+                      <span
                         style={{
-                          background: 'rgba(15, 23, 42, 0.06)',
-                          border: `1px solid ${palette.stepBorder}`,
-                          borderRadius: '8px',
-                          padding: '3px 9px',
-                          fontSize: '0.73rem',
-                          fontWeight: 600,
-                          color: palette.textInk,
-                          cursor: 'pointer',
+                          fontSize: '0.7rem',
+                          fontWeight: 800,
+                          color: palette.accentInk,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
                         }}
                       >
-                        {t.editBtn || 'Edit'}
-                      </button>
+                        {formatStyleLabel(idea.focus)}
+                      </span>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 600, color: palette.mutedInk }}>
+                          {t.cardCopyOpenHint || 'Copy & open'} ↗
+                        </span>
+                        <button
+                          type="button"
+                          data-testid={`studio-edit-idea-${idx}`}
+                          onClick={(e) => handleOpenEditForIdea(idea, e)}
+                          style={{
+                            background: 'rgba(15, 23, 42, 0.06)',
+                            border: `1px solid ${palette.stepBorder}`,
+                            borderRadius: '8px',
+                            padding: '3px 9px',
+                            fontSize: '0.73rem',
+                            fontWeight: 600,
+                            color: palette.textInk,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {t.editBtn || 'Edit'}
+                        </button>
+                      </div>
                     </div>
-                    <p style={{ margin: 0, fontSize: '0.9rem', color: palette.textInk, lineHeight: 1.5 }}>
+                    <button
+                      type="button"
+                      data-testid={`studio-idea-card-${idx}`}
+                      aria-label={`${formatStyleLabel(idea.focus)}: ${t.tapReviewHint || 'Tap to copy review and open Google Reviews'}`}
+                      onClick={() => handleCardSelect(idea)}
+                      style={{
+                        display: 'block',
+                        width: '100%',
+                        textAlign: 'left',
+                        background: 'transparent',
+                        border: 'none',
+                        padding: '2px 0',
+                        margin: 0,
+                        fontSize: '0.9rem',
+                        color: palette.textInk,
+                        lineHeight: 1.5,
+                        cursor: 'pointer',
+                      }}
+                    >
                       {idea.text}
-                    </p>
+                    </button>
                   </div>
-                );
-              })
-            )}
-          </div>
+                ))
+              )}
+            </div>
+          </>
         )}
 
-        <button
-          type="button"
-          className="vt-cta-btn"
-          data-testid="studio-google-handoff-btn"
-          onClick={() => onDirectGoogleHandoff(effectiveDraft)}
-          style={getCtaButtonStyles(false)}
-        >
-          <span>{t.copyAndOpenGoogle || 'Copy & Open Google Review'}</span>
-          <span aria-hidden="true">↗</span>
-        </button>
+        {showEditorMode && (
+          <button
+            type="button"
+            className="vt-cta-btn"
+            data-testid="studio-google-handoff-btn"
+            onClick={() => onDirectGoogleHandoff(effectiveDraft)}
+            style={{ ...getCtaButtonStyles(false), marginTop: '12px' }}
+          >
+            <span>{t.copyAndOpenGoogle || 'Copy & Open Google Review'}</span>
+            <span aria-hidden="true">↗</span>
+          </button>
+        )}
       </section>
     </div>
   );

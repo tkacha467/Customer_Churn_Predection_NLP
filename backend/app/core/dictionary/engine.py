@@ -622,53 +622,53 @@ def compose_dictionary_ideas(
         sec_clause_3 = f" {extra_clauses[base_idx % len(extra_clauses)].format(topic=topic_secondary)}" if topic_secondary else ""
         if lang == "gujarati":
             pers_mid = {
-                5: "Khas kari ne ahi nu {topic} mane khub pasand aavyu, ane aakhi {visit} aramdayak rahi.{sec} Jo tamne ek bharosemand jagya pasand hoy to aa jagya tamne pan gamse.",
+                5: "Khas kari ne ahi nu {topic} mane khub j gamyu ane aakhi {visit} aramdayak rahi.{sec} Fari thi aavvanu jarur man thase ane mitro ne pan kahish.",
                 4: "Mari najar ma ahi nu {topic} khub saru hatu ane badhu samay par vyavasthit rahyu.{sec} Ekandare {visit} ma koi taklif na padi ane santosh thayo.",
-                3: "Mari {visit} daramyana {topic} thik-thak rahyu, pan ketlik babto haju vadhu sari thai shake.{sec} Samanya ritiye ek thik anubhav rahyo pan sudhara ni apeksha che.",
-                2: "Mara anubhav mujab {topic} par apeksha pramane dhyan na apayu ane kami mehsoos thai.{sec} Jo team aa babto sudhare to aagal jata anubhav saro thai shake.",
-                1: "Khas kari ne {topic} babte aaj no anubhav khub nirashajanak rahyo ane apeksha puri na thai.{sec} Grahako na vishwas mate tatkalik sudhara jaruri che.",
+                3: "Mari {visit} daramyana ahi nu {topic} samanya ane thik rahyu, pan ketlik babto haju vadhu sari thai shake.{sec} Thoda sudhara thi anubhav vadhu saro thase.",
+                2: "Mara anubhav mujab ahi nu {topic} par apeksha pramane dhyan na apayu ane kami mehsoos thai.{sec} Jo team dhyan aape to aagal anubhav saro thase.",
+                1: "Khas kari ne ahi nu {topic} babte aaj no anubhav khub nirashajanak rahyo ane apeksha puri na thai.{sec} Grahako mate tatkalik sudhara jaruri che.",
             }[r].format(topic=topic_primary, visit=v_alt, sec=sec_clause_3)
         elif lang == "hindi":
             pers_mid = {
-                5: "Khaaskar yahan ka {topic} mujhe bahut pasand aaya aur poori {visit} aaramdayak rahi.{sec} Apne doston aur parivar ko bhi yahan aane ki salah zaroor dunga.",
-                4: "Mere hisaab se {topic} ka star kaafi achha tha aur poora anubhav bina pareshani ke raha.{sec} Ek sukhad {visit} rahi jahan sab kuch dhang se sambhala gaya.",
-                3: "Is {visit} ke dauran {topic} samanya raha, halanki kuch chhoti cheezein aur behtar ho sakti thin.{sec} Kul milakar thik anubhav raha par consistency ki kami lagi.",
-                2: "Mere anubhav me {topic} par jitna dhyan milna chahiye tha utna nahi mila.{sec} Agar team in baaton par kaam kare to agli baar anubhav behtar hoga.",
-                1: "Khaaskar {topic} ko lekar aaj ka anubhav bahut kharab raha aur ummeed bilkul poori nahi hui.{sec} Grahakon ke bharose ke liye turant aur gambhir sudhar zaroori hai.",
+                5: "Khaaskar yahan ka {topic} mujhe dil se bahut pasand aaya aur poori {visit} aaramdayak rahi.{sec} Apne doston ko bhi yahan aane ki salah zaroor dunga.",
+                4: "Mere hisaab se yahan ka {topic} kaafi achha tha aur sab kuch dhang se sambhala gaya.{sec} Ek sukhad {visit} rahi aur koi pareshani nahi aayi.",
+                3: "Is {visit} ke dauran yahan ka {topic} samanya raha, halanki kuch cheezein aur behtar ho sakti thin.{sec} Kul milakar thik anubhav raha par sudhar ki gunjaish hai.",
+                2: "Mere anubhav me yahan ke {topic} par jitna dhyan milna chahiye tha utna bilkul nahi mila.{sec} Agar team in baaton par kaam kare to behtar hoga.",
+                1: "Khaaskar yahan ke {topic} ko lekar aaj ka anubhav bahut kharab raha aur ummeed poori nahi hui.{sec} Grahakon ke bharose ke liye turant sudhar zaroori hai.",
             }[r].format(topic=topic_primary, visit=v_alt, sec=sec_clause_3)
         else:
             pers_mid = {
-                5: "Specifically, the {topic} stood out from start to finish and made my {visit} genuinely memorable.{sec} Everything felt thoughtfully handled, which made the time spent here worthwhile.",
-                4: "Looking back on my {visit}, the {topic} stood out cleanly and helped create a comfortable experience.{sec} Only minor details keep it from a perfect score, and I left satisfied.",
-                3: "During this {visit}, the {topic} felt satisfactory overall, though a couple of moments felt uneven.{sec} It met basic expectations, and with tighter consistency it could easily become a favorite.",
-                2: "From my perspective, the {topic} fell short of what I expected during this {visit}.{sec} With better focus and consistency from the team, future visits could go much better.",
-                1: "Specifically, my experience with the {topic} during this {visit} left a lot to be desired.{sec} Essential basics were missed today, and immediate improvements are clearly needed.",
+                5: "Specifically, the {topic} stood out from start to finish and made my {visit} genuinely memorable.{sec} Everything felt thoughtfully handled and well worth the time.",
+                4: "Looking back on my {visit}, the {topic} stood out cleanly and helped create a comfortable experience.{sec} Only minor details keep it from a perfect score.",
+                3: "During this {visit}, the {topic} felt satisfactory overall, though a couple of moments felt uneven.{sec} With tighter consistency, it could easily become a favorite.",
+                2: "From my perspective, the {topic} fell short of what I expected during this {visit}.{sec} With better focus from the team, future visits could improve.",
+                1: "Specifically, my experience with the {topic} during this {visit} left a lot to be desired.{sec} Essential basics were missed and prompt improvements are needed.",
             }[r].format(topic=topic_primary, visit=v_alt, sec=sec_clause_3)
         idea_3_text = f"{open_3} {pers_mid}{note_fragment}".strip()
     else:
         if lang == "gujarati":
             pers_empty = {
-                5: "Ahi nu aakhu vatavaran ane vyavastha mara mate khub sukhmay ane yaadgar rahi.{note} Aavi sari jagya par fari thi aavvanu jarur man thase ane mitro ne pan kahish.",
+                5: "Ahi nu aakhu vatavaran ane vyavastha mara mate khub sukhmay ane yaadgar rahi.{note} Aavi sari jagya par fari aavvanu jarur man thase ane mitro ne pan kahish.",
                 4: "Samagra {visit} daramyana badhu shanti thi ane saras rite par padyu ane santosh thayo.{note} Ek visvasniya jagya tarike aa anubhav khub saro lagyo.",
-                3: "Ekandare mari {visit} samanya rahi ane koi khas complain na hati, pan highlight pan na lagi.{note} Thoda sudhara thi aa jagya haju vadhu sari bani shake.",
+                3: "Ekandare mari {visit} samanya rahi ane koi khas complain na hati, pan highlight pan na lagi.{note} Thoda sudhara thi aa jagya vadhu sari bani shake.",
                 2: "Mari {visit} daramyana anubhav thodo nirashajanak rahyo ane apeksha mujab suvidha na mali.{note} Management thodu vadhare dhyan aape tevi asha che.",
-                1: "Aaj ni aakhi {visit} bilkul apeksha mujab na rahi ane khub j nirasha thai.{note} Grahako na behtar anubhav mate tatkalik sudhara karva jaruri che.",
+                1: "Aaj ni aakhi {visit} bilkul apeksha mujab na rahi ane khub nirasha thai.{note} Grahako na behtar anubhav mate tatkalik sudhara karva jaruri che.",
             }[r].format(visit=v_alt, note=note_fragment)
         elif lang == "hindi":
             pers_empty = {
-                5: "Yahan ka poora mahol aur vyavastha mere liye sach me kaafi sukhad aur yaadgar rahi.{note} Itne achhe anubhav ke baad main dubara yahan zaroor aana chahunga.",
+                5: "Yahan ka poora mahol aur vyavastha mere liye sach me sukhad aur yaadgar rahi.{note} Itne achhe anubhav ke baad main dubara zaroor aana chahunga.",
                 4: "Poori {visit} ke dauran sab kuch aaram se aur dhang se chala, jisse santosh mila.{note} Mere hisaab se yeh ek bharosemand aur aaramdayak jagah hai.",
-                3: "Kul milakar meri {visit} thik rahi, halanki anubhav kaafi samanya tha aur kuch khaas nahi laga.{note} Thode dhyan se yahan ki quality aur behtar ho sakti hai.",
+                3: "Kul milakar meri {visit} thik rahi, halanki anubhav kaafi samanya tha aur kuch khaas nahi laga.{note} Thode dhyan se yahan ki quality behtar ho sakti hai.",
                 2: "Meri {visit} ke dauran anubhav thoda nirashajanak raha aur ummeed ke hisaab se suvidha nahi mili.{note} Agli baar behtar dhyan aur sudhar ki ummeed hai.",
-                1: "Aaj ki poori {visit} ummeed se bilkul alag aur nirashajanak rahi.{note} Grahakon ka vishwas jeetne ke liye yahan turant aur bade sudhar zaroori hain.",
+                1: "Aaj ki poori {visit} ummeed se bilkul alag aur behad nirashajanak rahi.{note} Grahakon ka vishwas jeetne ke liye yahan turant aur bade sudhar zaroori hain.",
             }[r].format(visit=v_alt, note=note_fragment)
         else:
             pers_empty = {
-                5: "From start to finish, the atmosphere felt welcoming and every part of my {visit} came together effortlessly.{note} It is rare to leave feeling this pleased, and I would gladly visit again soon.",
-                4: "Throughout my {visit}, things ran smoothly and left a genuinely positive impression overall.{note} It was a reliable, comfortable experience that makes it easy to visit again.",
-                3: "Overall my {visit} was decent, though nothing felt especially memorable and there was room for polish.{note} Adding a bit more consistency would turn this into a much stronger experience.",
-                2: "My recent {visit} felt underwhelming compared to expectations, with noticeable gaps that dampened the experience.{note} Addressing the basics consistently would make a big difference for guests.",
-                1: "Unfortunately today's {visit} fell well short across the board and left me quite dissatisfied.{note} Meaningful changes are needed quickly so future guests receive a much better experience.",
+                5: "From start to finish, the atmosphere felt welcoming and every part of my {visit} came together.{note} I left feeling pleased and would gladly visit again.",
+                4: "Throughout my {visit}, things ran smoothly and left a genuinely positive impression overall.{note} It was a reliable, comfortable experience that makes it easy to return.",
+                3: "Overall my {visit} was decent, though nothing felt especially memorable and there was room for polish.{note} Adding more consistency would make it much stronger.",
+                2: "My recent {visit} felt underwhelming compared to expectations, with noticeable gaps that dampened it.{note} Addressing the basics consistently would make a big difference.",
+                1: "Unfortunately today's {visit} fell well short across the board and left me quite dissatisfied.{note} Meaningful changes are needed quickly for future guests.",
             }[r].format(visit=v_alt, note=note_fragment)
         idea_3_text = f"{open_3} {pers_empty}".strip()
 
