@@ -188,7 +188,7 @@ def test_customer_self_service_verified_email_change_and_cross_product_sync(edit
     # Prior session revoked after email change
     assert oc.patch("/api/auth/me", json={"display_name": "Revoked"}).status_code == 401
 
-    # Cross-product synchronization check
+    # Cross-product synchronization check (including canonical review_url in public studio config)
     ac.patch(
         "/api/platform/tenants/demo_edit",
         json={
@@ -196,8 +196,12 @@ def test_customer_self_service_verified_email_change_and_cross_product_sync(edit
             "category": "Coffee Roastery",
             "address": "99 Sync Ave",
             "contact_phone": "+91 90000 11111",
+            "review_url": "https://search.google.com/local/writereview?placeid=ChIJSyncPlace123",
         },
     )
+    pub_cfg = TestClient(app).get("/api/public/businesses/demo_edit/config")
+    assert pub_cfg.status_code == 200
+    assert pub_cfg.json()["googleReviewUrl"] == "https://search.google.com/local/writereview?placeid=ChIJSyncPlace123"
     slug_res = TestClient(app).get("/api/tenants/by-slug/demo-edit")
     assert slug_res.status_code == 200
     assert slug_res.json()["business_name"] == "Synced Roastery"
