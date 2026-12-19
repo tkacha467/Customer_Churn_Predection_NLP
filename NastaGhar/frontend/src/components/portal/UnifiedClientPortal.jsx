@@ -80,6 +80,28 @@ export function UnifiedClientPortal({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [passwordStatus, setPasswordStatus] = useState({ type: '', text: '' });
+  const [ownerNameInput, setOwnerNameInput] = useState('');
+  const [ownerNameStatus, setOwnerNameStatus] = useState({ type: '', text: '' });
+  const [isSavingOwnerName, setIsSavingOwnerName] = useState(false);
+  const [newEmailInput, setNewEmailInput] = useState('');
+  const [emailChangePassword, setEmailChangePassword] = useState('');
+  const [emailChangeStatus, setEmailChangeStatus] = useState({ type: '', text: '' });
+  const [isRequestingEmailChange, setIsRequestingEmailChange] = useState(false);
+  const [accountSummary, setAccountSummary] = useState(null);
+
+  useEffect(() => {
+    if (activeTab !== 'settings') return;
+    let cancelled = false;
+    apiFetch('/api/auth/account-summary')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setAccountSummary(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab]);
 
   // Synchronize tab changes to URL search params
   const handleSelectTab = useCallback((newTab, { preserveGuardNotice = false, replaceHistory = false } = {}) => {
@@ -389,6 +411,165 @@ export function UnifiedClientPortal({
                 Your business profile defines the authoritative brand identity across all enabled VAJRA AI products.
                 Any updates made to your name, contact details, opening hours, or logo automatically propagate across Product A and Product B.
               </p>
+            </AdminCard>
+
+            {/* Owner Name & Verified Email Self-Service */}
+            <AdminCard
+              title="Owner Profile & Verified Email"
+              subtitle="Update your display name or request a verified registered email change"
+            >
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const clean = (ownerNameInput || user?.display_name || '').trim();
+                  if (!clean) return;
+                  setIsSavingOwnerName(true);
+                  setOwnerNameStatus({ type: '', text: '' });
+                  try {
+                    const res = await apiFetch('/api/auth/me', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ display_name: clean }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) setOwnerNameStatus({ type: 'error', text: data.detail || 'Could not update owner name.' });
+                    else setOwnerNameStatus({ type: 'success', text: 'Owner display name updated.' });
+                  } catch {
+                    setOwnerNameStatus({ type: 'error', text: 'Network error updating owner name.' });
+                  } finally {
+                    setIsSavingOwnerName(false);
+                  }
+                }}
+                style={{ maxWidth: '520px', display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '18px' }}
+              >
+                <div style={{ flex: '1 1 240px' }}>
+                  <AdminInput
+                    label="Owner Display Name"
+                    id="portal-owner-display-name"
+                    type="text"
+                    value={ownerNameInput !== '' ? ownerNameInput : (user?.display_name || '')}
+                    onChange={(e) => setOwnerNameInput(e.target.value)}
+                    required
+                  />
+                </div>
+                <AdminButton type="submit" variant="secondary" disabled={isSavingOwnerName}>
+                  {isSavingOwnerName ? 'Saving…' : 'Save Name'}
+                </AdminButton>
+                {ownerNameStatus.text && (
+                  <div style={{ width: '100%' }}>
+                    <AdminNotification type={ownerNameStatus.type} message={ownerNameStatus.text} />
+                  </div>
+                )}
+              </form>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setIsRequestingEmailChange(true);
+                  setEmailChangeStatus({ type: '', text: '' });
+                  try {
+                    const res = await apiFetch('/api/auth/email-change/request', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        new_email: newEmailInput.trim(),
+                        current_password: emailChangePassword,
+                      }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                      setEmailChangeStatus({ type: 'error', text: data.detail || 'Failed to initiate email change.' });
+                    } else {
+                      setEmailChangeStatus({ type: 'success', text: data.message || 'Verification link sent to your new email address.' });
+                      setNewEmailInput('');
+                      setEmailChangePassword('');
+                    }
+                  } catch {
+                    setEmailChangeStatus({ type: 'error', text: 'Network error requesting email change.' });
+                  } finally {
+                    setIsRequestingEmailChange(false);
+                  }
+                }}
+                style={{ maxWidth: '520px', display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '16px', borderTop: '1px solid #E3E8E3' }}
+              >
+                <strong style={{ fontSize: '13.5px', color: '#26352D' }}>Change Registered Email (Verification Required)</strong>
+                {emailChangeStatus.text && <AdminNotification type={emailChangeStatus.type} message={emailChangeStatus.text} />}
+                <AdminInput
+                  label="New Registered Email"
+                  id="portal-new-email"
+                  type="email"
+                  value={newEmailInput}
+                  onChange={(e) => setNewEmailInput(e.target.value)}
+                  placeholder="newowner@business.com"
+                  required
+                />
+                <AdminInput
+                  label="Current Password (Required to Authorize)"
+                  id="portal-email-change-password"
+                  type="password"
+                  value={emailChangePassword}
+                  onChange={(e) => setEmailChangePassword(e.target.value)}
+                  required
+                />
+                <div>
+                  <AdminButton type="submit" variant="secondary" disabled={isRequestingEmailChange}>
+                    {isRequestingEmailChange ? 'Sending Verification…' : 'Send Email Verification'}
+                  </AdminButton>
+                </div>
+              </form>
+            </AdminCard>
+
+            {/* Subscription, Billing & Receipt Download */}
+            <AdminCard
+              title="Subscription & Billing"
+              subtitle="Purchased products, renewal dates, and PDF payment receipts"
+            >
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+                <div style={{ backgroundColor: '#FAF9F6', padding: '12px', borderRadius: '8px', border: '1px solid #E3E8E3' }}>
+                  <span style={{ fontSize: '11px', color: '#718078', textTransform: 'uppercase', fontWeight: 600 }}>Purchased Products</span>
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#26352D', marginTop: '4px' }}>
+                    {entitlements.length > 0 ? entitlements.map((e) => (e === 'review_manager' ? 'Review System' : 'Digital Business Card')).join(' + ') : 'Standard'}
+                  </div>
+                </div>
+                {accountSummary?.subscription ? (
+                  <>
+                    <div style={{ backgroundColor: '#FAF9F6', padding: '12px', borderRadius: '8px', border: '1px solid #E3E8E3' }}>
+                      <span style={{ fontSize: '11px', color: '#718078', textTransform: 'uppercase', fontWeight: 600 }}>Subscription Plan</span>
+                      <div style={{ fontSize: '14px', fontWeight: 700, color: '#26352D', marginTop: '4px' }}>
+                        {accountSummary.subscription.plan_name} ({accountSummary.subscription.status})
+                      </div>
+                    </div>
+                    <div style={{ backgroundColor: '#FAF9F6', padding: '12px', borderRadius: '8px', border: '1px solid #E3E8E3' }}>
+                      <span style={{ fontSize: '11px', color: '#718078', textTransform: 'uppercase', fontWeight: 600 }}>Start / Renewal Date</span>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#26352D', marginTop: '4px' }}>
+                        {accountSummary.subscription.activation_date_str} → {accountSummary.subscription.expiry_date_str}
+                      </div>
+                    </div>
+                    {accountSummary.subscription.receipt_number && accountSummary.subscription.id && (
+                      <div style={{ backgroundColor: '#FAF9F6', padding: '12px', borderRadius: '8px', border: '1px solid #E3E8E3' }}>
+                        <span style={{ fontSize: '11px', color: '#718078', textTransform: 'uppercase', fontWeight: 600 }}>Payment Receipt</span>
+                        <div style={{ fontSize: '13px', fontWeight: 600, marginTop: '4px' }}>
+                          <a
+                            href={`/api/subscriptions/${encodeURIComponent(accountSummary.subscription.id)}/receipt`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ color: '#174D3A', textDecoration: 'underline' }}
+                          >
+                            Download PDF ({accountSummary.subscription.receipt_number})
+                          </a>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div style={{ backgroundColor: '#FAF9F6', padding: '12px', borderRadius: '8px', border: '1px solid #E3E8E3' }}>
+                    <span style={{ fontSize: '11px', color: '#718078', textTransform: 'uppercase', fontWeight: 600 }}>VAJRA Support</span>
+                    <div style={{ fontSize: '13px', fontWeight: 600, marginTop: '4px' }}>
+                      <a href="mailto:vajra.techworks@gmail.com" style={{ color: '#174D3A' }}>vajra.techworks@gmail.com</a>
+                    </div>
+                  </div>
+                )}
+              </div>
             </AdminCard>
 
             {/* Password Management Card */}

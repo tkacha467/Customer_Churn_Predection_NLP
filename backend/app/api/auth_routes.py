@@ -115,6 +115,29 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
+class UpdateOwnProfileRequest(BaseModel):
+    """Explicit allowlist for customer self-service owner profile updates."""
+
+    model_config = ConfigDict(extra="forbid")
+    display_name: str = Field(..., min_length=1, max_length=150)
+
+
+@router.patch("/auth/me")
+async def update_own_profile(
+    req: UpdateOwnProfileRequest,
+    ctx: TenantContext = Depends(require_auth_context),
+):
+    """Allow an authenticated user to update only their own display name (no role/email/tenant mutation)."""
+    clean_name = req.display_name.strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Display name cannot be empty.")
+    store = routes_override("get_store", get_store)()
+    with store._connect() as db:
+        db.execute("UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?", (clean_name, time.time(), ctx.user_id))
+        db.commit()
+    return {"status": "ok", "display_name": clean_name}
+
+
 @router.post("/auth/login", response_model=AuthSessionResponse)
 async def owner_login(req: OwnerLoginRequest, request: Request, response: Response):
     return await authenticate_owner_or_admin(req, request, response)
@@ -497,7 +520,7 @@ async def get_tenant_login_branding(slug: str):
     with store._connect() as db:
         row = db.execute(
             """
-            SELECT t.id, t.business_name, t.slug, t.primary_accent, t.status, p.logo_url
+            SELECT t.id, t.business_name, t.slug, t.primary_accent, t.status, p.logo_path
             FROM tenants t
             LEFT JOIN business_profiles p ON p.tenant_id = t.id
             WHERE (lower(t.slug) = ? OR lower(t.id) = ?) AND t.deleted_at IS NULL
@@ -576,6 +599,100 @@ async def reset_tenant_password(req: TenantRecoveryResetRequest, request: Reques
         ip=ip,
     )
     return {"status": "ok", "message": "Password reset successfully. Please sign in with your new password."}
+
+
+class RequestEmailChangeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(..., min_length=1, max_length=256)
+    new_email: str = Field(..., min_length=3, max_length=256)
+
+
+@router.post("/auth/email-change/request")
+async def request_registered_email_change(
+    req: RequestEmailChangeRequest,
+    request: Request,
+    ctx: TenantContext = Depends(require_auth_context),
+):
+    """Customer self-service verified email change: requires current password & unique new email."""
+    import re as _re
+    import uuid as _uuid
+    from backend.app.core.auth.activation import create_invitation_in_tx
+    from backend.app.core.auth.auth import verify_password
+    from backend.app.core.email_outbox import dispatch_outbox_item, enqueue_email
+    from backend.app.core.email_templates import render_email_change_verification, render_security_confirmation_email
+    from backend.app.core.email_urls import build_verify_email_url
+
+    new_email = req.new_email.strip().lower()
+    if not _re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", new_email):
+        raise HTTPException(422, "Please provide a valid email address.")
+    if new_email == (ctx.email or "").strip().lower():
+        raise HTTPException(400, "New email must be different from your current email.")
+
+    store = routes_override("get_store", get_store)()
+    user = store.get_user_by_id(ctx.user_id)
+    if not user or not verify_password(req.current_password, user["password_hash"]):
+        raise HTTPException(403, "Current password is incorrect.")
+    if store.get_user_by_email(new_email):
+        raise HTTPException(409, "This email address is already associated with an account.")
+
+    tenant = store.get_tenant(ctx.tenant_id) or {"id": ctx.tenant_id, "business_name": ctx.tenant_id}
+    slug = tenant.get("slug") or ctx.tenant_id
+    biz_name = tenant.get("business_name", ctx.tenant_id)
+    now = time.time()
+    outbox_ids = []
+
+    with store._connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        raw_tok = create_invitation_in_tx(
+            db, user_id=ctx.user_id, tenant_id=ctx.tenant_id, purpose="email_change", target_email=new_email
+        )
+        db.execute(
+            """
+            INSERT INTO client_security_audit (id, tenant_id, user_id, actor_user_id, event_type, reason, created_at)
+            VALUES (?, ?, ?, ?, 'email_change_requested', 'Customer requested verified email update', ?)
+            """,
+            (f"aud_{_uuid.uuid4().hex[:14]}", ctx.tenant_id, ctx.user_id, ctx.user_id, now),
+        )
+        subj_new, txt_new, htm_new = render_email_change_verification(
+            business_name=biz_name,
+            verify_url=build_verify_email_url(slug, raw_tok),
+        )
+        out_new = enqueue_email(
+            db,
+            idempotency_key=f"self_email_chg_new:{ctx.user_id}:{int(now * 1000)}",
+            recipient_email=new_email,
+            template_type="email_change_verification",
+            subject=subj_new,
+            body_text=txt_new,
+            body_html=htm_new,
+            tenant_id=ctx.tenant_id,
+            user_id=ctx.user_id,
+            sensitive_redacted=True,
+        )
+        outbox_ids.append(out_new["id"])
+
+        subj_old, txt_old, htm_old = render_security_confirmation_email(
+            title="Email Change Requested",
+            business_name=biz_name,
+            detail="A request was initiated to change your registered account email address. Your current email remains active until the new address is verified.",
+        )
+        out_old = enqueue_email(
+            db,
+            idempotency_key=f"self_email_chg_old:{ctx.user_id}:{int(now * 1000)}",
+            recipient_email=user["email"],
+            template_type="email_change_notice",
+            subject=subj_old,
+            body_text=txt_old,
+            body_html=htm_old,
+            tenant_id=ctx.tenant_id,
+            user_id=ctx.user_id,
+        )
+        outbox_ids.append(out_old["id"])
+        db.commit()
+
+    for oid in outbox_ids:
+        dispatch_outbox_item(store, oid)
+    return {"status": "ok", "message": "Verification link sent to your new email address."}
 
 
 @router.post("/auth/email-change/confirm")

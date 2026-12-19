@@ -9,6 +9,7 @@ import AdminDigitalCardStudio from './admin/AdminDigitalCardStudio';
 import AdminBusinessAppearance from './admin/AdminBusinessAppearance';
 import SecurityShieldDashboard from './admin/SecurityShieldDashboard';
 import BusinessLogoUploader from './admin/BusinessLogoUploader';
+import EditTenantDrawer from './admin/EditTenantDrawer';
 import {
   BuildingIcon,
   SparklesIcon,
@@ -213,6 +214,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
 
   // Detail Modal / Drawer & Status / Removal Confirmation
   const [selectedTenant, setSelectedTenant] = useState(null);
+  const [editTenantId, setEditTenantId] = useState(null);
   const [confirmStatusTenant, setConfirmStatusTenant] = useState(null);
   const [removeModalTenant, setRemoveModalTenant] = useState(null);
   const [removeConfirmInput, setRemoveConfirmInput] = useState('');
@@ -1412,6 +1414,15 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                           <button
                             type="button"
                             className="vajra-btn vajra-btn-sm vajra-btn-secondary"
+                            data-testid={`edit-tenant-${t.id}`}
+                            onClick={() => setEditTenantId(t.id)}
+                            title="Edit tenant business info, owner, plan, billing & security"
+                          >
+                            <span>Edit Tenant</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="vajra-btn vajra-btn-sm vajra-btn-secondary"
                             onClick={() => handleViewTenantDetails(t.id)}
                             title="Inspect details and profile configuration"
                           >
@@ -2372,6 +2383,21 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
             </form>
           </div>
         </div>
+      )}
+      {editTenantId && (
+        <EditTenantDrawer
+          tenantId={editTenantId}
+          onClose={() => setEditTenantId(null)}
+          onUpdated={() => {
+            fetchTenants();
+            fetchRemovedTenants();
+          }}
+          onRequestToggleStatus={(target) => {
+            setEditTenantId(null);
+            setConfirmStatusTenant(target);
+          }}
+          onUpdateEntitlements={handleUpdateEntitlements}
+        />
       )}
       <SessionExpirationModal
         isOpen={showAdminWarning}

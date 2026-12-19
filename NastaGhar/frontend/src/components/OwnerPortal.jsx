@@ -90,6 +90,9 @@ export default function OwnerPortal({
 
   // Business config state
   const [businessName, setBusinessName] = useState('Restaurant Partner');
+  const [ownerDisplayName, setOwnerDisplayName] = useState('');
+  const [ownerNameMsg, setOwnerNameMsg] = useState({ type: '', text: '' });
+  const [isSavingOwnerName, setIsSavingOwnerName] = useState(false);
   const [branch, setBranch] = useState('');
   const [category, setCategory] = useState('Hospitality & Dining');
   const [description, setDescription] = useState('Empowering your restaurant with authentic Google Reviews and proactive diner feedback.');
@@ -1584,6 +1587,55 @@ export default function OwnerPortal({
                   </div>
                 </div>
               </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const clean = (ownerDisplayName || authSession?.user?.display_name || '').trim();
+                  if (!clean) return;
+                  setIsSavingOwnerName(true);
+                  setOwnerNameMsg({ type: '', text: '' });
+                  try {
+                    const res = await apiFetch('/api/auth/me', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ display_name: clean }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                      setOwnerNameMsg({ type: 'error', text: data.detail || 'Could not update display name.' });
+                    } else {
+                      setAuthSession((prev) => (prev ? { ...prev, user: { ...prev.user, display_name: data.display_name || clean } } : prev));
+                      setOwnerNameMsg({ type: 'success', text: 'Owner display name updated.' });
+                    }
+                  } catch {
+                    setOwnerNameMsg({ type: 'error', text: 'Network error updating display name.' });
+                  } finally {
+                    setIsSavingOwnerName(false);
+                  }
+                }}
+                style={{ marginTop: '14px', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '10px' }}
+              >
+                <label style={{ display: 'grid', gap: '4px', flex: '1 1 220px' }}>
+                  <span style={{ fontSize: '11px', color: '#718078', textTransform: 'uppercase', fontWeight: 600 }}>Update Owner Name</span>
+                  <input
+                    type="text"
+                    className="input-field"
+                    value={ownerDisplayName !== '' ? ownerDisplayName : (authSession?.user?.display_name || '')}
+                    onChange={(e) => setOwnerDisplayName(e.target.value)}
+                    placeholder="Your display name"
+                    maxLength={150}
+                  />
+                </label>
+                <button type="submit" className="btn btn-secondary" disabled={isSavingOwnerName}>
+                  {isSavingOwnerName ? 'Saving…' : 'Save Name'}
+                </button>
+                {ownerNameMsg.text && (
+                  <span role="status" style={{ fontSize: '12.5px', color: ownerNameMsg.type === 'error' ? '#B42318' : '#1D7A4D', width: '100%' }}>
+                    {ownerNameMsg.text}
+                  </span>
+                )}
+              </form>
 
               {accountSummary?.subscription && (
                 <div style={{ marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
