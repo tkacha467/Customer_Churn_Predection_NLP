@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import uuid
 from pathlib import Path
 
 import pytest
@@ -53,10 +54,10 @@ def edit_env(tmp_path: Path, monkeypatch):
         db.commit()
 
     now = time.time()
-    adm_tok = "adm_" + "x" * 36
-    own_tok = "own_" + "y" * 36
-    store.create_session(hash_token(adm_tok), admin["id"], "default_business", now + 3600, session_id="sa", session_scope="admin", last_activity_at=now, absolute_expires_at=now + 7200)
-    store.create_session(hash_token(own_tok), owner["id"], "demo_edit", now + 3600, session_id="so", session_scope="owner", last_activity_at=now, absolute_expires_at=now + 7200)
+    adm_tok = "adm_" + uuid.uuid4().hex
+    own_tok = "own_" + uuid.uuid4().hex
+    store.create_session(hash_token(adm_tok), admin["id"], "default_business", now + 3600, session_id=f"sa_{uuid.uuid4().hex[:12]}", session_scope="admin", last_activity_at=now, absolute_expires_at=now + 7200)
+    store.create_session(hash_token(own_tok), owner["id"], "demo_edit", now + 3600, session_id=f"so_{uuid.uuid4().hex[:12]}", session_scope="owner", last_activity_at=now, absolute_expires_at=now + 7200)
 
     admin_client = TestClient(app)
     admin_client.cookies.set(ADMIN_COOKIE, adm_tok)
