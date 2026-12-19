@@ -378,6 +378,7 @@ export const UI_STRINGS = {
     feedbackChoiceQuestion: 'We value your feedback. Would you also like to share a private message with the business?',
     yesSendFeedback: 'Yes, send private feedback',
     noContinue: 'No, continue',
+    sharePrivateFeedbackLink: 'Share private feedback',
     featuredHighlights: 'Specialties & Highlights',
     sendPrivateNote: 'Send private note',
     directNoteTo: 'Direct note to',
@@ -441,6 +442,7 @@ export const UI_STRINGS = {
     noContinue: 'Nahi, aage badhein',
     featuredHighlights: 'Khaas Items & Highlights',
     sendPrivateNote: 'Niji sandesh bhejein',
+    sharePrivateFeedbackLink: 'Niji pratikriya bhejein',
     directNoteTo: 'Seedha sandesh:',
     sharePrivately: 'Aap hamari team se niji taur par kuch bhi share kar sakte hain.',
     feedbackPlaceholder: 'Apne vichar, sujhav ya pratikriya yahan likhein...',
@@ -519,6 +521,7 @@ export const UI_STRINGS = {
     retrying: 'Prayas chalu che...',
     cookieMsg: 'Review pasand karta j clipboard par copy thai jashe. Google par paste kari submit karo.',
     gotIt: 'Samji gaya ✓',
+    sharePrivateFeedbackLink: 'Khangi pratibhav moklo',
   },
 };
 
@@ -1548,8 +1551,14 @@ export default function CustomerReview({
     setRating(s);
     saveDraft(businessId, { rating: s });
     logEvent('rating_selected', { rating: s });
-    if (!privateSent && !feedbackChoiceDismissed) {
-      setShowFeedbackChoice(true);
+    if (s <= 2) {
+      if (!privateSent && (!feedbackChoiceDismissed || rating >= 3)) {
+        setFeedbackChoiceDismissed(false);
+        setShowFeedbackChoice(true);
+      }
+    } else {
+      setShowFeedbackChoice(false);
+      setFeedbackChoiceDismissed(false);
     }
   };
 
@@ -2713,6 +2722,28 @@ export default function CustomerReview({
             >
               {t.continueBtn}
             </button>
+          )}
+          {!showFeedbackChoice && !privateSent && (
+            <div style={{ marginTop: '8px', textAlign: 'center' }}>
+              <button
+                type="button"
+                data-testid="share-private-feedback-link"
+                onClick={() => setShowPrivate(true)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '2px 6px',
+                  fontSize: '0.78rem',
+                  textDecoration: 'underline',
+                  textUnderlineOffset: '3px',
+                  opacity: 0.78,
+                  color: 'inherit',
+                  cursor: 'pointer',
+                }}
+              >
+                {t.sharePrivateFeedbackLink || 'Share private feedback'}
+              </button>
+            </div>
           )}
         </section>
 

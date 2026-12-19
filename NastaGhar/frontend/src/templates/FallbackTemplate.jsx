@@ -82,7 +82,7 @@ export default function FallbackTemplate({ templateData, journeyState }) {
           {ratingLabel?.emoji} {ratingLabel?.text}
         </div>
         {showFeedbackChoice && !privateSent && (
-          <div style={{ marginTop: '12px', padding: '12px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #CBD5E1', textAlign: 'left' }}>
+          <div data-testid="feedback-choice-card" style={{ marginTop: '12px', padding: '12px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #CBD5E1', textAlign: 'left' }}>
             <p style={{ margin: '0 0 8px 0', fontSize: '0.86rem', color: '#334155' }}>
               {t.feedbackChoiceQuestion || 'We value your feedback. Would you also like to share a private message with the business?'}
             </p>
@@ -94,6 +94,28 @@ export default function FallbackTemplate({ templateData, journeyState }) {
                 {t.noContinue || 'No, continue'}
               </button>
             </div>
+          </div>
+        )}
+        {!showFeedbackChoice && !privateSent && (
+          <div style={{ marginTop: '8px', textAlign: 'center' }}>
+            <button
+              type="button"
+              data-testid="share-private-feedback-link"
+              onClick={onOpenPrivateFeedback}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: '2px 6px',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                color: '#64748B',
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px',
+                cursor: 'pointer',
+              }}
+            >
+              {t.sharePrivateFeedbackLink || 'Share private feedback'}
+            </button>
           </div>
         )}
       </section>
@@ -143,6 +165,28 @@ export default function FallbackTemplate({ templateData, journeyState }) {
             style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', boxSizing: 'border-box' }}
           />
         </div>
+        {!showFeedbackChoice && !privateSent && (
+          <div style={{ marginTop: '8px', textAlign: 'center' }}>
+            <button
+              type="button"
+              data-testid="share-private-feedback-link"
+              onClick={onOpenPrivateFeedback}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: '2px 6px',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                color: '#64748B',
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px',
+                cursor: 'pointer',
+              }}
+            >
+              {t.sharePrivateFeedbackLink || 'Share private feedback'}
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Suggestions or Direct Review Action */}
@@ -190,6 +234,28 @@ export default function FallbackTemplate({ templateData, journeyState }) {
         >
           <span>{t.copyAndOpenGoogle}</span>
         </button>
+        {!showFeedbackChoice && !privateSent && (
+          <div style={{ marginTop: '8px', textAlign: 'center' }}>
+            <button
+              type="button"
+              data-testid="share-private-feedback-link"
+              onClick={onOpenPrivateFeedback}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: '2px 6px',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                color: '#64748B',
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px',
+                cursor: 'pointer',
+              }}
+            >
+              {t.sharePrivateFeedbackLink || 'Share private feedback'}
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Private feedback option */}
