@@ -231,6 +231,12 @@ class ReviewStore:
         ip_address: str = "",
         user_agent: str = "",
         expected_password_hash: str | None = None,
+        *,
+        session_id: str = "",
+        session_scope: str = "owner",
+        last_activity_at: float | None = None,
+        absolute_expires_at: float | None = None,
+        refresh_token_hash: str = "",
     ) -> Optional[Dict[str, Any]]:
         return self.session_repo.create_session(
             token_hash=token_hash,
@@ -240,19 +246,45 @@ class ReviewStore:
             ip_address=ip_address,
             user_agent=user_agent,
             expected_password_hash=expected_password_hash,
+            session_id=session_id,
+            session_scope=session_scope,
+            last_activity_at=last_activity_at,
+            absolute_expires_at=absolute_expires_at,
+            refresh_token_hash=refresh_token_hash,
         )
 
     def get_session(self, token_hash: str) -> Optional[Dict[str, Any]]:
         return self.session_repo.get_session(token_hash)
 
+    def get_session_by_refresh_token(self, refresh_token_hash: str) -> Optional[Dict[str, Any]]:
+        return self.session_repo.get_session_by_refresh_token(refresh_token_hash)
+
+    def touch_session_activity(self, token_hash: str, last_activity_at: float, expires_at: float) -> bool:
+        return self.session_repo.touch_session_activity(token_hash, last_activity_at, expires_at)
+
+    def rotate_session_tokens(
+        self,
+        old_token_hash: str,
+        new_token_hash: str,
+        new_refresh_token_hash: str,
+        new_expires_at: float,
+        last_activity_at: float,
+    ) -> bool:
+        return self.session_repo.rotate_session_tokens(
+            old_token_hash, new_token_hash, new_refresh_token_hash, new_expires_at, last_activity_at
+        )
+
     def update_session_active_tenant(self, token_hash: str, new_tenant_id: str) -> bool:
         return self.session_repo.update_session_active_tenant(token_hash, new_tenant_id)
 
-    def revoke_session(self, token_hash: str) -> bool:
-        return self.session_repo.revoke_session(token_hash)
+    def revoke_session(self, token_hash: str, reason: str = "") -> bool:
+        return self.session_repo.revoke_session(token_hash, reason=reason)
 
-    def revoke_all_user_sessions(self, user_id: str) -> int:
-        return self.session_repo.revoke_all_user_sessions(user_id)
+    def revoke_session_family(self, session_id: str, reason: str = "") -> int:
+        return self.session_repo.revoke_session_family(session_id, reason=reason)
+
+    def revoke_all_user_sessions(self, user_id: str, reason: str = "") -> int:
+        return self.session_repo.revoke_all_user_sessions(user_id, reason=reason)
 
     def clean_expired_sessions(self) -> int:
         return self.session_repo.clean_expired_sessions()

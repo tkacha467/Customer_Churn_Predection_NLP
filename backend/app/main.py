@@ -212,6 +212,9 @@ def validate_environment_config(env: str | None = None) -> None:
     session_secret = os.getenv("OWNER_SESSION_SECRET", "").strip()
     if len(session_secret) < 32:
         raise RuntimeError(f"OWNER_SESSION_SECRET must contain at least 32 characters in {_env}")
+    outbox_key = os.getenv("VAJRA_OUTBOX_ENCRYPTION_KEY", "").strip()
+    if outbox_key and len(outbox_key) < 32:
+        raise RuntimeError(f"VAJRA_OUTBOX_ENCRYPTION_KEY must contain at least 32 characters in {_env}")
 
     # 2. Redis / Valkey URL
     redis_url = os.getenv("REDIS_URL", "").strip() or os.getenv("VALKEY_URL", "").strip()
@@ -346,6 +349,37 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def enforce_protected_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    has_auth = (
+        "nasta_owner_session" in request.cookies
+        or "nasta_admin_session" in request.cookies
+        or request.headers.get("authorization", "").startswith("Bearer ")
+    )
+    is_protected_path = (
+        path.startswith("/api/auth/")
+        or path.startswith("/api/platform/")
+        or path.startswith("/api/security/")
+        or path.startswith("/api/reviews/private-tickets")
+        or (path.startswith("/api/businesses/") and not path.startswith("/api/public/"))
+    )
+    is_public_path = (
+        path.startswith("/api/public/")
+        or "/shared-profile/logo" in path
+        or "/shared-profile/cover" in path
+    )
+    if not is_public_path and (has_auth or is_protected_path):
+        if not path.startswith("/api/auth/admin/recovery/"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+        elif "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+
 @app.exception_handler(HTTPException)
 async def custom_http_exception_handler(request: Request, exc: HTTPException):
     """
@@ -462,7 +496,21 @@ def startup_event():
     except Exception as e:
         print(f"AQRM startup warning: {e}")
 
+    # Start transactional email outbox & subscription reminder worker
+    try:
+        from backend.app.core.auth.auth import get_store
+        from backend.app.core.email_outbox import start_outbox_worker
+        start_outbox_worker(get_store)
+    except Exception as e:
+        print(f"Email outbox worker startup warning: {e}")
+
 async def shutdown_event():
+    try:
+        from backend.app.core.email_outbox import stop_outbox_worker
+        await stop_outbox_worker()
+    except Exception as e:
+        print(f"Email outbox worker shutdown warning: {e}")
+
     try:
         from backend.app.core.security.alert_mailer import alert_dispatcher
         alert_dispatcher.stop(timeout=2.0)

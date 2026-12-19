@@ -191,6 +191,20 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
     )
     db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at)")
+    for stmt in (
+        "ALTER TABLE sessions ADD COLUMN session_id TEXT DEFAULT ''",
+        "ALTER TABLE sessions ADD COLUMN session_scope TEXT DEFAULT 'owner'",
+        "ALTER TABLE sessions ADD COLUMN last_activity_at REAL DEFAULT NULL",
+        "ALTER TABLE sessions ADD COLUMN absolute_expires_at REAL DEFAULT NULL",
+        "ALTER TABLE sessions ADD COLUMN refresh_token_hash TEXT DEFAULT ''",
+        "ALTER TABLE sessions ADD COLUMN revocation_reason TEXT DEFAULT ''",
+    ):
+        try:
+            db.execute(stmt)
+        except sqlite3.OperationalError:
+            pass
+    db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_refresh ON sessions(refresh_token_hash)")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_family ON sessions(session_id)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_memberships_user ON tenant_memberships(user_id)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_memberships_tenant ON tenant_memberships(tenant_id)")
 
@@ -280,7 +294,11 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
         "ALTER TABLE tenants ADD COLUMN deleted_at REAL DEFAULT NULL",
         "ALTER TABLE tenants ADD COLUMN deleted_by TEXT DEFAULT NULL",
         "ALTER TABLE tenants ADD COLUMN previous_status TEXT DEFAULT NULL",
+        "ALTER TABLE tenants ADD COLUMN contact_phone TEXT DEFAULT ''",
+        "ALTER TABLE tenants ADD COLUMN contact_email TEXT DEFAULT ''",
         "ALTER TABLE users ADD COLUMN is_platform_admin INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN account_activated_at REAL DEFAULT NULL",
+        "ALTER TABLE users ADD COLUMN password_changed_at REAL DEFAULT NULL",
         "ALTER TABLE business_profiles ADD COLUMN display_name TEXT DEFAULT ''",
         "ALTER TABLE business_profiles ADD COLUMN category TEXT DEFAULT ''",
         "ALTER TABLE business_profiles ADD COLUMN branch_name TEXT DEFAULT ''",
@@ -308,6 +326,130 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
     db.execute("CREATE INDEX IF NOT EXISTS idx_preview_events_tenant_created ON preview_analytics_events(tenant_id, created_at DESC)")
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_tenants_slug ON tenants(slug)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_tenants_status_deleted ON tenants(status, deleted_at)")
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS subscriptions (
+            id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            plan_code TEXT NOT NULL DEFAULT 'starter',
+            billing_cycle TEXT NOT NULL DEFAULT '12_months',
+            entitlements_json TEXT NOT NULL DEFAULT '["review_manager"]',
+            status TEXT NOT NULL DEFAULT 'active',
+            payment_status TEXT NOT NULL DEFAULT 'paid',
+            activated_at REAL NOT NULL,
+            expires_at REAL NOT NULL,
+            renewal_due_at REAL NOT NULL,
+            duration_days INTEGER DEFAULT NULL,
+            currency TEXT DEFAULT 'INR',
+            base_price REAL DEFAULT NULL,
+            discount_amount REAL DEFAULT 0,
+            final_amount REAL DEFAULT NULL,
+            payment_reference TEXT DEFAULT '',
+            receipt_number TEXT DEFAULT '',
+            payment_date REAL DEFAULT NULL,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        )
+        """
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_subscriptions_tenant_status ON subscriptions(tenant_id, status, expires_at)")
+    for stmt in (
+        "ALTER TABLE subscriptions ADD COLUMN currency TEXT DEFAULT 'INR'",
+        "ALTER TABLE subscriptions ADD COLUMN base_price REAL DEFAULT NULL",
+        "ALTER TABLE subscriptions ADD COLUMN discount_amount REAL DEFAULT 0",
+        "ALTER TABLE subscriptions ADD COLUMN final_amount REAL DEFAULT NULL",
+        "ALTER TABLE subscriptions ADD COLUMN payment_reference TEXT DEFAULT ''",
+        "ALTER TABLE subscriptions ADD COLUMN receipt_number TEXT DEFAULT ''",
+        "ALTER TABLE subscriptions ADD COLUMN payment_date REAL DEFAULT NULL",
+    ):
+        try:
+            db.execute(stmt)
+        except sqlite3.OperationalError:
+            pass
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS account_invitations (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            purpose TEXT NOT NULL,
+            token_hash TEXT UNIQUE NOT NULL,
+            target_email TEXT DEFAULT '',
+            expires_at REAL NOT NULL,
+            consumed_at REAL DEFAULT NULL,
+            revoked_at REAL DEFAULT NULL,
+            created_at REAL NOT NULL
+        )
+        """
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_invitations_user_tenant ON account_invitations(user_id, tenant_id, purpose)")
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS email_outbox (
+            id TEXT PRIMARY KEY,
+            idempotency_key TEXT UNIQUE NOT NULL,
+            tenant_id TEXT DEFAULT NULL,
+            user_id TEXT DEFAULT NULL,
+            recipient_email TEXT NOT NULL,
+            template_type TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            body_text TEXT NOT NULL,
+            body_html TEXT NOT NULL,
+            sensitive_redacted INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'pending',
+            attempts INTEGER NOT NULL DEFAULT 0,
+            last_error TEXT DEFAULT '',
+            next_retry_at REAL DEFAULT NULL,
+            expires_at REAL DEFAULT NULL,
+            invitation_id TEXT DEFAULT NULL,
+            sent_at REAL DEFAULT NULL,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        )
+        """
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_email_outbox_status_retry ON email_outbox(status, next_retry_at)")
+    for stmt in (
+        "ALTER TABLE email_outbox ADD COLUMN expires_at REAL DEFAULT NULL",
+        "ALTER TABLE email_outbox ADD COLUMN invitation_id TEXT DEFAULT NULL",
+    ):
+        try:
+            db.execute(stmt)
+        except sqlite3.OperationalError:
+            pass
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS subscription_notifications (
+            id TEXT PRIMARY KEY,
+            subscription_id TEXT NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+            tenant_id TEXT NOT NULL,
+            notification_type TEXT NOT NULL,
+            idempotency_key TEXT UNIQUE NOT NULL,
+            sent_at REAL NOT NULL,
+            created_at REAL NOT NULL
+        )
+        """
+    )
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS client_security_audit (
+            id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL,
+            user_id TEXT DEFAULT NULL,
+            actor_user_id TEXT DEFAULT NULL,
+            event_type TEXT NOT NULL,
+            reason TEXT DEFAULT '',
+            ip_address TEXT DEFAULT '',
+            created_at REAL NOT NULL
+        )
+        """
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_client_sec_audit_tenant ON client_security_audit(tenant_id, created_at DESC)")
 
     count = db.execute("SELECT COUNT(*) FROM tenants").fetchone()[0]
     if count == 0:
@@ -522,13 +664,28 @@ def validate_authoritative_schema(db: sqlite3.Connection, env: str, db_path: Pat
         missing_t_cols = expected_c - t_cols
         unexpected_t_cols = t_cols - expected_c
         if table_name == "tenants":
-            optional_cols = {"slug", "deleted_at", "deleted_by", "previous_status"}
+            optional_cols = {"slug", "deleted_at", "deleted_by", "previous_status", "contact_phone", "contact_email"}
             missing_t_cols = missing_t_cols - optional_cols
             unexpected_t_cols = unexpected_t_cols - optional_cols
+        elif table_name == "users":
+            user_optional = {"account_activated_at", "password_changed_at"}
+            missing_t_cols = missing_t_cols - user_optional
+            unexpected_t_cols = unexpected_t_cols - user_optional
         elif table_name == "business_profiles":
             bp_optional = {"linkedin_url", "card_studio_draft_json", "card_studio_published_json"}
             missing_t_cols = missing_t_cols - bp_optional
             unexpected_t_cols = unexpected_t_cols - bp_optional
+        elif table_name == "sessions":
+            sessions_optional = {
+                "session_id",
+                "session_scope",
+                "last_activity_at",
+                "absolute_expires_at",
+                "refresh_token_hash",
+                "revocation_reason",
+            }
+            missing_t_cols = missing_t_cols - sessions_optional
+            unexpected_t_cols = unexpected_t_cols - sessions_optional
         if missing_t_cols or unexpected_t_cols:
             raise RuntimeError(
                 f"Incompatible '{table_name}' table schema in environment '{env}': "

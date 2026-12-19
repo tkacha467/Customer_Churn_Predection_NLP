@@ -121,3 +121,14 @@ async def reset_with_code(store, ip: str, challenge: str, code: str, password: s
     new_hash = await run_in_threadpool(hash_password, password, admin=True)
     if not store.reset_admin_password(user["id"], SUPER_ADMIN_EMAIL, user["password_hash"], new_hash):
         raise HTTPException(400, INVALID)
+    from backend.app.core.auth.security_audit import record_auth_audit_event
+    from backend.app.core.auth.session_store import revoke_all_user_sessions
+    await revoke_all_user_sessions(store, user["id"], reason="password_reset")
+    record_auth_audit_event(
+        store,
+        event_type="password_reset",
+        user_id=user["id"],
+        tenant_id="platform",
+        reason="super_admin_password_reset_otp",
+        ip_address=ip,
+    )
