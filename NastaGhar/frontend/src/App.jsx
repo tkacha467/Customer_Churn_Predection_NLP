@@ -5,6 +5,7 @@ import VajraAdmin from './components/VajraAdmin';
 import { PortalSessionProvider } from './components/portal/PortalSessionContext';
 import { PortalAuthGate } from './components/portal/PortalAuthGate';
 import { UnifiedClientPortal } from './components/portal/UnifiedClientPortal';
+import { ClientActivation } from './components/portal/ClientActivation';
 import { applyPlatformAdminBranding } from './lib/browserBranding';
 
 function App() {
@@ -22,8 +23,21 @@ function App() {
       return 'admin';
     }
 
-    // General Owner Portal
-    if (path.startsWith('/owner') || path.includes('/owner') || view === 'owner') {
+    // Client Activation & Email Verification: /b/:slug/activate or /b/:slug/verify-email
+    if (/^\/b\/[^/]+\/activate\/?$/.test(path)) {
+      return 'activate';
+    }
+    if (/^\/b\/[^/]+\/verify-email\/?$/.test(path)) {
+      return 'verify-email';
+    }
+
+    // Client Login & Dashboard: /b/:slug/login, /b/:slug/dashboard, /owner, /owner/:tenant
+    if (
+      /^\/b\/[^/]+\/(login|dashboard)\/?$/.test(path) ||
+      path.startsWith('/owner') ||
+      path.includes('/owner') ||
+      view === 'owner'
+    ) {
       return 'owner';
     }
 
@@ -183,7 +197,11 @@ function App() {
     );
   }
 
-  // ─── 4. UNIFIED CLIENT PORTAL (/owner or /owner/:tenant) ───────────────────
+  if (activeView === 'activate' || activeView === 'verify-email') {
+    return <ClientActivation slug={businessId} mode={activeView} />;
+  }
+
+  // ─── 4. UNIFIED CLIENT PORTAL (/b/:slug/login, /b/:slug/dashboard, /owner) ───
   return (
     <PortalSessionProvider initialBusinessId={businessId}>
       <PortalAuthGate initialBusinessId={businessId}>

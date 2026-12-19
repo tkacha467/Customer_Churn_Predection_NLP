@@ -278,6 +278,8 @@ def test_public_http_rejected_and_other_admin_denied(env, monkeypatch):
     monkeypatch.setenv("OWNER_PASSWORD", env.old)
     assert env.client.post("/api/auth/login", json={"password": env.old}).status_code == 401
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.delenv("VALKEY_URL", raising=False)
     http = TestClient(app)
     for path in (REQUEST, RESET, "/api/auth/login"):
         assert http.post(path, json={}, headers={"X-Forwarded-Proto": "https"}).status_code == 403
@@ -374,6 +376,8 @@ def test_correct_fifth_attempt_and_sign_in_with_new_password(env, monkeypatch):
     from unittest.mock import AsyncMock
 
     # Exercise actual credential verification and session issuance with a healthy gate.
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.delenv("VALKEY_URL", raising=False)
     client = SimpleNamespace(eval=AsyncMock(side_effect=[
         [1, "admitted", 0, 0], [0, 0], [1, "admitted", 0, 0], 1,
     ]))
@@ -400,6 +404,8 @@ def test_login_outage_and_spoofed_origin_fail_closed(env, monkeypatch):
     assert res.status_code == 403 and not env.messages
     monkeypatch.setenv("REDIS_FAILURE_POLICY", "fail_open")
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.delenv("VALKEY_URL", raising=False)
     monkeypatch.setenv("SECURITY_HMAC_SECRET", secrets.token_hex(32))
     monkeypatch.setenv("TURNSTILE_SITE_KEY", "valid-site-key")
     login = {"email": SUPER_ADMIN_EMAIL, "password": env.old, "session_scope": "admin"}
@@ -414,6 +420,8 @@ def test_production_login_requires_approved_role_and_real_credentials(env, monke
     from unittest.mock import AsyncMock
 
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.delenv("VALKEY_URL", raising=False)
     monkeypatch.setenv("SECURITY_HMAC_SECRET", secrets.token_hex(32))
     monkeypatch.setenv("TURNSTILE_SITE_KEY", "valid-site-key")
     monkeypatch.setenv("OWNER_PASSWORD", env.old)

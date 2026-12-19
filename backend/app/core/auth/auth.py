@@ -25,6 +25,8 @@ from backend.app.core.database.storage import ReviewStore
 
 OWNER_COOKIE = "nasta_owner_session"
 ADMIN_COOKIE = "nasta_admin_session"
+OWNER_REFRESH_COOKIE = "nasta_owner_refresh"
+ADMIN_REFRESH_COOKIE = "nasta_admin_refresh"
 SESSION_TTL_SECONDS = 8 * 60 * 60
 
 # Ephemeral secret for development and testing (generated once, stable for process lifetime)
@@ -464,6 +466,12 @@ class TenantContext:
     tenant_id: str
     role: str  # 'owner', 'manager', 'staff'
     is_platform_admin: bool = False
+    session_id: str = ""
+    session_scope: str = "owner"
+    token_hash: str = ""
+    last_activity_at: float = 0.0
+    inactivity_expires_at: float = 0.0
+    absolute_expires_at: float = 0.0
 
 
 def is_cookie_secure() -> bool:
@@ -535,30 +543,45 @@ def _extract_session_token(request: Request, prefer_admin: bool = False, strict_
 async def require_auth_context(request: Request, prefer_admin: bool = False) -> TenantContext:
     """
     Extracts and validates the server-side session from cookie or Authorization header.
-    Verifies user status, active tenant membership, and CSRF origin.
+    Verifies Valkey + SQLite session state, inactivity & absolute deadlines, user status,
+    active tenant membership, and CSRF origin.
     """
+    from backend.app.core.auth.security_audit import record_auth_audit_event
+    from backend.app.core.auth.session_store import (
+        SessionStoreUnavailableError,
+        touch_session_activity,
+        validate_session,
+    )
+
     require_https(request)
-    # 1. Extract raw token
     token = _extract_session_token(request, prefer_admin=prefer_admin)
 
     if not token:
         raise HTTPException(status_code=401, detail="Authentication required")
 
-    # 2. Lookup session by SHA-256 hash
     store = get_store()
-    token_hash = hash_token(token)
-    session = store.get_session(token_hash)
     now = time.time()
+    try:
+        session, failure_reason, _policy = await validate_session(store, token, now=now)
+    except SessionStoreUnavailableError:
+        raise HTTPException(status_code=503, detail="Session validation service temporarily unavailable.") from None
 
-    if not session or session.get("revoked_at") is not None or session.get("expires_at", 0) < now:
-        raise HTTPException(status_code=401, detail="Session expired or invalid. Please sign in again.")
+    if not session:
+        if failure_reason in ("inactivity_expiration", "absolute_session_expiration"):
+            record_auth_audit_event(
+                store,
+                event_type=failure_reason,
+                reason=f"Session expired ({failure_reason})",
+                request=request,
+            )
+        raise HTTPException(status_code=401, detail="Your session has expired. Please sign in again.")
 
-    # 3. Lookup user & verify active status
+    # Lookup user & verify active status
     user = store.get_user_by_id(session["user_id"])
     if not user or user.get("is_active") != 1:
         raise HTTPException(status_code=401, detail="User account is deactivated or not found.")
 
-    # 4. Verify membership in active tenant
+    # Verify membership in active tenant
     active_tenant_id = session["active_tenant_id"]
     is_admin = is_super_admin(user)
     if user.get("is_platform_admin") and not is_admin:
@@ -574,8 +597,24 @@ async def require_auth_context(request: Request, prefer_admin: bool = False) -> 
 
     effective_role = membership["role"] if membership else ("owner" if is_admin else "staff")
 
-    # 5. Check CSRF Origin
+    # Check CSRF Origin
     check_csrf_origin(request)
+
+    # Intentional user-initiated mutating operations extend inactivity; GET polling/refresh do NOT.
+    path = request.url.path
+    if (
+        request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and not path.endswith("/auth/logout")
+        and not path.endswith("/auth/refresh")
+        and not path.endswith("/auth/activity")
+        and not path.endswith("/auth/extend")
+    ):
+        try:
+            touched = await touch_session_activity(store, session, now=now)
+            if touched:
+                session = touched
+        except SessionStoreUnavailableError:
+            raise HTTPException(status_code=503, detail="Session validation service temporarily unavailable.") from None
 
     return TenantContext(
         user_id=user["id"],
@@ -583,26 +622,31 @@ async def require_auth_context(request: Request, prefer_admin: bool = False) -> 
         display_name=user.get("display_name", ""),
         tenant_id=active_tenant_id,
         role=effective_role,
-        is_platform_admin=is_admin
+        is_platform_admin=is_admin,
+        session_id=session.get("session_id", ""),
+        session_scope=session.get("session_scope", "owner"),
+        token_hash=session.get("token_hash", hash_token(token)),
+        last_activity_at=float(session.get("last_activity_at") or now),
+        inactivity_expires_at=float(session.get("inactivity_expires_at") or session.get("expires_at") or now),
+        absolute_expires_at=float(session.get("absolute_expires_at") or session.get("expires_at") or now),
     )
 
 
-def get_optional_auth_context(request: Request, prefer_admin: bool = False, strict_scope: bool = False) -> Optional[TenantContext]:
-    """
-    Safely resolves TenantContext from cookie or Authorization header without raising 401.
-    Used for dynamic traffic_source detection and non-error browser session probes.
-    Returns None if unauthenticated, session expired, or invalid.
-    """
+async def get_optional_auth_context_async(
+    request: Request, prefer_admin: bool = False, strict_scope: bool = False
+) -> Optional[TenantContext]:
+    """Async Valkey-aware optional auth context for /auth/session-status. Never extends activity."""
+    from backend.app.core.auth.session_store import SessionStoreUnavailableError, validate_session
+
     token = _extract_session_token(request, prefer_admin=prefer_admin, strict_scope=strict_scope)
     if not token:
         return None
     try:
         require_https(request)
         store = get_store()
-        token_hash = hash_token(token)
-        session = store.get_session(token_hash)
         now = time.time()
-        if not session or session.get("revoked_at") is not None or session.get("expires_at", 0) < now:
+        session, _reason, _policy = await validate_session(store, token, now=now)
+        if not session:
             return None
         user = store.get_user_by_id(session["user_id"])
         if not user or user.get("is_active") != 1:
@@ -624,7 +668,69 @@ def get_optional_auth_context(request: Request, prefer_admin: bool = False, stri
             display_name=user.get("display_name", ""),
             tenant_id=active_tenant_id,
             role=effective_role,
-            is_platform_admin=is_admin
+            is_platform_admin=is_admin,
+            session_id=session.get("session_id", ""),
+            session_scope=session.get("session_scope", "owner"),
+            token_hash=session.get("token_hash", hash_token(token)),
+            last_activity_at=float(session.get("last_activity_at") or now),
+            inactivity_expires_at=float(session.get("inactivity_expires_at") or session.get("expires_at") or now),
+            absolute_expires_at=float(session.get("absolute_expires_at") or session.get("expires_at") or now),
+        )
+    except SessionStoreUnavailableError:
+        return None
+    except Exception:
+        return None
+
+
+def get_optional_auth_context(request: Request, prefer_admin: bool = False, strict_scope: bool = False) -> Optional[TenantContext]:
+    """
+    Safely resolves TenantContext from cookie or Authorization header without raising 401.
+    Used for dynamic traffic_source detection and non-error browser session probes.
+    Returns None if unauthenticated, session expired, or invalid.
+    """
+    from backend.app.core.auth.session_store import _evaluate_deadlines
+
+    token = _extract_session_token(request, prefer_admin=prefer_admin, strict_scope=strict_scope)
+    if not token:
+        return None
+    try:
+        require_https(request)
+        store = get_store()
+        token_hash = hash_token(token)
+        session = store.get_session(token_hash)
+        now = time.time()
+        if not session:
+            return None
+        ok, _reason, _policy = _evaluate_deadlines(session, now)
+        if not ok:
+            return None
+        user = store.get_user_by_id(session["user_id"])
+        if not user or user.get("is_active") != 1:
+            return None
+        active_tenant_id = session["active_tenant_id"]
+        is_admin = is_super_admin(user)
+        if user.get("is_platform_admin") and not is_admin:
+            return None
+        membership = store.get_membership(user["id"], active_tenant_id)
+        if not membership and not is_admin:
+            return None
+        active_tenant = store.get_tenant(active_tenant_id)
+        if not is_admin and active_tenant and active_tenant.get("status") != "active":
+            return None
+        effective_role = membership["role"] if membership else ("owner" if is_admin else "staff")
+        return TenantContext(
+            user_id=user["id"],
+            email=user["email"],
+            display_name=user.get("display_name", ""),
+            tenant_id=active_tenant_id,
+            role=effective_role,
+            is_platform_admin=is_admin,
+            session_id=session.get("session_id", ""),
+            session_scope=session.get("session_scope", "owner"),
+            token_hash=token_hash,
+            last_activity_at=float(session.get("last_activity_at") or now),
+            inactivity_expires_at=float(session.get("expires_at") or now),
+            absolute_expires_at=float(session.get("absolute_expires_at") or session.get("expires_at") or now),
         )
     except Exception:
         return None

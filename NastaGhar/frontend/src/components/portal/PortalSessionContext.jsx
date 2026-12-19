@@ -1,5 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { apiFetch } from '../../lib/api';
+import { useSessionGuard } from '../../lib/useSessionGuard';
+import { SessionExpirationModal } from '../common/SessionExpirationModal';
 
 const PortalSessionContext = createContext(null);
 
@@ -21,19 +23,21 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
   const [entitlements, setEntitlements] = useState([]);
   const [authError, setAuthError] = useState('');
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [sessionPolicy, setSessionPolicy] = useState(null);
   const latestProfileReqRef = useRef(0);
 
   /**
    * Intercepts 401 Unauthorized API responses across the portal.
    */
-  const handleSessionExpired = useCallback(() => {
+  const handleSessionExpired = useCallback((message = 'Your session has expired. Please sign in again.') => {
     setIsAuthenticated(false);
     setUser(null);
     setActiveTenant(null);
     setAvailableTenants([]);
     setSharedProfile(null);
     setEntitlements([]);
-    setAuthError('Your session has expired. Please sign in again.');
+    setSessionPolicy(null);
+    setAuthError(message);
   }, []);
 
   /**
@@ -92,6 +96,7 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
           setUser(data.user);
           setActiveTenant(data.active_tenant || null);
           setAvailableTenants(data.available_tenants || []);
+          setSessionPolicy(data.session || null);
 
           const currentTenantId = data.active_tenant?.id || initialBusinessId;
           await loadSharedProfile(currentTenantId);
@@ -105,6 +110,7 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
       setAvailableTenants([]);
       setSharedProfile(null);
       setEntitlements([]);
+      setSessionPolicy(null);
       return false;
     } catch (err) {
       console.warn('[PortalSession] Session verification error:', err);
@@ -156,6 +162,7 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
       setUser(data.user);
       setActiveTenant(data.active_tenant || null);
       setAvailableTenants(data.available_tenants || []);
+      setSessionPolicy(data.session || null);
 
       const activeId = data.active_tenant?.id || payload.tenant_id || 'default_business';
       await loadSharedProfile(activeId);
@@ -184,7 +191,9 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
       setAvailableTenants([]);
       setSharedProfile(null);
       setEntitlements([]);
+      setSessionPolicy(null);
       setAuthError('');
+      guardNotifyLogout();
     }
   };
 
@@ -252,6 +261,21 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
     }
   }, [activeTenant]);
 
+  const {
+    showWarning,
+    remainingSeconds,
+    isExtending,
+    warningError,
+    staySignedIn,
+    notifyLogout: guardNotifyLogout,
+  } = useSessionGuard({
+    scope: 'owner',
+    isAuthenticated,
+    sessionPolicy,
+    onValidateServerSession: checkSession,
+    onSessionExpired: handleSessionExpired,
+  });
+
   const value = {
     isLoading,
     isSigningIn,
@@ -275,6 +299,14 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
   return (
     <PortalSessionContext.Provider value={value}>
       {children}
+      <SessionExpirationModal
+        isOpen={showWarning}
+        remainingSeconds={remainingSeconds}
+        isExtending={isExtending}
+        error={warningError}
+        onStaySignedIn={staySignedIn}
+        onSignOut={logout}
+      />
     </PortalSessionContext.Provider>
   );
 }
