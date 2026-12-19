@@ -180,12 +180,13 @@ def dispatch_outbox_item(store: Any, outbox_id: str) -> Dict[str, Any]:
 
         row = db.execute(
             """
-            SELECT recipient_email, subject, body_text, sensitive_redacted, attempts, expires_at, invitation_id
+            SELECT recipient_email, subject, body_text, body_html, template_type, tenant_id,
+                   sensitive_redacted, attempts, expires_at, invitation_id
             FROM email_outbox WHERE id = ?
             """,
             (outbox_id,),
         ).fetchone()
-        recipient, subject, stored_text, sensitive_redacted, attempts, expires_at, invitation_id = row
+        recipient, subject, stored_text, stored_html, template_type, tenant_id, sensitive_redacted, attempts, expires_at, invitation_id = row
 
         if expires_at is not None and expires_at <= now:
             _scrub_item(db, outbox_id, "failed", "Expired before delivery", now)
@@ -210,8 +211,86 @@ def dispatch_outbox_item(store: Any, outbox_id: str) -> Dict[str, Any]:
         db.commit()
 
     try:
+        import inspect
+        import json as _json
+        import re as _re
+
         plain_text = decrypt_sensitive_body(stored_text) if sensitive_redacted else stored_text
-        send_email(recipient=recipient, subject=subject, body=plain_text)
+        html_body = decrypt_sensitive_body(stored_html) if (sensitive_redacted and stored_html) else (stored_html or None)
+
+        inline_images = None
+        if html_body and "cid:vajra-logo" in html_body:
+            try:
+                from backend.app.core.brand_assets import get_vajra_logo_png
+                inline_images = [("vajra-logo", get_vajra_logo_png(96), "png")]
+            except Exception as exc:
+                logger.warning("Could not prepare VAJRA CID logo: %s", exc)
+
+        attachments = None
+        if template_type == "payment_receipt" and tenant_id:
+            m = _re.search(r"RCP-[0-9]{8}-[A-Z0-9]+", subject or "")
+            if m:
+                rcp_no = m.group(0)
+                try:
+                    from backend.app.core.email_urls import is_test_environment
+                    from backend.app.core.receipt_pdf import generate_payment_receipt_pdf
+                    from backend.app.core.subscriptions import COMMERCIAL_PLANS, calculate_subscription_dates, format_ist_date
+
+                    with store._connect() as db:
+                        srow = db.execute(
+                            """
+                            SELECT s.plan_code, s.billing_cycle, s.entitlements_json, s.payment_status,
+                                   s.activated_at, s.expires_at, s.duration_days, s.currency,
+                                   s.base_price, s.discount_amount, s.final_amount, s.payment_reference,
+                                   s.receipt_number, s.payment_date, t.business_name,
+                                   (SELECT u.display_name FROM tenant_memberships tm JOIN users u ON u.id = tm.user_id WHERE tm.tenant_id = t.id AND tm.role = 'owner' LIMIT 1)
+                            FROM subscriptions s
+                            JOIN tenants t ON t.id = s.tenant_id
+                            WHERE s.tenant_id = ? AND s.receipt_number = ?
+                            LIMIT 1
+                            """,
+                            (tenant_id, rcp_no),
+                        ).fetchone()
+                    if srow:
+                        plan_code, cycle, ent_json, pay_status, act_at, exp_at, dur_days, cur, base_p, disc_a, final_a, pay_ref, r_no, pay_dt, biz_name, owner_name = srow
+                        plan_info = COMMERCIAL_PLANS.get(plan_code, {"name": plan_code, "price_inr": 0})
+                        dur_label = f"{dur_days} Days (Custom)" if cycle == "custom" and dur_days else ("6 Months" if cycle == "6_months" else "12 Months (Annual)")
+                        label_map = {"review_manager": "Review Management System", "digital_card": "Digital Business Card"}
+                        pdf_bytes = generate_payment_receipt_pdf(
+                            receipt_number=r_no,
+                            customer_name=owner_name or recipient.split("@")[0].title(),
+                            business_name=biz_name or tenant_id,
+                            customer_email=recipient,
+                            payment_date=format_ist_date(pay_dt or act_at),
+                            payment_reference=pay_ref or "",
+                            payment_status=pay_status,
+                            purchased_products=[label_map.get(e, e) for e in _json.loads(ent_json or "[]")],
+                            plan_name=plan_info["name"],
+                            duration_label=dur_label,
+                            start_date=format_ist_date(act_at),
+                            expiry_date=format_ist_date(exp_at),
+                            base_price=float(base_p if base_p is not None else plan_info.get("price_inr", 0)),
+                            discount_amount=float(disc_a or 0.0),
+                            final_amount=float(final_a if final_a is not None else 0.0),
+                            currency=cur or "INR",
+                            is_test=is_test_environment(),
+                        )
+                        attachments = [(f"VAJRA-Receipt-{r_no}.pdf", pdf_bytes, "application/pdf")]
+                except Exception as exc:
+                    logger.warning("Could not generate PDF receipt attachment for %s: %s", rcp_no, exc)
+
+        sig = inspect.signature(send_email)
+        if "html_body" in sig.parameters:
+            send_email(
+                recipient=recipient,
+                subject=subject,
+                body=plain_text,
+                html_body=html_body,
+                attachments=attachments,
+                inline_images=inline_images,
+            )
+        else:
+            send_email(recipient=recipient, subject=subject, body=plain_text)
         sent_ts = time.time()
         with store._connect() as db:
             db.execute(

@@ -74,8 +74,7 @@ def main() -> int:
     args = parser.parse_args()
 
     store = ReviewStore(args.database)
-    domain = (os.getenv("PRIMARY_PLATFORM_DOMAIN") or "vajra-tech.in").strip().lower()
-    clean_domain = domain.replace("https://", "").replace("http://", "").rstrip("/")
+    from backend.app.core.email_urls import build_activation_url, build_login_url
 
     candidates = find_legacy_tenants(store, only_tenant=args.tenant)
     print(f"Found {len(candidates)} tenant(s) without prior welcome/activation email records:")
@@ -100,8 +99,8 @@ def main() -> int:
             subj, txt, htm = render_activation_email(
                 owner_name=item["owner_name"] or item["owner_email"].split("@")[0].title(),
                 business_name=item["business_name"],
-                activation_url=f"https://{clean_domain}/b/{item['slug']}/activate#token={raw_tok}",
-                login_url=f"https://{clean_domain}/b/{item['slug']}/login",
+                activation_url=build_activation_url(item["slug"], raw_tok),
+                login_url=build_login_url(item["slug"]),
             )
             out = enqueue_email(
                 db,

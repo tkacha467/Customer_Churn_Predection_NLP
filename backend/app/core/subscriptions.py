@@ -339,9 +339,12 @@ def renew_or_upgrade_subscription(
             (tenant_id,),
         ).fetchone()
         if owner_row and sub["status"] == "active":
+            from backend.app.core.email_urls import build_login_url
+
             owner_id, owner_email, owner_name, biz_name, slug_val = owner_row
             slug = slug_val or tenant_id
-            login_url = f"https://vajra-tech.in/b/{slug}/login"
+            login_url = build_login_url(slug)
+            curr_exp_str = current["expiry_date_str"] if (current and action == "renewed") else None
             subj, txt, htm = render_subscription_lifecycle_email(
                 notification_type=action,
                 business_name=biz_name,
@@ -349,6 +352,8 @@ def renew_or_upgrade_subscription(
                 activation_date=sub["activation_date_str"],
                 expiry_date=sub["expiry_date_str"],
                 login_url=login_url,
+                payment_date=sub.get("payment_date_str"),
+                current_expiry_date=curr_exp_str,
             )
             enqueue_email(
                 db,
@@ -438,6 +443,8 @@ def process_subscription_reminders(store: Any, now: Optional[float] = None) -> L
             if exists:
                 continue
 
+            from backend.app.core.email_urls import build_login_url
+
             plan_name = COMMERCIAL_PLANS.get(plan_code, {"name": plan_code})["name"]
             subj, txt, htm = render_subscription_lifecycle_email(
                 notification_type=notif_type,
@@ -445,7 +452,7 @@ def process_subscription_reminders(store: Any, now: Optional[float] = None) -> L
                 plan_name=plan_name,
                 activation_date=format_ist_date(act_ts),
                 expiry_date=format_ist_date(exp_ts),
-                login_url=f"https://vajra-tech.in/b/{slug or tenant_id}/login",
+                login_url=build_login_url(slug or tenant_id),
             )
             enqueue_email(
                 db,

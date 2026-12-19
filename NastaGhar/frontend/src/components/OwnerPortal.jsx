@@ -1605,6 +1605,21 @@ export default function OwnerPortal({
                       <a href="mailto:vajra.techworks@gmail.com">vajra.techworks@gmail.com</a>
                     </div>
                   </div>
+                  {accountSummary.subscription.receipt_number && accountSummary.subscription.id && (
+                    <div style={{ backgroundColor: '#FAF9F6', padding: '12px', borderRadius: '8px', border: '1px solid #E3E8E3' }}>
+                      <span style={{ fontSize: '11px', color: '#718078', textTransform: 'uppercase', fontWeight: 600 }}>Payment Receipt</span>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#174D3A', marginTop: '4px' }}>
+                        <a
+                          href={`/api/subscriptions/${encodeURIComponent(accountSummary.subscription.id)}/receipt`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: '#174D3A', textDecoration: 'underline' }}
+                        >
+                          Download PDF ({accountSummary.subscription.receipt_number})
+                        </a>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

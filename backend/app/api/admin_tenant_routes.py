@@ -26,7 +26,7 @@ from backend.app.api.tenant_service import (
     restore_tenant_account,
     update_tenant_appearance,
 )
-from backend.app.core.auth.auth import TenantContext, get_store, require_platform_admin
+from backend.app.core.auth.auth import TenantContext, get_store, require_auth_context, require_platform_admin
 from backend.app.core.database.storage import ReviewStore
 from backend.app.schemas import (
     TenantAppearanceResponse,
@@ -204,8 +204,9 @@ async def get_tenant_lifecycle_details(
     if not tenant:
         raise HTTPException(status_code=404, detail=f"Tenant '{valid_id}' not found.")
 
+    from backend.app.core.email_urls import build_card_url, build_login_url, build_review_url
+
     slug = tenant.get("slug") or target_id
-    domain = (os.getenv("PRIMARY_PLATFORM_DOMAIN") or "vajra-tech.in").strip().lower()
     sub = get_latest_subscription(store, target_id)
     outbox = list_tenant_outbox(store, target_id)
 
@@ -238,9 +239,9 @@ async def get_tenant_lifecycle_details(
         "status": tenant.get("status", "active"),
         "entitlements": entitlements,
         "urls": {
-            "login_url": f"https://{domain}/b/{slug}/login",
-            "review_url": f"https://{domain}/b/{slug}/review" if "review_manager" in entitlements else None,
-            "card_url": f"https://{domain}/b/{slug}/card" if "digital_card" in entitlements else None,
+            "login_url": build_login_url(slug),
+            "review_url": build_review_url(slug) if "review_manager" in entitlements else None,
+            "card_url": build_card_url(slug) if "digital_card" in entitlements else None,
         },
         "owners": [
             {
@@ -295,13 +296,14 @@ async def resend_tenant_activation(
         ).fetchone()
         if not owner:
             raise HTTPException(status_code=404, detail="No active tenant owner found.")
-        clean_domain = domain.replace("https://", "").replace("http://", "").rstrip("/")
+        from backend.app.core.email_urls import build_activation_url, build_login_url
+
         raw_tok = create_invitation_in_tx(db, user_id=owner[0], tenant_id=target_id, purpose="activation")
         subj, txt, htm = render_activation_email(
             owner_name=owner[2] or owner[1],
             business_name=tenant.get("business_name", target_id),
-            activation_url=f"https://{clean_domain}/b/{slug}/activate#token={raw_tok}",
-            login_url=f"https://{clean_domain}/b/{slug}/login",
+            activation_url=build_activation_url(slug, raw_tok),
+            login_url=build_login_url(slug),
         )
         out = enqueue_email(
             db,
@@ -415,9 +417,11 @@ async def manual_support_account_recovery(
             """,
             (f"aud_{uuid.uuid4().hex[:14]}", target_id, owner_id, ctx.user_id, reason, now),
         )
+        from backend.app.core.email_urls import build_verify_email_url
+
         subj_new, txt_new, htm_new = render_email_change_verification(
             business_name=tenant.get("business_name", target_id),
-            verify_url=f"https://{domain.replace('https://', '').replace('http://', '').rstrip('/')}/b/{slug}/verify-email#token={raw_tok}",
+            verify_url=build_verify_email_url(slug, raw_tok),
         )
         out_new = enqueue_email(
             db,
@@ -487,3 +491,94 @@ async def resend_tenant_outbox_email(
         raise HTTPException(404, str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+def _render_subscription_receipt_response(store: ReviewStore, tenant_id: str, subscription_id: str):
+    import json as _json
+    from fastapi.responses import Response
+    from backend.app.core.email_urls import is_test_environment
+    from backend.app.core.receipt_pdf import generate_payment_receipt_pdf
+    from backend.app.core.subscriptions import COMMERCIAL_PLANS, format_ist_date
+
+    with store._connect() as db:
+        srow = db.execute(
+            """
+            SELECT s.id, s.tenant_id, s.plan_code, s.billing_cycle, s.entitlements_json, s.payment_status,
+                   s.activated_at, s.expires_at, s.duration_days, s.currency,
+                   s.base_price, s.discount_amount, s.final_amount, s.payment_reference,
+                   s.receipt_number, s.payment_date, t.business_name,
+                   (SELECT u.display_name FROM tenant_memberships tm JOIN users u ON u.id = tm.user_id WHERE tm.tenant_id = t.id AND tm.role = 'owner' LIMIT 1),
+                   (SELECT u.email FROM tenant_memberships tm JOIN users u ON u.id = tm.user_id WHERE tm.tenant_id = t.id AND tm.role = 'owner' LIMIT 1)
+            FROM subscriptions s
+            JOIN tenants t ON t.id = s.tenant_id
+            WHERE s.id = ? AND s.tenant_id = ?
+            LIMIT 1
+            """,
+            (subscription_id, tenant_id),
+        ).fetchone()
+    if not srow:
+        raise HTTPException(404, "Subscription receipt not found.")
+
+    (
+        _sid, _tid, plan_code, cycle, ent_json, pay_status, act_at, exp_at,
+        dur_days, cur, base_p, disc_a, final_a, pay_ref, r_no, pay_dt,
+        biz_name, owner_name, owner_email,
+    ) = srow
+    if pay_status not in ("paid", "manual_confirmed") or not r_no:
+        raise HTTPException(409, "No confirmed payment receipt exists for this subscription.")
+
+    plan_info = COMMERCIAL_PLANS.get(plan_code, {"name": plan_code, "price_inr": 0})
+    dur_label = (
+        f"{dur_days} Days (Custom)"
+        if cycle == "custom" and dur_days
+        else ("6 Months" if cycle == "6_months" else "12 Months (Annual)")
+    )
+    label_map = {"review_manager": "Review Management System", "digital_card": "Digital Business Card"}
+    pdf_bytes = generate_payment_receipt_pdf(
+        receipt_number=r_no,
+        customer_name=owner_name or (owner_email or "Customer").split("@")[0].title(),
+        business_name=biz_name or tenant_id,
+        customer_email=owner_email or "",
+        payment_date=format_ist_date(pay_dt or act_at),
+        payment_reference=pay_ref or "",
+        payment_status=pay_status,
+        purchased_products=[label_map.get(e, e) for e in _json.loads(ent_json or "[]")],
+        plan_name=plan_info["name"],
+        duration_label=dur_label,
+        start_date=format_ist_date(act_at),
+        expiry_date=format_ist_date(exp_at),
+        base_price=float(base_p if base_p is not None else plan_info.get("price_inr", 0)),
+        discount_amount=float(disc_a or 0.0),
+        final_amount=float(final_a if final_a is not None else 0.0),
+        currency=cur or "INR",
+        is_test=is_test_environment(),
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="VAJRA-Receipt-{r_no}.pdf"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.get("/platform/tenants/{business_id}/subscriptions/{subscription_id}/receipt")
+async def download_tenant_receipt_admin(
+    business_id: str,
+    subscription_id: str,
+    _: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    valid_id = validate_business_id(business_id)
+    target_id = canonical_tenant_id(valid_id)
+    return _render_subscription_receipt_response(store, target_id, subscription_id)
+
+
+@router.get("/subscriptions/{subscription_id}/receipt")
+async def download_own_subscription_receipt(
+    subscription_id: str,
+    ctx: TenantContext = Depends(require_auth_context),
+    store: ReviewStore = Depends(get_store),
+):
+    return _render_subscription_receipt_response(store, ctx.tenant_id, subscription_id)

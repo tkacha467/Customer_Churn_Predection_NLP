@@ -2047,6 +2047,19 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                           <strong>Payment:</strong> {lifecycleData.subscription.payment_status}
                           {lifecycleData.subscription.final_amount != null && ` • ${lifecycleData.subscription.currency || 'INR'} ${Number(lifecycleData.subscription.final_amount).toLocaleString('en-IN')}`}
                           {lifecycleData.subscription.receipt_number && ` • Receipt: ${lifecycleData.subscription.receipt_number}`}
+                          {lifecycleData.subscription.receipt_number && (
+                            <>
+                              {' '}
+                              <a
+                                href={`/api/platform/tenants/${encodeURIComponent(selectedTenant.id)}/subscriptions/${encodeURIComponent(lifecycleData.subscription.id)}/receipt`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ color: '#174D3A', fontWeight: 600, textDecoration: 'underline' }}
+                              >
+                                Download PDF Receipt
+                              </a>
+                            </>
+                          )}
                         </div>
                       </div>
                     )}

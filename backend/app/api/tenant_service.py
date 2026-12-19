@@ -424,15 +424,17 @@ def onboard_new_tenant(req: TenantOnboardingRequest) -> TenantOnboardingResponse
             )
 
             # 9. Enqueue welcome & activation invitation email (+ payment receipt ONLY if confirmed)
-            login_url = f"https://{clean_domain}/b/{clean_slug}/login"
-            review_url = f"https://{clean_domain}/b/{clean_slug}/review" if "review_manager" in chosen_entitlements else None
-            card_url = f"https://{clean_domain}/b/{clean_slug}/card" if "digital_card" in chosen_entitlements else None
+            from backend.app.core.email_urls import build_activation_url, build_card_url, build_login_url, build_review_url
+
+            login_url = build_login_url(clean_slug)
+            review_url = build_review_url(clean_slug) if "review_manager" in chosen_entitlements else None
+            card_url = build_card_url(clean_slug) if "digital_card" in chosen_entitlements else None
 
             if req.send_welcome_email:
                 from backend.app.core.email_templates import render_payment_receipt_email
 
                 raw_token = create_invitation_in_tx(db, user_id=owner_id, tenant_id=target_id, purpose="activation")
-                act_url = f"https://{clean_domain}/b/{clean_slug}/activate#token={raw_token}"
+                act_url = build_activation_url(clean_slug, raw_token)
                 prod_labels = [
                     "Review Management System" if e == "review_manager" else "Digital Business Card"
                     for e in chosen_entitlements
@@ -552,9 +554,11 @@ def onboard_new_tenant(req: TenantOnboardingRequest) -> TenantOnboardingResponse
         except Exception as exc:
             logger.warning("Post-commit payment receipt dispatch failed for '%s': %s", target_id, exc)
 
-    login_url = f"https://{clean_domain}/b/{clean_slug}/login"
-    review_url = f"https://{clean_domain}/b/{clean_slug}/review" if "review_manager" in chosen_entitlements else None
-    card_url = f"https://{clean_domain}/b/{clean_slug}/card" if "digital_card" in chosen_entitlements else None
+    from backend.app.core.email_urls import build_card_url, build_login_url, build_review_url
+
+    login_url = build_login_url(clean_slug)
+    review_url = build_review_url(clean_slug) if "review_manager" in chosen_entitlements else None
+    card_url = build_card_url(clean_slug) if "digital_card" in chosen_entitlements else None
 
     return TenantOnboardingResponse(
         tenant_id=target_id,
@@ -661,9 +665,9 @@ def _notify_tenant_owner_lifecycle(
 
 
 def _tenant_login_url(slug_or_id: str) -> str:
-    domain_env = (os.getenv("PRIMARY_PLATFORM_DOMAIN") or "vajra-tech.in").strip().lower()
-    clean_domain = domain_env.replace("https://", "").replace("http://", "").rstrip("/")
-    return f"https://{clean_domain}/b/{slug_or_id}/login"
+    from backend.app.core.email_urls import build_login_url
+
+    return build_login_url(slug_or_id)
 
 
 def remove_tenant_account(business_id: str, req: TenantRemoveRequest, ctx: TenantContext) -> Dict[str, Any]:
