@@ -647,3 +647,114 @@ def test_authenticated_tenant_renewal_and_legacy_preservation(rzp_env):
     assert ver.status_code == 200
     assert ver.json()["provisioning_status"] == "completed"
     assert ver.json()["tenant_id"] == "tenant_b"
+
+
+def test_checkout_token_expiry_late_capture_and_concurrent_finalization(rzp_env):
+    import concurrent.futures
+
+    c = rzp_env["public"]
+    store = rzp_env["store"]
+    tok = _verify_checkout_email(c, "edge@biz.test")
+
+    mock_sdk = MagicMock()
+    mock_sdk.order.create.return_value = {"id": "order_edge_001", "amount": 99900, "currency": "INR"}
+
+    with patch("backend.app.core.razorpay_billing.get_razorpay_client", return_value=mock_sdk):
+        ord_res = c.post(
+            "/api/billing/razorpay/create-order",
+            json={
+                "plan_code": "starter",
+                "owner_email": "edge@biz.test",
+                "owner_name": "Edge Owner",
+                "business_name": "Edge Cafe",
+                "requested_slug": "edge-cafe-rzp",
+                "idempotency_key": "idem_edge_001",
+                "onboarding_verification_token": tok,
+            },
+        )
+    assert ord_res.status_code == 200
+    oid = ord_res.json()["order_id"]
+    rzp_oid = ord_res.json()["razorpay_order_id"]
+    chk_tok = ord_res.json()["checkout_token"]
+
+    # 1. Expired checkout_token rejected on both polling & verify-payment (403)
+    with store._connect() as db:
+        db.execute("UPDATE payment_orders SET checkout_token_expires_at = ? WHERE id = ?", (time.time() - 10, oid))
+        db.commit()
+    assert c.get(f"/api/billing/razorpay/orders/{oid}", headers={"X-Checkout-Token": chk_tok}).status_code == 403
+    assert (
+        c.post(
+            "/api/billing/razorpay/verify-payment",
+            json={"razorpay_order_id": rzp_oid, "razorpay_payment_id": "pay_edge_001", "razorpay_signature": _sign_payment(rzp_oid, "pay_edge_001", rzp_env["key_secret"])},
+            headers={"X-Checkout-Token": chk_tok},
+        ).status_code
+        == 403
+    )
+
+    # Restore valid expiry for concurrency & late-capture checks
+    with store._connect() as db:
+        db.execute("UPDATE payment_orders SET checkout_token_expires_at = ? WHERE id = ?", (time.time() + 3600, oid))
+        db.commit()
+
+    # 2. Initial payment.failed followed by late payment.captured webhook recovers & provisions
+    fail_wh = json.dumps(
+        {
+            "event": "payment.failed",
+            "payload": {"payment": {"entity": {"id": "pay_edge_fail", "order_id": rzp_oid, "error_description": "Bank timeout"}}},
+        }
+    ).encode()
+    assert (
+        c.post(
+            "/api/billing/razorpay/webhook",
+            content=fail_wh,
+            headers={"X-Razorpay-Signature": _sign_webhook(fail_wh, rzp_env["wh_secret"]), "X-Razorpay-Event-Id": "evt_edge_fail_1"},
+        ).status_code
+        == 200
+    )
+    assert c.get(f"/api/billing/razorpay/orders/{oid}", headers={"X-Checkout-Token": chk_tok}).json()["status"] == "failed"
+
+    # 3. Concurrent callback + late payment.captured webhook finalization -> exactly 1 subscription & 0 duplicate emails
+    sig = _sign_payment(rzp_oid, "pay_edge_ok", rzp_env["key_secret"])
+    mock_sdk.payment.fetch.return_value = {"id": "pay_edge_ok", "order_id": rzp_oid, "amount": 99900, "currency": "INR", "status": "captured"}
+    mock_sdk.order.fetch.return_value = {"id": rzp_oid, "amount_paid": 99900}
+    cap_wh = json.dumps(
+        {
+            "event": "payment.captured",
+            "payload": {"payment": {"entity": {"id": "pay_edge_ok", "order_id": rzp_oid, "amount": 99900, "currency": "INR"}}},
+        }
+    ).encode()
+    cap_sig = _sign_webhook(cap_wh, rzp_env["wh_secret"])
+
+    def _run_callback():
+        return c.post(
+            "/api/billing/razorpay/verify-payment",
+            json={"razorpay_order_id": rzp_oid, "razorpay_payment_id": "pay_edge_ok", "razorpay_signature": sig},
+            headers={"X-Checkout-Token": chk_tok},
+        )
+
+    def _run_webhook():
+        return c.post(
+            "/api/billing/razorpay/webhook",
+            content=cap_wh,
+            headers={"X-Razorpay-Signature": cap_sig, "X-Razorpay-Event-Id": "evt_edge_cap_1"},
+        )
+
+    with patch("backend.app.core.razorpay_billing.get_razorpay_client", return_value=mock_sdk), patch("backend.app.core.email_outbox.send_email"):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(_run_callback)
+            f2 = pool.submit(_run_webhook)
+            r1 = f1.result()
+            r2 = f2.result()
+
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+
+    with store._connect() as db:
+        subs = db.execute("SELECT id, receipt_number FROM subscriptions WHERE razorpay_order_id = ?", (rzp_oid,)).fetchall()
+        outbox = db.execute("SELECT template_type, COUNT(*) FROM email_outbox WHERE recipient_email = 'edge@biz.test' GROUP BY template_type").fetchall()
+    assert len(subs) == 1
+    assert subs[0][1]
+    counts = {row[0]: row[1] for row in outbox}
+    assert counts.get("checkout_email_verification") == 1
+    assert counts.get("welcome_activation", 0) <= 1
+    assert counts.get("payment_receipt", 0) <= 1
