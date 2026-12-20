@@ -521,8 +521,25 @@ def test_webhook_deduplication_out_of_order_and_refund_handling(rzp_env):
 
     wh_sig = _sign_webhook(wh_payload, rzp_env["wh_secret"])
 
-    # Simulate provisioning failure while payment IS captured -> payment preserved, provisioning_status='failed'
-    with patch("backend.app.api.tenant_service.onboard_new_tenant", side_effect=RuntimeError("Simulated provisioning outage")):
+    # Synthetic/forged signed webhook when Razorpay API says payment is NOT captured MUST NOT provision
+    mock_sdk.payment.fetch.return_value = {"id": "pay_wh_001", "order_id": rzp_oid, "amount": 99900, "currency": "INR", "status": "authorized"}
+    mock_sdk.order.fetch.return_value = {"id": rzp_oid, "amount_paid": 0}
+    with patch("backend.app.core.razorpay_billing.get_razorpay_client", return_value=mock_sdk):
+        r_unverified = c.post(
+            "/api/billing/razorpay/webhook",
+            content=wh_payload,
+            headers={"X-Razorpay-Signature": wh_sig, "X-Razorpay-Event-Id": "evt_wh_unverified"},
+        )
+    assert r_unverified.status_code == 200
+    assert r_unverified.json()["status"] == "pending_verification"
+    assert store.get_user_by_email("wh@biz.test") is None
+
+    # Now Razorpay API confirms payment is captured & paid -> simulate provisioning failure -> payment preserved, provisioning_status='failed'
+    mock_sdk.payment.fetch.return_value = {"id": "pay_wh_001", "order_id": rzp_oid, "amount": 99900, "currency": "INR", "status": "captured"}
+    mock_sdk.order.fetch.return_value = {"id": rzp_oid, "amount_paid": 99900}
+    with patch("backend.app.core.razorpay_billing.get_razorpay_client", return_value=mock_sdk), patch(
+        "backend.app.api.tenant_service.onboard_new_tenant", side_effect=RuntimeError("Simulated provisioning outage")
+    ):
         r_fail = c.post(
             "/api/billing/razorpay/webhook",
             content=wh_payload,

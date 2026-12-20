@@ -792,48 +792,26 @@ def finalize_paid_order(store: Any, order_row: Dict[str, Any], razorpay_payment_
         }
 
 
-def verify_and_finalize_payment(
+def _verify_captured_payment_with_razorpay(
     store: Any,
-    *,
-    razorpay_order_id: str,
+    order_row: Dict[str, Any],
     razorpay_payment_id: str,
-    razorpay_signature: str,
-    actor_ctx: Optional[TenantContext] = None,
-    checkout_token: Optional[str] = None,
-) -> Dict[str, Any]:
-    if not is_razorpay_enabled():
-        raise HTTPException(503, "Online Razorpay checkout is currently disabled.")
-    order_row = _load_order_by_rzp_id(store, (razorpay_order_id or "").strip())
-    if not order_row:
-        raise HTTPException(404, "Payment order not found.")
-    authorize_order_access(order_row, actor_ctx=actor_ctx, checkout_token=checkout_token)
-
+) -> Optional[Dict[str, Any]]:
+    """Independently fetches payment & order from Razorpay API and enforces capture, order, amount, currency, and mode."""
     current_mode = get_razorpay_mode()
     if order_row["payment_mode"] != current_mode:
-        raise HTTPException(409, f"Order payment_mode '{order_row['payment_mode']}' does not match active mode '{current_mode}'.")
-
+        raise HTTPException(
+            409,
+            f"Order payment_mode '{order_row['payment_mode']}' does not match active mode '{current_mode}'.",
+        )
     server_order_id = order_row["razorpay_order_id"]
-    if not verify_razorpay_signature(server_order_id, razorpay_payment_id, razorpay_signature):
-        raise HTTPException(400, "Invalid Razorpay payment signature.")
-
-    if order_row["provisioning_status"] == "completed" and order_row["subscription_id"]:
-        if order_row["razorpay_payment_id"] and order_row["razorpay_payment_id"] != razorpay_payment_id:
-            raise HTTPException(409, "Order is already finalized with a different payment ID.")
-        return {
-            "status": order_row["status"],
-            "provisioning_status": "completed",
-            "already_processed": True,
-            "order_id": order_row["id"],
-            "razorpay_order_id": server_order_id,
-            "razorpay_payment_id": order_row["razorpay_payment_id"] or razorpay_payment_id,
-            "tenant_id": order_row["tenant_id"],
-            "subscription_id": order_row["subscription_id"],
-            "payment_mode": order_row["payment_mode"],
-        }
+    clean_pid = (razorpay_payment_id or "").strip()
+    if not clean_pid:
+        raise HTTPException(400, "razorpay_payment_id is required for independent verification.")
 
     client = get_razorpay_client()
     try:
-        payment = client.payment.fetch(razorpay_payment_id)
+        payment = client.payment.fetch(clean_pid)
         rzp_order = client.order.fetch(server_order_id)
     except Exception as exc:
         raise HTTPException(502, f"Unable to verify payment with Razorpay: {str(exc)[:180]}")
@@ -854,7 +832,7 @@ def verify_and_finalize_payment(
         with store._connect() as db:
             db.execute(
                 "UPDATE payment_orders SET status = CASE WHEN status = 'paid' THEN 'paid' ELSE 'authorized' END, razorpay_payment_id = ?, updated_at = ? WHERE id = ?",
-                (razorpay_payment_id, time.time(), order_row["id"]),
+                (clean_pid, time.time(), order_row["id"]),
             )
             db.commit()
         return {
@@ -862,7 +840,7 @@ def verify_and_finalize_payment(
             "provisioning_status": "pending",
             "order_id": order_row["id"],
             "razorpay_order_id": server_order_id,
-            "razorpay_payment_id": razorpay_payment_id,
+            "razorpay_payment_id": clean_pid,
             "payment_mode": order_row["payment_mode"],
         }
     if p_status == "failed":
@@ -877,6 +855,47 @@ def verify_and_finalize_payment(
         raise HTTPException(400, f"Payment is not captured (status: {p_status}).")
     if int((rzp_order or {}).get("amount_paid") or 0) < order_row["expected_amount_paise"]:
         raise HTTPException(400, "Order is not fully paid.")
+    return None
+
+
+def verify_and_finalize_payment(
+    store: Any,
+    *,
+    razorpay_order_id: str,
+    razorpay_payment_id: str,
+    razorpay_signature: str,
+    actor_ctx: Optional[TenantContext] = None,
+    checkout_token: Optional[str] = None,
+) -> Dict[str, Any]:
+    if not is_razorpay_enabled():
+        raise HTTPException(503, "Online Razorpay checkout is currently disabled.")
+    order_row = _load_order_by_rzp_id(store, (razorpay_order_id or "").strip())
+    if not order_row:
+        raise HTTPException(404, "Payment order not found.")
+    authorize_order_access(order_row, actor_ctx=actor_ctx, checkout_token=checkout_token)
+
+    server_order_id = order_row["razorpay_order_id"]
+    if not verify_razorpay_signature(server_order_id, razorpay_payment_id, razorpay_signature):
+        raise HTTPException(400, "Invalid Razorpay payment signature.")
+
+    if order_row["provisioning_status"] == "completed" and order_row["subscription_id"]:
+        if order_row["razorpay_payment_id"] and order_row["razorpay_payment_id"] != razorpay_payment_id:
+            raise HTTPException(409, "Order is already finalized with a different payment ID.")
+        return {
+            "status": order_row["status"],
+            "provisioning_status": "completed",
+            "already_processed": True,
+            "order_id": order_row["id"],
+            "razorpay_order_id": server_order_id,
+            "razorpay_payment_id": order_row["razorpay_payment_id"] or razorpay_payment_id,
+            "tenant_id": order_row["tenant_id"],
+            "subscription_id": order_row["subscription_id"],
+            "payment_mode": order_row["payment_mode"],
+        }
+
+    pending_res = _verify_captured_payment_with_razorpay(store, order_row, razorpay_payment_id)
+    if pending_res is not None:
+        return pending_res
 
     return finalize_paid_order(store, order_row, razorpay_payment_id)
 
@@ -947,7 +966,15 @@ def process_razorpay_webhook(store: Any, raw_body: bytes, signature: str, event_
             if entity_currency != "INR" or entity_amount != order_row["expected_amount_paise"]:
                 _mark_webhook_status("processed")
                 return {"status": "rejected", "reason": "amount_or_currency_mismatch", "event_id": event_id}
-            res = finalize_paid_order(store, order_row, rzp_payment_id or order_row["razorpay_payment_id"])
+            target_payment_id = rzp_payment_id or order_row["razorpay_payment_id"]
+            if not is_razorpay_enabled():
+                _mark_webhook_status("failed")
+                raise HTTPException(503, "Online Razorpay checkout is currently disabled.")
+            pending_res = _verify_captured_payment_with_razorpay(store, order_row, target_payment_id)
+            if pending_res is not None:
+                _mark_webhook_status("processed")
+                return {"status": "pending_verification", "event_type": event_type, "result": pending_res}
+            res = finalize_paid_order(store, order_row, target_payment_id)
             _mark_webhook_status("processed")
             return {"status": "processed", "event_type": event_type, "result": res}
 
