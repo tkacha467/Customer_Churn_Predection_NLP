@@ -27,7 +27,11 @@ export function ClientActivation({ slug, mode = 'activate' }) {
   const [confirm, setConfirm] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() =>
+    !token
+      ? 'Missing activation token. Please open the full activation link from your welcome email.'
+      : ''
+  );
   const [doneMessage, setDoneMessage] = useState('');
 
   useEffect(() => {
@@ -176,7 +180,7 @@ export function ClientActivation({ slug, mode = 'activate' }) {
               />
             </div>
 
-            <button type="submit" className="vajra-portal-submit-btn" disabled={busy}>
+            <button type="submit" className="vajra-portal-submit-btn" disabled={busy || !token}>
               {busy ? 'Activating...' : 'Activate Account & Set Password'}
             </button>
           </form>

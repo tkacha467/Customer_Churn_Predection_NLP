@@ -775,3 +775,91 @@ def test_checkout_token_expiry_late_capture_and_concurrent_finalization(rzp_env)
     assert counts.get("checkout_email_verification") == 1
     assert counts.get("welcome_activation", 0) <= 1
     assert counts.get("payment_receipt", 0) <= 1
+
+
+def test_complete_razorpay_onboarding_activation_and_login_flow(rzp_env):
+    c = rzp_env["public"]
+    store = rzp_env["store"]
+    tok = _verify_checkout_email(c, "activateflow@biz.test")
+
+    mock_sdk = MagicMock()
+    mock_sdk.order.create.return_value = {"id": "order_act_001", "amount": 219900, "currency": "INR"}
+
+    with patch("backend.app.core.razorpay_billing.get_razorpay_client", return_value=mock_sdk):
+        ord_res = c.post(
+            "/api/billing/razorpay/create-order",
+            json={
+                "plan_code": "business-pro",
+                "owner_email": "activateflow@biz.test",
+                "owner_name": "Activate Owner",
+                "business_name": "Activate Cafe",
+                "requested_slug": "activate-cafe-rzp",
+                "idempotency_key": "idem_act_001",
+                "onboarding_verification_token": tok,
+            },
+        )
+    assert ord_res.status_code == 200
+    rzp_oid = ord_res.json()["razorpay_order_id"]
+    chk_tok = ord_res.json()["checkout_token"]
+    sig = _sign_payment(rzp_oid, "pay_act_001", rzp_env["key_secret"])
+
+    mock_sdk.payment.fetch.return_value = {"id": "pay_act_001", "order_id": rzp_oid, "amount": 219900, "currency": "INR", "status": "captured"}
+    mock_sdk.order.fetch.return_value = {"id": rzp_oid, "amount_paid": 219900}
+
+    sent_emails: list[dict] = []
+
+    def _capture_welcome(recipient: str, subject: str, body: str = "", html_body: str = "", **kwargs):
+        sent_emails.append({"recipient": recipient, "subject": subject, "body": body, "html": html_body})
+
+    with patch("backend.app.core.razorpay_billing.get_razorpay_client", return_value=mock_sdk), patch(
+        "backend.app.core.email_outbox.send_email", new=_capture_welcome
+    ):
+        ver = c.post(
+            "/api/billing/razorpay/verify-payment",
+            json={"razorpay_order_id": rzp_oid, "razorpay_payment_id": "pay_act_001", "razorpay_signature": sig},
+            headers={"X-Checkout-Token": chk_tok},
+        )
+    assert ver.status_code == 200
+    assert ver.json()["provisioning_status"] == "completed"
+
+    welcome_mails = [m for m in sent_emails if "/b/activate-cafe-rzp/activate#token=" in m["body"]]
+    assert len(welcome_mails) == 1
+    assert "Or open this link directly: <a href=\"https://vajra-tech.in/b/activate-cafe-rzp/activate#token=" in welcome_mails[0]["html"]
+
+    act_match = re.search(r"/b/activate-cafe-rzp/activate#token=([^\s\"'<]+)", welcome_mails[0]["body"])
+    assert act_match, "Activation token missing from welcome email"
+    raw_act_token = act_match.group(1)
+
+    # Unauthenticated owner sets password via /api/auth/activate
+    act_res = c.post(
+        "/api/auth/activate",
+        json={
+            "token": raw_act_token,
+            "new_password": "StrongClientPassword!2026",
+            "tenant_slug": "activate-cafe-rzp",
+        },
+    )
+    assert act_res.status_code == 200, act_res.text
+
+    # Single-use token cannot be replayed
+    replay_res = c.post(
+        "/api/auth/activate",
+        json={
+            "token": raw_act_token,
+            "new_password": "AnotherPassword!2026",
+            "tenant_slug": "activate-cafe-rzp",
+        },
+    )
+    assert replay_res.status_code in (400, 404, 410)
+
+    # Owner can now sign in with their newly created password
+    login_res = c.post(
+        "/api/auth/login",
+        json={
+            "email": "activateflow@biz.test",
+            "password": "StrongClientPassword!2026",
+            "tenant_id": "activate-cafe-rzp",
+        },
+    )
+    assert login_res.status_code == 200, login_res.text
+    assert store.get_user_by_email("activateflow@biz.test")["account_activated_at"] is not None
