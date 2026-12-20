@@ -1,18 +1,41 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/api';
 
+// In-memory per-pathname token cache so React StrictMode remounts or history.replaceState
+// never lose an already-captured activation token while keeping it off disk/URL history.
+const inMemoryTokenCache = new Map();
+
+function extractTokenFromLocation() {
+  if (typeof window === 'undefined') return '';
+  const params = new URLSearchParams(window.location.search);
+  const rawHash = window.location.hash.replace(/^#/, '');
+  const hashParams = new URLSearchParams(rawHash);
+  const extracted = params.get('token') || hashParams.get('token') || '';
+  if (extracted) {
+    inMemoryTokenCache.set(window.location.pathname, extracted);
+    return extracted;
+  }
+  return inMemoryTokenCache.get(window.location.pathname) || '';
+}
+
+// Capture synchronously at module evaluation before any effect can strip the URL fragment.
+extractTokenFromLocation();
+
 export function ClientActivation({ slug, mode = 'activate' }) {
-  const [token] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    return params.get('token') || hashParams.get('token') || '';
-  });
+  const [token, setToken] = useState(() => extractTokenFromLocation());
 
   useEffect(() => {
-    // Strip sensitive token from URL bar/history and enforce strict no-referrer policy
-    if (window.location.search || window.location.hash) {
-      window.history.replaceState({}, '', window.location.pathname);
-    }
+    const syncToken = () => {
+      const next = extractTokenFromLocation();
+      if (next) {
+        setToken(next);
+        setError('');
+      }
+      if (window.location.search || window.location.hash) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    };
+    syncToken();
     let meta = document.querySelector('meta[name="referrer"]');
     if (!meta) {
       meta = document.createElement('meta');
@@ -20,6 +43,8 @@ export function ClientActivation({ slug, mode = 'activate' }) {
       document.head.appendChild(meta);
     }
     meta.setAttribute('content', 'no-referrer');
+    window.addEventListener('hashchange', syncToken);
+    return () => window.removeEventListener('hashchange', syncToken);
   }, []);
 
   const [branding, setBranding] = useState(null);
@@ -95,6 +120,7 @@ export function ClientActivation({ slug, mode = 'activate' }) {
         setError(d.detail || 'Activation failed. The link may have expired or already been used.');
         return;
       }
+      inMemoryTokenCache.delete(window.location.pathname);
       setDoneMessage('Account activated! Redirecting to your business login...');
       setTimeout(() => {
         window.location.assign(`/b/${encodeURIComponent(slug || 'default_business')}/login`);
