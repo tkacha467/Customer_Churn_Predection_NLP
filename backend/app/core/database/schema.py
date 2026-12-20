@@ -362,11 +362,102 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
         "ALTER TABLE subscriptions ADD COLUMN payment_reference TEXT DEFAULT ''",
         "ALTER TABLE subscriptions ADD COLUMN receipt_number TEXT DEFAULT ''",
         "ALTER TABLE subscriptions ADD COLUMN payment_date REAL DEFAULT NULL",
+        "ALTER TABLE subscriptions ADD COLUMN payment_provider TEXT DEFAULT 'manual'",
+        "ALTER TABLE subscriptions ADD COLUMN payment_mode TEXT DEFAULT 'live'",
+        "ALTER TABLE subscriptions ADD COLUMN razorpay_order_id TEXT DEFAULT ''",
+        "ALTER TABLE subscriptions ADD COLUMN razorpay_payment_id TEXT DEFAULT ''",
     ):
         try:
             db.execute(stmt)
         except sqlite3.OperationalError:
             pass
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS payment_orders (
+            id TEXT PRIMARY KEY,
+            idempotency_key TEXT UNIQUE NOT NULL,
+            tenant_id TEXT DEFAULT NULL,
+            owner_email TEXT NOT NULL,
+            owner_name TEXT DEFAULT '',
+            business_name TEXT DEFAULT '',
+            requested_slug TEXT DEFAULT '',
+            category TEXT DEFAULT '',
+            plan_code TEXT NOT NULL,
+            billing_cycle TEXT NOT NULL DEFAULT '12_months',
+            entitlements_json TEXT NOT NULL,
+            expected_amount_paise INTEGER NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'INR',
+            receipt_ref TEXT NOT NULL,
+            razorpay_order_id TEXT UNIQUE NOT NULL,
+            razorpay_payment_id TEXT DEFAULT '',
+            payment_mode TEXT NOT NULL DEFAULT 'test',
+            status TEXT NOT NULL DEFAULT 'created',
+            provisioning_status TEXT NOT NULL DEFAULT 'pending',
+            provisioning_error TEXT DEFAULT '',
+            subscription_id TEXT DEFAULT '',
+            failure_reason TEXT DEFAULT '',
+            checkout_token_hash TEXT DEFAULT '',
+            checkout_token_expires_at REAL DEFAULT NULL,
+            refunded_amount_paise INTEGER DEFAULT 0,
+            slug_reserved_until REAL DEFAULT NULL,
+            paid_at REAL DEFAULT NULL,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        )
+        """
+    )
+    for stmt in (
+        "ALTER TABLE payment_orders ADD COLUMN checkout_token_hash TEXT DEFAULT ''",
+        "ALTER TABLE payment_orders ADD COLUMN checkout_token_expires_at REAL DEFAULT NULL",
+        "ALTER TABLE payment_orders ADD COLUMN refunded_amount_paise INTEGER DEFAULT 0",
+        "ALTER TABLE payment_orders ADD COLUMN slug_reserved_until REAL DEFAULT NULL",
+    ):
+        try:
+            db.execute(stmt)
+        except sqlite3.OperationalError:
+            pass
+    db.execute("CREATE INDEX IF NOT EXISTS idx_payment_orders_tenant ON payment_orders(tenant_id, created_at DESC)")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_payment_orders_status ON payment_orders(status, provisioning_status)")
+    db.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_orders_rzp_pid ON payment_orders(razorpay_payment_id) WHERE razorpay_payment_id != ''"
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_payment_orders_reserved_slug ON payment_orders(requested_slug, status, slug_reserved_until)"
+    )
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS checkout_email_verifications (
+            id TEXT PRIMARY KEY,
+            email TEXT NOT NULL,
+            otp_hash TEXT NOT NULL,
+            verification_token_hash TEXT DEFAULT '',
+            attempts INTEGER NOT NULL DEFAULT 0,
+            verified_at REAL DEFAULT NULL,
+            expires_at REAL NOT NULL,
+            consumed_at REAL DEFAULT NULL,
+            created_at REAL NOT NULL
+        )
+        """
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_checkout_email_verif_email ON checkout_email_verifications(email, expires_at)")
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS payment_webhook_events (
+            id TEXT PRIMARY KEY,
+            event_id TEXT UNIQUE NOT NULL,
+            event_type TEXT NOT NULL,
+            razorpay_order_id TEXT DEFAULT '',
+            razorpay_payment_id TEXT DEFAULT '',
+            payment_mode TEXT NOT NULL DEFAULT 'test',
+            status TEXT NOT NULL DEFAULT 'processed',
+            processed_at REAL NOT NULL
+        )
+        """
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_webhook_events_order ON payment_webhook_events(razorpay_order_id, processed_at DESC)")
 
     db.execute(
         """

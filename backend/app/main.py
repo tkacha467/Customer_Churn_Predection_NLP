@@ -440,6 +440,10 @@ app.include_router(security_router, prefix="/api", tags=["security_shield"])
 from backend.app.api.qr_routes import qr_router
 app.include_router(qr_router, prefix="/api", tags=["qr_integration"])
 
+# Register Razorpay Standard Checkout & Webhook billing endpoints
+from backend.app.api.razorpay_routes import razorpay_router
+app.include_router(razorpay_router, prefix="/api", tags=["razorpay_billing"])
+
 @app.get("/healthz")
 def health_check():
     return {"status": "ok"}

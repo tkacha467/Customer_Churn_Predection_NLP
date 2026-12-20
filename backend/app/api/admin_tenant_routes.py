@@ -763,15 +763,29 @@ async def list_tenant_subscriptions_admin(
         cols = {r[1] for r in db.execute("PRAGMA table_info(subscriptions)").fetchall()}
         has_pricing = {"currency", "base_price", "discount_amount", "final_amount", "payment_reference", "receipt_number", "payment_date"}.issubset(cols)
         if has_pricing:
-            rows = db.execute(
-                """
-                SELECT id, plan_code, billing_cycle, entitlements_json, status, payment_status,
-                       activated_at, expires_at, currency, base_price, discount_amount, final_amount,
-                       payment_reference, receipt_number, payment_date, created_at
-                FROM subscriptions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 50
-                """,
-                (target_id,),
-            ).fetchall()
+            sub_cols = {r[1] for r in db.execute("PRAGMA table_info(subscriptions)").fetchall()}
+            has_prov = {"payment_provider", "payment_mode", "razorpay_order_id", "razorpay_payment_id"}.issubset(sub_cols)
+            if has_prov:
+                rows = db.execute(
+                    """
+                    SELECT id, plan_code, billing_cycle, entitlements_json, status, payment_status,
+                           activated_at, expires_at, currency, base_price, discount_amount, final_amount,
+                           payment_reference, receipt_number, payment_date, created_at,
+                           payment_provider, payment_mode, razorpay_order_id, razorpay_payment_id
+                    FROM subscriptions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 50
+                    """,
+                    (target_id,),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    """
+                    SELECT id, plan_code, billing_cycle, entitlements_json, status, payment_status,
+                           activated_at, expires_at, currency, base_price, discount_amount, final_amount,
+                           payment_reference, receipt_number, payment_date, created_at
+                    FROM subscriptions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 50
+                    """,
+                    (target_id,),
+                ).fetchall()
         else:
             rows = []
     return [
@@ -792,6 +806,10 @@ async def list_tenant_subscriptions_admin(
             "payment_reference": r[12] or "",
             "receipt_number": r[13] or "",
             "payment_date_str": format_ist_date(r[14]) if r[14] else None,
+            "payment_provider": r[16] if len(r) > 16 and r[16] else "manual",
+            "payment_mode": r[17] if len(r) > 17 and r[17] else "live",
+            "razorpay_order_id": r[18] if len(r) > 18 and r[18] else "",
+            "razorpay_payment_id": r[19] if len(r) > 19 and r[19] else "",
         }
         for r in rows
     ]
