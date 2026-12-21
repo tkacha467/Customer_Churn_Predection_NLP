@@ -13,7 +13,7 @@ export function usePortalSession() {
   return ctx;
 }
 
-export function PortalSessionProvider({ children, initialBusinessId = 'default_business' }) {
+export function PortalSessionProvider({ children, initialBusinessId = '' }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
@@ -98,8 +98,10 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
           setAvailableTenants(data.available_tenants || []);
           setSessionPolicy(data.session || null);
 
-          const currentTenantId = data.active_tenant?.id || initialBusinessId;
-          await loadSharedProfile(currentTenantId);
+          const currentTenantId = data.active_tenant?.id || initialBusinessId || '';
+          if (currentTenantId) {
+            await loadSharedProfile(currentTenantId);
+          }
           return true;
         }
       }
@@ -164,8 +166,10 @@ export function PortalSessionProvider({ children, initialBusinessId = 'default_b
       setAvailableTenants(data.available_tenants || []);
       setSessionPolicy(data.session || null);
 
-      const activeId = data.active_tenant?.id || payload.tenant_id || 'default_business';
-      await loadSharedProfile(activeId);
+      const activeId = data.active_tenant?.id || payload.tenant_id || '';
+      if (activeId) {
+        await loadSharedProfile(activeId);
+      }
       return { success: true };
     } catch {
       const msg = 'Network connection failed during sign-in.';

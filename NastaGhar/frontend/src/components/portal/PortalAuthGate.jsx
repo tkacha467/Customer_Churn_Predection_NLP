@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/api';
 import { usePortalSession } from './PortalSessionContext';
 import { TenantRecoveryFlow } from './TenantRecoveryFlow';
+import RouteStatusPage from '../RouteStatusPage';
 
-export function PortalAuthGate({ children, initialBusinessId = 'default_business' }) {
+export function PortalAuthGate({ children, initialBusinessId = '', isTenantScoped = false }) {
   const {
     isLoading,
     isSigningIn,
@@ -18,10 +19,11 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [tenantId, setTenantId] = useState(
-    initialBusinessId !== 'default_business' ? initialBusinessId : ''
+    initialBusinessId && initialBusinessId !== 'default_business' ? initialBusinessId : ''
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [branding, setBranding] = useState(null);
+  const [tenantUnavailable, setTenantUnavailable] = useState(false);
 
   // Tenant Forgot Password state
   const [forgotMode, setForgotMode] = useState(false);
@@ -29,20 +31,46 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
 
   useEffect(() => {
     const slug = (initialBusinessId || '').trim();
-    if (!slug || slug === 'default_business') return;
+    if (!isTenantScoped || !slug) {
+      setBranding(null);
+      setTenantUnavailable(false);
+      return;
+    }
+    let active = true;
     apiFetch(`/api/auth/tenant-branding/${encodeURIComponent(slug)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data) setBranding(data);
+      .then(async (r) => {
+        if (!active) return;
+        if (r.status === 404) {
+          setTenantUnavailable(true);
+          setBranding(null);
+          return;
+        }
+        if (r.ok) {
+          const data = await r.json();
+          if (!active) return;
+          if (data?.status && data.status !== 'active') {
+            setTenantUnavailable(true);
+            setBranding(null);
+            return;
+          }
+          setBranding(data);
+          setTenantUnavailable(false);
+        }
       })
       .catch(() => {});
-  }, [initialBusinessId]);
+    return () => {
+      active = false;
+    };
+  }, [initialBusinessId, isTenantScoped]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
     const path = window.location.pathname.toLowerCase();
     const targetSlug = activeTenant?.slug || activeTenant?.id || initialBusinessId;
-    if (/^\/b\/[^/]+\/login\/?$/.test(path) && targetSlug) {
+    if (
+      targetSlug &&
+      (/^\/b\/[^/]+\/login\/?$/.test(path) || path === '/login' || path === '/login/')
+    ) {
       window.history.replaceState({}, '', `/b/${encodeURIComponent(targetSlug)}/dashboard`);
     }
   }, [isAuthenticated, activeTenant, initialBusinessId]);
@@ -59,6 +87,15 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
       tenantId: tenantId.trim() || initialBusinessId,
     });
   };
+
+  if (isTenantScoped && tenantUnavailable && !isAuthenticated) {
+    return (
+      <RouteStatusPage
+        variant="unavailable"
+        identifier={initialBusinessId}
+      />
+    );
+  }
 
   if (isLoading) {
     return (
@@ -209,7 +246,7 @@ export function PortalAuthGate({ children, initialBusinessId = 'default_business
                       name="tenantId"
                       value={tenantId}
                       onChange={(e) => setTenantId(e.target.value)}
-                      placeholder="e.g. nasta-ghar or cafe-alpha"
+                      placeholder="e.g. your-business-slug"
                       disabled={isSigningIn}
                     />
                   </div>

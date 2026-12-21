@@ -61,7 +61,7 @@ function getInitialBusinessId() {
     }
   }
 
-  return 'default_business';
+  return '';
 }
 
 function App() {
@@ -123,6 +123,48 @@ function App() {
             }}
           >
             Continue to Unified Client Portal →
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  if (!businessId) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#0c1524] text-slate-100 p-6">
+        <div
+          style={{
+            maxWidth: '440px',
+            width: '100%',
+            background: '#111c30',
+            border: '1px solid #243656',
+            borderRadius: '14px',
+            padding: '28px',
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.08em', color: '#7dd3fc', marginBottom: '10px' }}>
+            UNAVAILABLE
+          </div>
+          <h1 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '10px', color: '#ffffff' }}>
+            Business Card Unavailable
+          </h1>
+          <p style={{ fontSize: '14px', color: '#cbd5e1', marginBottom: '20px', lineHeight: 1.5 }}>
+            No valid business identifier was provided for this digital business card link.
+          </p>
+          <a
+            href="/"
+            style={{
+              display: 'inline-block',
+              padding: '10px 18px',
+              borderRadius: '8px',
+              backgroundColor: '#0ea5e9',
+              color: '#0b1220',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            Go to Home
           </a>
         </div>
       </div>
