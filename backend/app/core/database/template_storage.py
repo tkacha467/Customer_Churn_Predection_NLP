@@ -700,6 +700,10 @@ class TemplateRepository:
                 tenant = db.execute("SELECT * FROM tenants WHERE slug = ?", (business_id,)).fetchone()
             if not tenant:
                 raise ValueError(f"Business '{business_id}' not found")
+            if "deleted_at" in tenant_cols and tenant["deleted_at"] is not None:
+                raise ValueError(f"Business '{business_id}' not found")
+            if "status" in tenant_cols and (tenant["status"] or "").lower() != "active":
+                raise PermissionError(f"Business '{business_id}' is inactive or suspended.")
 
             t_dict = dict(tenant)
             shared_logo = ""

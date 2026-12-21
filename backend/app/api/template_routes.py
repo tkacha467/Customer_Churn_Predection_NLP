@@ -30,6 +30,8 @@ async def get_public_business_config(business_id: str, request: Request, respons
         return config
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     except Exception as e:
         logger.error(f"Failed to load business configuration for '{business_id}': {e}")
         raise HTTPException(status_code=500, detail="Failed to load business configuration.")
