@@ -1,5 +1,5 @@
 export const PLATFORM_ADMIN_TITLE = 'VAJRA AI — Admin Panel';
-export const PLATFORM_FAVICON_URL = '/favicon.svg';
+export const PLATFORM_FAVICON_URL = '/favicon.svg?v=2';
 
 let activeBrandingToken = 0;
 
@@ -33,19 +33,23 @@ export function buildMonogramFaviconUrl(name, accentColor = '#0F172A') {
 
 export function setDocumentFavicon(href) {
   if (typeof document === 'undefined' || !href) return;
-  let link = document.querySelector('link[rel="icon"]');
-  if (!link) {
-    link = document.createElement('link');
+  const links = Array.from(document.querySelectorAll('link[rel="icon"]'));
+  if (links.length === 0) {
+    const link = document.createElement('link');
     link.setAttribute('rel', 'icon');
     document.head.appendChild(link);
+    links.push(link);
   }
-  if (href.startsWith('data:image/svg+xml') || href.endsWith('.svg')) {
-    link.setAttribute('type', 'image/svg+xml');
-  } else {
-    link.removeAttribute('type');
-  }
-  if (link.getAttribute('href') !== href) {
-    link.setAttribute('href', href);
+  const isSvg = href.startsWith('data:image/svg+xml') || href.endsWith('.svg');
+  for (const link of links) {
+    if (isSvg) {
+      link.setAttribute('type', 'image/svg+xml');
+    } else {
+      link.removeAttribute('type');
+    }
+    if (link.getAttribute('href') !== href) {
+      link.setAttribute('href', href);
+    }
   }
 }
 

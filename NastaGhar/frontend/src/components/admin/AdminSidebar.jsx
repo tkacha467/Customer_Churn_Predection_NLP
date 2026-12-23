@@ -114,7 +114,11 @@ export function AdminSidebar({
         <div className="vajra-sidebar-brand">
           <div className="vajra-brand-content">
             <div className="vajra-brand-logo-mark">
-              <span className="vajra-brand-gold-emblem">V</span>
+              <img
+                src="/vajra-icon.png?v=2"
+                alt="VAJRA AI"
+                style={{ width: 26, height: 26, objectFit: 'contain', display: 'block' }}
+              />
             </div>
             {!isCollapsed && (
               <div className="vajra-brand-text">

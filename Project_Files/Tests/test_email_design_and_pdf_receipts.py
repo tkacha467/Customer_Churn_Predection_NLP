@@ -221,3 +221,20 @@ def test_receipt_download_endpoint_tenant_isolation(tmp_path: Path, monkeypatch)
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/pdf"
     assert r.content.startswith(b"%PDF-")
+
+
+def test_canonical_emerald_logo_asset_no_legacy_purple():
+    from io import BytesIO
+    from PIL import Image
+    from backend.app.core.brand_assets import get_vajra_logo_png
+
+    png_bytes = get_vajra_logo_png(96)
+    with Image.open(BytesIO(png_bytes)) as im:
+        assert im.size == (96, 96)
+        assert im.mode == "RGBA"
+        pixels = list(im.getdata())
+    # Legacy purple lightning (#863BFF) must never appear
+    assert (134, 59, 255, 255) not in pixels
+    # Emerald-green circular mark must have prominent green channel pixels
+    assert any(g > r and g > b and a > 200 for (r, g, b, a) in pixels)
+
