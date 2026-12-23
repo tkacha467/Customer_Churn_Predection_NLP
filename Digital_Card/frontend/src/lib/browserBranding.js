@@ -1,4 +1,4 @@
-export const PLATFORM_FAVICON_URL = '/favicon.svg';
+export const PLATFORM_FAVICON_URL = '/favicon.svg?v=2';
 
 let activeBrandingToken = 0;
 

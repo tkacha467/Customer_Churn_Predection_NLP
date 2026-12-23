@@ -141,7 +141,7 @@ export function ClientActivation({ slug, mode = 'activate' }) {
           {branding?.logo_url ? (
             <img src={branding.logo_url} alt={branding.business_name} style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />
           ) : (
-            <span className="vajra-brand-icon">✨</span>
+            <img src="/vajra-icon.png?v=2" alt="VAJRA AI" style={{ width: 28, height: 28, objectFit: 'contain', display: 'block' }} />
           )}
           <span className="vajra-brand-name">{branding?.business_name || 'VAJRA Client Portal'}</span>
           <span className="vajra-brand-pill">Powered by VAJRA Techworks</span>

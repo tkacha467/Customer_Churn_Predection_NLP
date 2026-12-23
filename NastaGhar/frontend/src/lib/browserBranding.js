@@ -1,5 +1,5 @@
 export const PLATFORM_ADMIN_TITLE = 'VAJRA AI — Admin Panel';
-export const PLATFORM_FAVICON_URL = '/favicon.svg';
+export const PLATFORM_FAVICON_URL = '/favicon.svg?v=2';
 
 let activeBrandingToken = 0;
 

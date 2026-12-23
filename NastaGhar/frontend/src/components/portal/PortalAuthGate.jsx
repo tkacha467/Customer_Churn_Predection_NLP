@@ -101,7 +101,9 @@ export function PortalAuthGate({ children, initialBusinessId = '', isTenantScope
     return (
       <div className="vajra-portal-loading-gate" role="status" aria-live="polite">
         <div className="vajra-portal-loading-card">
-          <div className="vajra-portal-loading-emblem">✨</div>
+          <div className="vajra-portal-loading-emblem">
+            <img src="/vajra-icon.png?v=2" alt="VAJRA AI" style={{ width: 44, height: 44, objectFit: 'contain', display: 'block' }} />
+          </div>
           <div className="vajra-portal-spinner" />
           <h2 className="vajra-portal-loading-title">VAJRA AI</h2>
           <p className="vajra-portal-loading-sub">Verifying secure portal session...</p>
@@ -118,7 +120,7 @@ export function PortalAuthGate({ children, initialBusinessId = '', isTenantScope
             {branding?.logo_url ? (
               <img src={branding.logo_url} alt={branding.business_name} style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />
             ) : (
-              <span className="vajra-brand-icon">✨</span>
+              <img src="/vajra-icon.png?v=2" alt="VAJRA AI" style={{ width: 28, height: 28, objectFit: 'contain', display: 'block' }} />
             )}
             <span className="vajra-brand-name">{branding?.business_name || 'VAJRA AI'}</span>
             <span className="vajra-brand-pill">Powered by VAJRA Techworks</span>
