@@ -863,3 +863,96 @@ def test_complete_razorpay_onboarding_activation_and_login_flow(rzp_env):
     )
     assert login_res.status_code == 200, login_res.text
     assert store.get_user_by_email("activateflow@biz.test")["account_activated_at"] is not None
+
+
+def test_webhook_skips_synchronous_smtp_and_survives_slow_or_failing_smtp(rzp_env, monkeypatch):
+    """Webhook must persist durable email_outbox rows and return 200 fast even when SMTP is slow or failing."""
+    c = TestClient(app)
+    store = rzp_env["store"]
+    otp_tok = _verify_checkout_email(c, "fastwh@biz.test")
+
+    class SlowSmtpClient:
+        class payment:
+            @staticmethod
+            def fetch(pid):
+                return {"id": pid, "order_id": "order_fast_wh_1", "status": "captured", "amount": 99900, "currency": "INR"}
+
+        class order:
+            @staticmethod
+            def fetch(oid):
+                return {"id": oid, "amount": 99900, "amount_paid": 99900, "currency": "INR", "status": "paid"}
+                
+            @staticmethod
+            def create(data):
+                return {"id": "order_fast_wh_1", "amount": data["amount"], "currency": "INR", "receipt": data["receipt"]}
+
+    monkeypatch.setattr("backend.app.core.razorpay_billing.get_razorpay_client", lambda: SlowSmtpClient)
+
+    order_res = c.post(
+        "/api/billing/razorpay/create-order",
+        json={
+            "plan_code": "starter",
+            "billing_cycle": "12_months",
+            "owner_email": "fastwh@biz.test",
+            "owner_name": "Fast Webhook Owner",
+            "business_name": "Fast Webhook Cafe",
+            "requested_slug": "fast-webhook-cafe",
+            "idempotency_key": "idem_fast_wh_0001",
+            "onboarding_verification_token": otp_tok,
+        },
+    )
+    assert order_res.status_code == 200, order_res.text
+
+    # Simulate both slow/broken SMTP during webhook execution
+    def _broken_dispatch(*args, **kwargs):
+        time.sleep(2.5)
+        raise RuntimeError("SMTP temporarily unreachable")
+
+    monkeypatch.setattr("backend.app.core.email_outbox.dispatch_outbox_item", _broken_dispatch)
+
+    wh_payload = json.dumps({
+        "event": "payment.captured",
+        "payload": {"payment": {"entity": {"id": "pay_fast_wh_1", "order_id": "order_fast_wh_1", "amount": 99900, "currency": "INR"}}},
+    }).encode()
+    wh_sig = _sign_webhook(wh_payload, rzp_env["wh_secret"])
+
+    t0 = time.monotonic()
+    wh_res = c.post(
+        "/api/billing/razorpay/webhook",
+        content=wh_payload,
+        headers={"X-Razorpay-Signature": wh_sig, "X-Razorpay-Event-Id": "evt_fast_wh_1"},
+    )
+    elapsed = time.monotonic() - t0
+    assert wh_res.status_code == 200, wh_res.text
+    assert elapsed < 1.5, f"Webhook blocked on SMTP ({elapsed:.2f}s)"
+    assert wh_res.json()["result"]["provisioning_status"] == "completed"
+
+    # Durable outbox rows persisted before HTTP 200 despite broken SMTP
+    with store._connect() as db:
+        rows = db.execute(
+            "SELECT template_type, status FROM email_outbox WHERE lower(recipient_email) = ? AND template_type != 'checkout_email_verification' ORDER BY template_type",
+            ("fastwh@biz.test",),
+        ).fetchall()
+    assert [(r[0], r[1]) for r in rows] == [("payment_receipt", "pending"), ("welcome_onboarding", "pending")]
+
+    # Background worker recovery succeeds once SMTP recovers, with zero duplicate rows
+    sent_after = []
+
+    def _ok_dispatch(st, oid):
+        sent_after.append(oid)
+        with st._connect() as db:
+            db.execute("UPDATE email_outbox SET status = 'sent' WHERE id = ?", (oid,))
+            db.commit()
+        return {"id": oid, "status": "sent"}
+
+    monkeypatch.setattr("backend.app.core.email_outbox.dispatch_outbox_item", _ok_dispatch)
+    from backend.app.core.email_outbox import process_pending_outbox
+    process_pending_outbox(store, limit=10)
+    assert len(sent_after) == 2
+
+    with store._connect() as db:
+        rows_after = db.execute(
+            "SELECT template_type, status FROM email_outbox WHERE lower(recipient_email) = ? AND template_type != 'checkout_email_verification' ORDER BY template_type",
+            ("fastwh@biz.test",),
+        ).fetchall()
+    assert [(r[0], r[1]) for r in rows_after] == [("payment_receipt", "sent"), ("welcome_onboarding", "sent")]

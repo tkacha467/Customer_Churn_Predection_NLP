@@ -625,7 +625,12 @@ def load_order_by_any_id(store: Any, order_id: str) -> Optional[Dict[str, Any]]:
     return _load_order_by_rzp_id(store, row[0])
 
 
-def finalize_paid_order(store: Any, order_row: Dict[str, Any], razorpay_payment_id: str) -> Dict[str, Any]:
+def finalize_paid_order(
+    store: Any,
+    order_row: Dict[str, Any],
+    razorpay_payment_id: str,
+    flush_outbox: bool = True,
+) -> Dict[str, Any]:
     """Idempotently records captured payment and provisions/renews tenant & subscription."""
     from backend.app.api.tenant_service import onboard_new_tenant
     from backend.app.core.email_outbox import process_pending_outbox
@@ -729,7 +734,7 @@ def finalize_paid_order(store: Any, order_row: Dict[str, Any], razorpay_payment_
                 payment_status="paid",
                 payment_reference=clean_payment_id,
             )
-            onb = onboard_new_tenant(req)
+            onb = onboard_new_tenant(req, dispatch_emails=flush_outbox)
             tenant_id = onb.tenant_id
             sub_id = (onb.subscription or {}).get("id", "")
             if sub_id:
@@ -745,7 +750,8 @@ def finalize_paid_order(store: Any, order_row: Dict[str, Any], razorpay_payment_
                     )
                     db.commit()
 
-        process_pending_outbox(store, limit=10)
+        if flush_outbox:
+            process_pending_outbox(store, limit=10)
         with store._connect() as db:
             db.execute(
                 """
@@ -974,7 +980,7 @@ def process_razorpay_webhook(store: Any, raw_body: bytes, signature: str, event_
             if pending_res is not None:
                 _mark_webhook_status("processed")
                 return {"status": "pending_verification", "event_type": event_type, "result": pending_res}
-            res = finalize_paid_order(store, order_row, target_payment_id)
+            res = finalize_paid_order(store, order_row, target_payment_id, flush_outbox=False)
             _mark_webhook_status("processed")
             return {"status": "processed", "event_type": event_type, "result": res}
 
