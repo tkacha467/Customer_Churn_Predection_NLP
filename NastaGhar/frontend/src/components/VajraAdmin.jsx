@@ -763,10 +763,9 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
         <div className="admin-login-card">
           <div className="admin-login-header">
             <img
-              src={PLATFORM_FAVICON_URL}
+              src="/vajra-icon.png?v=2"
               alt="VAJRA AI"
-              className="admin-shield-icon"
-              style={{ width: 42, height: 42, objectFit: 'contain' }}
+              className="admin-login-logo"
             />
             <h1>VAJRA Admin Panel</h1>
             <p className="admin-login-subtitle">VAJRA Administration • Internal tenant provisioning &amp; governance</p>
