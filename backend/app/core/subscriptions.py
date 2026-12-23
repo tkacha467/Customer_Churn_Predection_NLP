@@ -98,6 +98,10 @@ def create_subscription_in_tx(
     currency: str = "INR",
     discount_amount: float = 0.0,
     payment_reference: str = "",
+    payment_provider: str = "manual",
+    payment_mode: str = "live",
+    razorpay_order_id: str = "",
+    razorpay_payment_id: str = "",
 ) -> Dict[str, Any]:
     norm_plan = (plan_code or "starter").strip().lower()
     if norm_plan not in COMMERCIAL_PLANS:
@@ -127,8 +131,48 @@ def create_subscription_in_tx(
 
     sub_cols = {r[1] for r in db.execute("PRAGMA table_info(subscriptions)").fetchall()}
     has_pricing_cols = {"currency", "base_price", "discount_amount", "final_amount", "payment_reference", "receipt_number", "payment_date"}.issubset(sub_cols)
+    has_provider_cols = {"payment_provider", "payment_mode", "razorpay_order_id", "razorpay_payment_id"}.issubset(sub_cols)
 
-    if has_pricing_cols:
+    if has_pricing_cols and has_provider_cols:
+        db.execute(
+            """
+            INSERT INTO subscriptions (
+                id, tenant_id, plan_code, billing_cycle, entitlements_json,
+                status, payment_status, activated_at, expires_at, renewal_due_at,
+                duration_days, currency, base_price, discount_amount, final_amount,
+                payment_reference, receipt_number, payment_date,
+                payment_provider, payment_mode, razorpay_order_id, razorpay_payment_id,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                sub_id,
+                tenant_id,
+                norm_plan,
+                billing_cycle,
+                json.dumps(list(entitlements)),
+                sub_status,
+                payment_status,
+                dates["activated_at"],
+                dates["expires_at"],
+                dates["renewal_due_at"],
+                duration_days,
+                norm_currency,
+                plan_price,
+                disc,
+                final_amount,
+                clean_ref,
+                receipt_number,
+                payment_date,
+                (payment_provider or "manual").strip().lower(),
+                (payment_mode or "live").strip().lower(),
+                (razorpay_order_id or "").strip(),
+                (razorpay_payment_id or "").strip(),
+                now,
+                now,
+            ),
+        )
+    elif has_pricing_cols:
         db.execute(
             """
             INSERT INTO subscriptions (
@@ -201,6 +245,10 @@ def create_subscription_in_tx(
         "discount_amount": disc,
         "final_amount": final_amount,
         "payment_reference": clean_ref,
+        "payment_provider": (payment_provider or "manual").strip().lower(),
+        "payment_mode": (payment_mode or "live").strip().lower(),
+        "razorpay_order_id": (razorpay_order_id or "").strip(),
+        "razorpay_payment_id": (razorpay_payment_id or "").strip(),
         "receipt_number": receipt_number,
         "payment_date": payment_date,
         "payment_date_str": format_ist_date(payment_date) if payment_date else None,
@@ -294,6 +342,10 @@ def renew_or_upgrade_subscription(
     currency: str = "INR",
     discount_amount: float = 0.0,
     payment_reference: str = "",
+    payment_provider: str = "manual",
+    payment_mode: str = "live",
+    razorpay_order_id: str = "",
+    razorpay_payment_id: str = "",
 ) -> Dict[str, Any]:
     from backend.app.core.email_templates import render_payment_receipt_email
 
@@ -322,6 +374,10 @@ def renew_or_upgrade_subscription(
             currency=currency,
             discount_amount=discount_amount,
             payment_reference=payment_reference,
+            payment_provider=payment_provider,
+            payment_mode=payment_mode,
+            razorpay_order_id=razorpay_order_id,
+            razorpay_payment_id=razorpay_payment_id,
         )
         db.execute(
             "UPDATE tenants SET entitlements_json = ?, updated_at = ? WHERE id = ?",

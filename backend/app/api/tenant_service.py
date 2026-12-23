@@ -95,7 +95,7 @@ def _deactivate_tenant_qrs(slug: Optional[str], reason: str, product_type: Optio
         logger.warning(f"Failed deactivating QRs for slug '{slug}': {e}")
 
 
-def onboard_new_tenant(req: TenantOnboardingRequest) -> TenantOnboardingResponse:
+def onboard_new_tenant(req: TenantOnboardingRequest, dispatch_emails: bool = True) -> TenantOnboardingResponse:
     from backend.app.core.auth.activation import create_invitation_in_tx
     from backend.app.core.email_outbox import dispatch_outbox_item, enqueue_email
     from backend.app.core.email_templates import render_welcome_email
@@ -540,7 +540,7 @@ def onboard_new_tenant(req: TenantOnboardingRequest) -> TenantOnboardingResponse
     except Exception as exc:
         logger.warning("Post-commit google_review_manager sync failed for '%s': %s", target_id, exc)
 
-    if outbox_id:
+    if dispatch_emails and outbox_id:
         try:
             res = dispatch_outbox_item(store, outbox_id)
             welcome_status = res.get("status", welcome_status)
@@ -548,7 +548,7 @@ def onboard_new_tenant(req: TenantOnboardingRequest) -> TenantOnboardingResponse
             logger.warning("Post-commit welcome email dispatch failed for '%s': %s", target_id, exc)
             welcome_status = "pending"
 
-    if receipt_outbox_id:
+    if dispatch_emails and receipt_outbox_id:
         try:
             dispatch_outbox_item(store, receipt_outbox_id)
         except Exception as exc:

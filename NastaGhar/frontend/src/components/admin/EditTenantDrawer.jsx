@@ -459,28 +459,35 @@ export default function EditTenantDrawer({
               {subs.length === 0 ? (
                 <p style={{ fontSize: '13px', color: '#718078' }}>No subscription or payment records exist for this tenant.</p>
               ) : (
-                <table className="admin-table" style={{ fontSize: '12.5px' }}>
-                  <thead>
-                    <tr><th>Plan</th><th>Period</th><th>Amount</th><th>Status</th><th>Receipt</th></tr>
-                  </thead>
-                  <tbody>
-                    {subs.map((s) => (
-                      <tr key={s.id}>
-                        <td><strong>{s.plan_name}</strong></td>
-                        <td>{s.activation_date_str} → {s.expiry_date_str}</td>
-                        <td>{s.final_amount != null ? `${s.currency} ${Number(s.final_amount).toLocaleString('en-IN')}` : '—'}</td>
-                        <td>{s.payment_status} ({s.status})</td>
-                        <td>
-                          {s.receipt_number ? (
-                            <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/subscriptions/${encodeURIComponent(s.id)}/receipt`} target="_blank" rel="noopener noreferrer" style={{ color: '#174D3A', fontWeight: 600 }}>
-                              {s.receipt_number} PDF
-                            </a>
-                          ) : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div style={{ overflowX: 'auto' }}>
+                  <table className="admin-table" style={{ fontSize: '12.5px' }}>
+                    <thead>
+                      <tr><th>Plan</th><th>Period</th><th>Amount</th><th>Provider / Mode</th><th>Reference</th><th>Status</th><th>Receipt</th></tr>
+                    </thead>
+                    <tbody>
+                      {subs.map((s) => (
+                        <tr key={s.id}>
+                          <td><strong>{s.plan_name}</strong></td>
+                          <td>{s.activation_date_str} → {s.expiry_date_str}</td>
+                          <td>{s.final_amount != null ? `${s.currency} ${Number(s.final_amount).toLocaleString('en-IN')}` : '—'}</td>
+                          <td>{s.payment_provider || 'manual'} ({s.payment_mode || 'live'})</td>
+                          <td style={{ fontFamily: 'monospace', fontSize: '11.5px' }}>
+                            {s.razorpay_payment_id || s.payment_reference || '—'}
+                            {s.razorpay_order_id ? <div style={{ color: '#718078' }}>{s.razorpay_order_id}</div> : null}
+                          </td>
+                          <td>{s.payment_status} ({s.status})</td>
+                          <td>
+                            {s.receipt_number ? (
+                              <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/subscriptions/${encodeURIComponent(s.id)}/receipt`} target="_blank" rel="noopener noreferrer" style={{ color: '#174D3A', fontWeight: 600 }}>
+                                {s.receipt_number} PDF
+                              </a>
+                            ) : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           ) : tab === 'security' ? (

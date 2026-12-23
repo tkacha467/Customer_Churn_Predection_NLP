@@ -222,9 +222,11 @@ def render_welcome_email(
             f'Your workspace for <strong class="vj-ink" style="color:{_INK};">{_esc(business_name)}</strong> is ready. '
             f'Set your password below to activate your account and access your dashboard.</p>'
             + _ledger(rows)
-            + _cta("Activate account", activation_url, fallback_url=login_url)
-            + f'<p class="vj-muted" style="margin:18px 0 0;font-size:12px;line-height:1.55;color:{_MUTED};">'
-              f'This activation link is single-use and expires in 24 hours. Use your login URL anytime after activation.</p>'
+            + _cta("Activate account", activation_url, fallback_url=activation_url)
+            + f'<p class="vj-muted" style="margin:14px 0 0;font-size:12px;line-height:1.55;color:{_MUTED};">'
+              f'After activating your account, sign in anytime at <a href="{_esc(login_url)}" style="color:{_EMERALD};text-decoration:underline;">{_esc(login_url)}</a>.</p>'
+            + f'<p class="vj-muted" style="margin:8px 0 0;font-size:12px;line-height:1.55;color:{_MUTED};">'
+              f'This activation link is single-use and expires in 24 hours.</p>'
         ),
     )
     body_text = (
@@ -266,8 +268,9 @@ def render_activation_email(
             f'<p class="vj-body" style="margin:0 0 8px;font-size:15px;line-height:1.65;color:{_BODY};">'
             f'Hello {_esc(owner_name)}, use the link below to set your password and activate your account for '
             f'<strong class="vj-ink" style="color:{_INK};">{_esc(business_name)}</strong>.</p>'
-            + _cta("Set password & activate", activation_url, fallback_url=login_url)
-            + f'<p class="vj-muted" style="margin:18px 0 0;font-size:12px;color:{_MUTED};">'
+            + _cta("Set password & activate", activation_url, fallback_url=activation_url)
+            + f'<p class="vj-muted" style="margin:14px 0 0;font-size:12px;color:{_MUTED};">'
+              f'After activation, sign in at <a href="{_esc(login_url)}" style="color:{_EMERALD};text-decoration:underline;">{_esc(login_url)}</a>. '
               f'This link expires in 24 hours and can only be used once.</p>'
         ),
     )
