@@ -401,7 +401,8 @@ def create_razorpay_order(
         existing = db.execute(
             """
             SELECT id, owner_email, plan_code, expected_amount_paise, currency,
-                   razorpay_order_id, payment_mode, status, business_name, requested_slug
+                   razorpay_order_id, payment_mode, status, business_name, requested_slug,
+                   tenant_id
             FROM payment_orders WHERE idempotency_key = ?
             """,
             (clean_idem,),
@@ -414,7 +415,35 @@ def create_razorpay_order(
                 or (not clean_tenant_id and existing[9] != clean_slug)
             ):
                 raise HTTPException(409, "Idempotency key already used with different order parameters.")
-            return {
+
+            # Secure checkout_token recovery on idempotent replay:
+            # Never authorize recovery by idempotency_key alone.
+            can_reissue_token = False
+            existing_tid = existing[10]
+            if existing_tid:
+                if actor_ctx and (actor_ctx.is_platform_admin or actor_ctx.tenant_id == existing_tid):
+                    can_reissue_token = True
+            elif actor_ctx and actor_ctx.is_platform_admin:
+                can_reissue_token = True
+            else:
+                raw_verif_token = (onboarding_verification_token or "").strip()
+                if raw_verif_token:
+                    verif_hash = _hash_secret(raw_verif_token)
+                    verif_match = db.execute(
+                        """
+                        SELECT expires_at
+                        FROM checkout_email_verifications
+                        WHERE email = ?
+                          AND verification_token_hash = ?
+                          AND verified_at IS NOT NULL
+                        LIMIT 1
+                        """,
+                        (clean_email, verif_hash),
+                    ).fetchone()
+                    if verif_match and float(verif_match[0]) >= now:
+                        can_reissue_token = True
+
+            replay_resp: Dict[str, Any] = {
                 "order_id": existing[0],
                 "razorpay_order_id": existing[5],
                 "amount_paise": int(existing[3]),
@@ -429,6 +458,19 @@ def create_razorpay_order(
                 "status": existing[7],
                 "idempotent_replay": True,
             }
+            if can_reissue_token:
+                recovered_token = secrets.token_urlsafe(32)
+                recovered_hash = _hash_secret(recovered_token)
+                recovered_exp = now + CHECKOUT_TOKEN_TTL_SECONDS
+                db.execute("BEGIN IMMEDIATE")
+                db.execute(
+                    "UPDATE payment_orders SET checkout_token_hash = ?, checkout_token_expires_at = ?, updated_at = ? WHERE id = ?",
+                    (recovered_hash, recovered_exp, now, existing[0]),
+                )
+                db.commit()
+                replay_resp["checkout_token"] = recovered_token
+                replay_resp["checkout_token_expires_in"] = CHECKOUT_TOKEN_TTL_SECONDS
+            return replay_resp
 
         if not clean_tenant_id:
             if not (actor_ctx and actor_ctx.is_platform_admin):
@@ -1000,8 +1042,41 @@ def process_razorpay_webhook(store: Any, raw_body: bytes, signature: str, event_
             _mark_webhook_status("processed")
             return {"status": "processed", "event_type": event_type}
 
-        if event_type in ("refund.created", "refund.processed"):
-            refund_amount = int(p_entity.get("amount_refunded") or r_entity.get("amount") or 0)
+        if event_type == "refund.created":
+            with store._connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute(
+                    """
+                    UPDATE payment_orders
+                    SET failure_reason = CASE WHEN status IN ('paid', 'partially_refunded') THEN 'refund_pending' ELSE failure_reason END,
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (time.time(), order_row["id"]),
+                )
+                db.commit()
+            _mark_webhook_status("processed")
+            return {"status": "processed", "event_type": event_type, "refund_status": "pending"}
+
+        if event_type == "refund.failed":
+            with store._connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute(
+                    """
+                    UPDATE payment_orders
+                    SET failure_reason = CASE WHEN failure_reason = 'refund_pending' THEN '' ELSE failure_reason END,
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (time.time(), order_row["id"]),
+                )
+                db.commit()
+            _mark_webhook_status("processed")
+            return {"status": "processed", "event_type": event_type, "refund_status": "failed"}
+
+        if event_type == "refund.processed":
+            cumulative_refunded = int(p_entity.get("amount_refunded") or 0)
+            single_refund = int(r_entity.get("amount") or 0)
             with store._connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 cur = db.execute(
@@ -1010,10 +1085,21 @@ def process_razorpay_webhook(store: Any, raw_body: bytes, signature: str, event_
                 ).fetchone()
                 expected_amt = int(cur[0])
                 prev_refunded = int(cur[1] or 0)
-                new_refunded = max(prev_refunded, refund_amount) if refund_amount > 0 else expected_amt
+                if cumulative_refunded > 0:
+                    new_refunded = max(prev_refunded, cumulative_refunded)
+                elif single_refund > 0:
+                    new_refunded = min(expected_amt, prev_refunded + single_refund)
+                else:
+                    new_refunded = expected_amt
                 new_status = "refunded" if new_refunded >= expected_amt else "partially_refunded"
                 db.execute(
-                    "UPDATE payment_orders SET status = ?, refunded_amount_paise = ?, updated_at = ? WHERE id = ?",
+                    """
+                    UPDATE payment_orders
+                    SET status = ?, refunded_amount_paise = ?,
+                        failure_reason = CASE WHEN failure_reason = 'refund_pending' THEN '' ELSE failure_reason END,
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
                     (new_status, min(new_refunded, expected_amt), time.time(), order_row["id"]),
                 )
                 if new_status == "refunded" and cur[3]:

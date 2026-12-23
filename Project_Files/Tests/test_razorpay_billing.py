@@ -956,3 +956,168 @@ def test_webhook_skips_synchronous_smtp_and_survives_slow_or_failing_smtp(rzp_en
             ("fastwh@biz.test",),
         ).fetchall()
     assert [(r[0], r[1]) for r in rows_after] == [("payment_receipt", "sent"), ("welcome_onboarding", "sent")]
+
+
+def test_migration_script_idempotent_and_compatible_with_authoritative_schema(tmp_path):
+    """Issue 1: migrate_razorpay_billing.py upgrades pre-PR19 DBs cleanly and idempotently."""
+    import sqlite3
+    from backend.app.core.database.schema import init_dev_test_db, validate_authoritative_schema
+    from scripts.migrate_razorpay_billing import migrate_razorpay_billing
+
+    db_path = tmp_path / "pre_pr19_prod.sqlite3"
+    conn = sqlite3.connect(str(db_path))
+    init_dev_test_db(conn)
+    # Simulate pre-PR19 DB by dropping PR19 tables and stripping PR19 subscription columns
+    for tbl in ("payment_orders", "payment_webhook_events", "checkout_email_verifications"):
+        conn.execute(f"DROP TABLE IF EXISTS {tbl}")
+    conn.execute("INSERT INTO tenants (id, business_name, status, created_at, updated_at) VALUES ('keep_me', 'Keep Cafe', 'active', 1.0, 1.0)")
+    conn.commit()
+    conn.close()
+
+    res1 = migrate_razorpay_billing(str(db_path))
+    assert res1 is not None
+    # Second run is strictly idempotent
+    res2 = migrate_razorpay_billing(str(db_path))
+    assert res2 == {"applied": []}
+
+    chk = sqlite3.connect(str(db_path))
+    validate_authoritative_schema(chk, "production", db_path)
+    assert chk.execute("SELECT business_name FROM tenants WHERE id = 'keep_me'").fetchone()[0] == "Keep Cafe"
+    tables = {r[0] for r in chk.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert {"payment_orders", "payment_webhook_events", "checkout_email_verifications"} <= tables
+    chk.close()
+
+
+def test_idempotent_replay_recovers_checkout_token_only_when_authorized(rzp_env, monkeypatch):
+    """Issue 2: Lost HTTP response allows token recovery with verified ownership, never by idempotency_key alone."""
+    class MockClient:
+        class order:
+            @staticmethod
+            def create(data):
+                return {"id": "order_replay_mock_1", "amount": data["amount"], "currency": "INR", "receipt": data["receipt"]}
+
+    monkeypatch.setattr("backend.app.core.razorpay_billing.get_razorpay_client", lambda: MockClient)
+    c = TestClient(app)
+    otp_tok = _verify_checkout_email(c, "replay@biz.test")
+
+    payload = {
+        "plan_code": "starter",
+        "billing_cycle": "12_months",
+        "owner_email": "replay@biz.test",
+        "owner_name": "Replay Owner",
+        "business_name": "Replay Cafe",
+        "requested_slug": "replay-cafe",
+        "idempotency_key": "idem_replay_lost_resp_1",
+        "onboarding_verification_token": otp_tok,
+    }
+    first = c.post("/api/billing/razorpay/create-order", json=payload)
+    assert first.status_code == 200, first.text
+    oid = first.json()["order_id"]
+
+    # Unauthorized replay with idempotency_key alone (no onboarding_verification_token) must NOT issue checkout_token
+    unauth_payload = {**payload, "onboarding_verification_token": ""}
+    unauth_replay = c.post("/api/billing/razorpay/create-order", json=unauth_payload)
+    assert unauth_replay.status_code == 200
+    assert unauth_replay.json()["idempotent_replay"] is True
+    assert "checkout_token" not in unauth_replay.json()
+
+    # Legitimate retry with the same verified onboarding_verification_token recovers a fresh checkout_token
+    auth_replay = c.post("/api/billing/razorpay/create-order", json=payload)
+    assert auth_replay.status_code == 200
+    assert auth_replay.json()["idempotent_replay"] is True
+    assert auth_replay.json()["order_id"] == oid
+    recovered_tok = auth_replay.json().get("checkout_token")
+    assert recovered_tok and recovered_tok != first.json()["checkout_token"]
+
+    # Recovered token authorizes polling; old token was rotated
+    assert c.get(f"/api/billing/razorpay/orders/{oid}", headers={"X-Checkout-Token": recovered_tok}).status_code == 200
+    assert c.get(f"/api/billing/razorpay/orders/{oid}", headers={"X-Checkout-Token": first.json()["checkout_token"]}).status_code == 403
+
+
+def test_refund_created_and_failed_do_not_suspend_subscription(rzp_env, monkeypatch):
+    """Issue 3: refund.created is pending-only and refund.failed clears pending without suspending."""
+    class MockClient:
+        class order:
+            @staticmethod
+            def create(data):
+                return {"id": "order_refund_safe_mock_1", "amount": data["amount"], "currency": "INR", "receipt": data["receipt"]}
+
+    monkeypatch.setattr("backend.app.core.razorpay_billing.get_razorpay_client", lambda: MockClient)
+    c = TestClient(app)
+    store = rzp_env["store"]
+    otp_tok = _verify_checkout_email(c, "refundsafe@biz.test")
+
+    order_res = c.post(
+        "/api/billing/razorpay/create-order",
+        json={
+            "plan_code": "starter",
+            "billing_cycle": "12_months",
+            "owner_email": "refundsafe@biz.test",
+            "owner_name": "Refund Safe",
+            "business_name": "Refund Safe Cafe",
+            "requested_slug": "refund-safe-cafe",
+            "idempotency_key": "idem_refund_safe_1",
+            "onboarding_verification_token": otp_tok,
+        },
+    )
+    assert order_res.status_code == 200
+    oid = order_res.json()["order_id"]
+    rzp_oid = order_res.json()["razorpay_order_id"]
+    chk_tok = order_res.json()["checkout_token"]
+
+    from backend.app.core.razorpay_billing import finalize_paid_order, _load_order_by_rzp_id
+    fin = finalize_paid_order(store, _load_order_by_rzp_id(store, rzp_oid), "pay_ref_safe_1")
+    sub_id = fin["subscription_id"]
+
+    # 1. refund.created (full amount) must NOT mark order refunded or suspend subscription
+    created_payload = json.dumps({
+        "event": "refund.created",
+        "payload": {
+            "payment": {"entity": {"id": "pay_ref_safe_1", "order_id": rzp_oid}},
+            "refund": {"entity": {"id": "rfnd_safe_1", "payment_id": "pay_ref_safe_1", "amount": 99900}},
+        },
+    }).encode()
+    r1 = c.post(
+        "/api/billing/razorpay/webhook",
+        content=created_payload,
+        headers={"X-Razorpay-Signature": _sign_webhook(created_payload, rzp_env["wh_secret"]), "X-Razorpay-Event-Id": "evt_ref_created_1"},
+    )
+    assert r1.status_code == 200 and r1.json()["refund_status"] == "pending"
+    assert c.get(f"/api/billing/razorpay/orders/{oid}", headers={"X-Checkout-Token": chk_tok}).json()["status"] == "paid"
+    with store._connect() as db:
+        assert tuple(db.execute("SELECT status, payment_status FROM subscriptions WHERE id = ?", (sub_id,)).fetchone()) == ("active", "paid")
+
+    # 2. refund.failed must leave order paid and subscription active
+    failed_payload = json.dumps({
+        "event": "refund.failed",
+        "payload": {
+            "payment": {"entity": {"id": "pay_ref_safe_1", "order_id": rzp_oid}},
+            "refund": {"entity": {"id": "rfnd_safe_1", "payment_id": "pay_ref_safe_1", "amount": 99900}},
+        },
+    }).encode()
+    r2 = c.post(
+        "/api/billing/razorpay/webhook",
+        content=failed_payload,
+        headers={"X-Razorpay-Signature": _sign_webhook(failed_payload, rzp_env["wh_secret"]), "X-Razorpay-Event-Id": "evt_ref_failed_1"},
+    )
+    assert r2.status_code == 200 and r2.json()["refund_status"] == "failed"
+    assert c.get(f"/api/billing/razorpay/orders/{oid}", headers={"X-Checkout-Token": chk_tok}).json()["status"] == "paid"
+    with store._connect() as db:
+        assert tuple(db.execute("SELECT status, payment_status FROM subscriptions WHERE id = ?", (sub_id,)).fetchone()) == ("active", "paid")
+
+    # 3. refund.processed (full amount) finally suspends subscription
+    proc_payload = json.dumps({
+        "event": "refund.processed",
+        "payload": {
+            "payment": {"entity": {"id": "pay_ref_safe_1", "order_id": rzp_oid, "amount_refunded": 99900}},
+            "refund": {"entity": {"id": "rfnd_safe_1", "payment_id": "pay_ref_safe_1", "amount": 99900}},
+        },
+    }).encode()
+    r3 = c.post(
+        "/api/billing/razorpay/webhook",
+        content=proc_payload,
+        headers={"X-Razorpay-Signature": _sign_webhook(proc_payload, rzp_env["wh_secret"]), "X-Razorpay-Event-Id": "evt_ref_proc_1"},
+    )
+    assert r3.status_code == 200 and r3.json()["refund_status"] == "refunded"
+    with store._connect() as db:
+        assert tuple(db.execute("SELECT status, payment_status FROM subscriptions WHERE id = ?", (sub_id,)).fetchone()) == ("suspended", "refunded")
