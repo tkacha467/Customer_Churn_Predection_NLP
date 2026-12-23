@@ -34,3 +34,6 @@ pythonpath = [".", "backend", "Project_Files/Scripts"]
 
 [tool.setuptools.packages.find]
 include = ["backend*"]
+
+[tool.setuptools.package-data]
+"backend.app.core" = ["assets/*.png"]
