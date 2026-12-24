@@ -279,7 +279,21 @@ def validate_environment_config(env: str | None = None) -> None:
             except ValueError:
                 raise RuntimeError(f"Invalid IP address or CIDR network in TRUSTED_PROXIES: '{entry}'")
 
-    # 7. Additional production-only requirements
+    # 7. Email provider configuration validation when explicitly set
+    email_provider = os.getenv("VAJRA_EMAIL_PROVIDER", "").strip().lower()
+    if email_provider:
+        if email_provider not in ("smtp", "ses"):
+            raise RuntimeError(f"Unsupported VAJRA_EMAIL_PROVIDER '{email_provider}' in '{_env}'")
+        if email_provider == "ses":
+            ses_sender = os.getenv("SES_FROM_EMAIL", "").strip()
+            ses_region = (os.getenv("AWS_REGION", "").strip() or os.getenv("AWS_DEFAULT_REGION", "").strip())
+            ses_config_set = os.getenv("SES_CONFIGURATION_SET", "").strip()
+            if not ses_sender or not ses_region or not ses_config_set:
+                raise RuntimeError(
+                    f"VAJRA_EMAIL_PROVIDER=ses requires SES_FROM_EMAIL, AWS_REGION, and SES_CONFIGURATION_SET in '{_env}'"
+                )
+
+    # 8. Additional production-only requirements
     if _env == "production":
         if "127.0.0.1" in redis_url.lower() or "localhost" in redis_url.lower():
             if os.getenv("ALLOW_LOCALHOST_REDIS_IN_PRODUCTION", "false").lower() not in ("true", "1"):

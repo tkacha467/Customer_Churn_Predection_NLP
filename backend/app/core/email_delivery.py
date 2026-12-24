@@ -72,6 +72,8 @@ def _ses(
 
     region = _setting("AWS_REGION", "AWS_DEFAULT_REGION")
     sender = _setting("SES_FROM_EMAIL")
+    config_set = _setting("SES_CONFIGURATION_SET")
+    reply_to = _setting("SES_REPLY_TO", "SMTP_REPLY_TO", "EMAIL_REPLY_TO") or sender
     if not region or not sender:
         raise ValueError("SES region and sender required")
     client = boto3.client("ses", region_name=region, config=Config(
@@ -86,7 +88,7 @@ def _ses(
         msg = EmailMessage()
         sender_name = _setting("SMTP_FROM_NAME", "EMAIL_FROM_NAME") or "VAJRA Techworks"
         msg["From"] = formataddr((sender_name, sender))
-        msg["Reply-To"] = _setting("SMTP_REPLY_TO", "EMAIL_REPLY_TO") or sender
+        msg["Reply-To"] = reply_to
         msg["To"], msg["Subject"] = recipient, subject
         msg.set_content(body)
         if html_body:
@@ -99,16 +101,24 @@ def _ses(
             for filename, data, mime_type in attachments:
                 maintype, subtype = (mime_type.split("/", 1) + ["octet-stream"])[:2]
                 msg.add_attachment(data, maintype=maintype, subtype=subtype, filename=filename)
-        result = client.send_raw_email(
-            Source=sender,
-            Destinations=[recipient],
-            RawMessage={"Data": msg.as_bytes()},
-        )
+        raw_kwargs = {
+            "Source": sender,
+            "Destinations": [recipient],
+            "RawMessage": {"Data": msg.as_bytes()},
+        }
+        if config_set:
+            raw_kwargs["ConfigurationSetName"] = config_set
+        result = client.send_raw_email(**raw_kwargs)
     else:
-        result = client.send_email(
-            Source=sender, Destination={"ToAddresses": [recipient]},
-            Message={"Subject": {"Data": subject}, "Body": {"Text": {"Data": body}}},
-        )
+        ses_kwargs = {
+            "Source": sender,
+            "Destination": {"ToAddresses": [recipient]},
+            "ReplyToAddresses": [reply_to],
+            "Message": {"Subject": {"Data": subject}, "Body": {"Text": {"Data": body}}},
+        }
+        if config_set:
+            ses_kwargs["ConfigurationSetName"] = config_set
+        result = client.send_email(**ses_kwargs)
     if not result.get("MessageId"):
         raise RuntimeError("SES did not accept message")
 

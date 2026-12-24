@@ -30,6 +30,11 @@ class AlertMailer:
 
     @property
     def is_configured(self) -> bool:
+        provider = os.getenv("VAJRA_EMAIL_PROVIDER", "").strip().lower()
+        if provider == "ses":
+            sender = os.getenv("SES_FROM_EMAIL", "").strip()
+            region = (os.getenv("AWS_REGION", "").strip() or os.getenv("AWS_DEFAULT_REGION", "").strip())
+            return bool(sender and region)
         host = os.getenv("SMTP_HOST", "").strip()
         user = os.getenv("SMTP_USER", "").strip()
         pwd = os.getenv("SMTP_PASSWORD", "").strip()
@@ -499,10 +504,24 @@ are strictly redacted by Security Shield.
         text_body: str,
         html_body: str
     ) -> Tuple[bool, Optional[str]]:
-        """Sends an email synchronously via SMTP or Mock Transport."""
+        """Sends an email synchronously via configured provider (SES/SMTP) or Mock Transport."""
         if self.is_mock_transport:
             # Mock transport: records simulated delivery without external network call
             return True, None
+
+        if os.getenv("VAJRA_EMAIL_PROVIDER", "").strip().lower() == "ses":
+            try:
+                from backend.app.core.email_delivery import send_email as deliver_email
+                deliver_email(
+                    recipient=recipient,
+                    subject=subject,
+                    body=text_body,
+                    html_body=html_body,
+                )
+                return True, None
+            except Exception as exc:
+                # Never raise or re-enqueue failure alerts recursively
+                return False, f"{type(exc).__name__}: {str(exc)}"
 
         # Live SMTP delivery
         host = os.getenv("SMTP_HOST", "")
