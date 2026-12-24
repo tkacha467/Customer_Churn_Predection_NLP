@@ -52,6 +52,7 @@ def test_nginx_vhosts_preserve_headers_tls_and_cache_control():
 
     assert 'add_header Cache-Control "no-store" always;' in vajra_conf
     assert 'add_header Cache-Control "no-cache" always;' in vajra_conf
+    assert "client_max_body_size 25m;" in vajra_conf
 
 
 def test_billing_and_auth_endpoints_set_no_store_cache_control():
