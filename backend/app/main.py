@@ -458,6 +458,10 @@ app.include_router(qr_router, prefix="/api", tags=["qr_integration"])
 from backend.app.api.razorpay_routes import razorpay_router
 app.include_router(razorpay_router, prefix="/api", tags=["razorpay_billing"])
 
+# Register Amazon SES / SNS feedback webhook & suppression management endpoints
+from backend.app.api.ses_webhooks import ses_webhook_router
+app.include_router(ses_webhook_router, prefix="/api", tags=["ses_feedback"])
+
 @app.get("/healthz")
 def health_check():
     return {"status": "ok"}

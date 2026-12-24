@@ -8,6 +8,90 @@ from email.message import EmailMessage
 from email.utils import formataddr
 
 
+class EmailDeliveryError(RuntimeError):
+    """Base sanitized email delivery error with retry classification."""
+
+    category = "transient"
+
+
+class EmailPermanentFailure(EmailDeliveryError):
+    """Non-retryable recipient or permanent delivery rejection."""
+
+    category = "permanent"
+
+
+class EmailTransientFailure(EmailDeliveryError):
+    """Retryable network, throttling, or temporary upstream failure."""
+
+    category = "transient"
+
+
+class EmailConfigurationError(EmailDeliveryError):
+    """Provider configuration or authorization error requiring operator action."""
+
+    category = "configuration"
+
+
+def _classify_exception(exc: Exception) -> EmailDeliveryError:
+    """Map raw SMTP/SES/network exceptions to sanitized delivery categories."""
+    if isinstance(exc, EmailDeliveryError):
+        return exc
+    if isinstance(exc, ValueError):
+        return EmailConfigurationError("Email delivery unavailable (configuration)")
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return EmailConfigurationError("Email delivery unavailable (configuration)")
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        codes = [
+            int(info[0])
+            for info in (getattr(exc, "recipients", None) or {}).values()
+            if isinstance(info, (tuple, list)) and info
+        ]
+        if codes and all(400 <= c < 500 for c in codes):
+            return EmailTransientFailure("Email delivery unavailable (transient)")
+        if any(500 <= c < 600 for c in codes):
+            return EmailPermanentFailure("Email delivery unavailable (permanent)")
+        return EmailTransientFailure("Email delivery unavailable (transient)")
+    if isinstance(exc, smtplib.SMTPResponseException):
+        code = int(getattr(exc, "smtp_code", 0) or 0)
+        if 400 <= code < 500:
+            return EmailTransientFailure("Email delivery unavailable (transient)")
+        if code in (550, 551, 553, 554):
+            return EmailPermanentFailure("Email delivery unavailable (permanent)")
+        if code >= 500:
+            return EmailConfigurationError("Email delivery unavailable (configuration)")
+    if isinstance(exc, (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, TimeoutError, OSError)):
+        return EmailTransientFailure("Email delivery unavailable (transient)")
+
+    # Botocore / SES exceptions (imported lazily to avoid hard import requirement)
+    exc_name = type(exc).__name__
+    resp = getattr(exc, "response", None)
+    if isinstance(resp, dict):
+        err = resp.get("Error") or {}
+        code = str(err.get("Code") or "")
+        msg = str(err.get("Message") or "").lower()
+        http_status = int((resp.get("ResponseMetadata") or {}).get("HTTPStatusCode") or 0)
+        if code in (
+            "AccessDeniedException",
+            "UnrecognizedClientException",
+            "InvalidClientTokenId",
+            "ConfigurationSetDoesNotExistException",
+            "MailFromDomainNotVerifiedException",
+            "AccountSendingPausedException",
+            "InvalidParameterValue",
+        ):
+            return EmailConfigurationError("Email delivery unavailable (configuration)")
+        if code == "MessageRejected":
+            if any(k in msg for k in ("address", "recipient", "suppressed", "blacklist", "invalid")):
+                return EmailPermanentFailure("Email delivery unavailable (permanent)")
+            return EmailConfigurationError("Email delivery unavailable (configuration)")
+        if code in ("Throttling", "TooManyRequestsException", "LimitExceededException", "ServiceUnavailable", "InternalFailure") or http_status >= 500 or http_status == 429:
+            return EmailTransientFailure("Email delivery unavailable (transient)")
+    if exc_name in ("ConnectTimeoutError", "ReadTimeoutError", "EndpointConnectionError", "ConnectionClosedError"):
+        return EmailTransientFailure("Email delivery unavailable (transient)")
+
+    return EmailTransientFailure("Email delivery unavailable")
+
+
 def _setting(*names: str) -> str:
     return next((v for name in names if (v := os.getenv(name, "").strip())), "")
 
@@ -55,7 +139,7 @@ def _smtp(
             smtp.starttls(context=context)
         smtp.login(user, password)
         if smtp.send_message(msg, from_addr=sender, to_addrs=[recipient]):
-            raise RuntimeError("SMTP recipient refused")
+            raise EmailPermanentFailure("SMTP recipient refused")
 
 
 def _ses(
@@ -83,7 +167,7 @@ def _ses(
     # Botocore can include complete request parameters in wire diagnostics.
     for name in ("botocore", "botocore.endpoint", "botocore.auth", "botocore.hooks"):
         if logging.getLogger(name).isEnabledFor(logging.DEBUG):
-            raise RuntimeError("Unsafe SDK logging configuration")
+            raise EmailConfigurationError("Unsafe SDK logging configuration")
     if html_body or attachments or inline_images:
         msg = EmailMessage()
         sender_name = _setting("SMTP_FROM_NAME", "EMAIL_FROM_NAME") or "VAJRA Techworks"
@@ -134,6 +218,8 @@ def send_email(
 ) -> None:
     """Return only on provider acceptance. Never propagate transport details."""
     provider = _setting("VAJRA_EMAIL_PROVIDER").lower()
+    if provider not in ("smtp", "ses"):
+        raise EmailConfigurationError("Unsupported email provider configuration")
     try:
         transport = {"smtp": _smtp, "ses": _ses}[provider]
         transport(
@@ -145,7 +231,6 @@ def send_email(
             inline_images=inline_images,
         )
         return
-    except Exception:
+    except Exception as exc:
         # Protocol exceptions may include credentials, addresses or message text.
-        pass
-    raise RuntimeError("Email delivery unavailable")
+        raise _classify_exception(exc) from None
