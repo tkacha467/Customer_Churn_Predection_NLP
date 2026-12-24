@@ -1121,3 +1121,75 @@ def test_refund_created_and_failed_do_not_suspend_subscription(rzp_env, monkeypa
     assert r3.status_code == 200 and r3.json()["refund_status"] == "refunded"
     with store._connect() as db:
         assert tuple(db.execute("SELECT status, payment_status FROM subscriptions WHERE id = ?", (sub_id,)).fetchone()) == ("suspended", "refunded")
+
+
+def test_refund_confirmation_email_outbox_async_and_deduplicated(rzp_env, monkeypatch):
+    """refund.created/failed must not enqueue refund emails; refund.processed enqueues asynchronously and deduplicates by refund_id."""
+    class MockClient:
+        class order:
+            @staticmethod
+            def create(data):
+                return {"id": "order_refund_mail_mock_1", "amount": data["amount"], "currency": "INR", "receipt": data["receipt"]}
+
+    monkeypatch.setattr("backend.app.core.razorpay_billing.get_razorpay_client", lambda: MockClient)
+    sync_send_calls = []
+    monkeypatch.setattr("backend.app.core.email_outbox.send_email", lambda **kw: sync_send_calls.append(kw))
+
+    c = TestClient(app)
+    store = rzp_env["store"]
+    otp_tok = _verify_checkout_email(c, "refundmail@biz.test")
+
+    order_res = c.post(
+        "/api/billing/razorpay/create-order",
+        json={
+            "plan_code": "starter",
+            "billing_cycle": "12_months",
+            "owner_email": "refundmail@biz.test",
+            "owner_name": "Meera Shah",
+            "business_name": "Meera Bakery",
+            "requested_slug": "meera-bakery",
+            "idempotency_key": "idem_refund_mail_1",
+            "onboarding_verification_token": otp_tok,
+        },
+    )
+    assert order_res.status_code == 200
+    rzp_oid = order_res.json()["razorpay_order_id"]
+
+    from backend.app.core.razorpay_billing import finalize_paid_order, _load_order_by_rzp_id
+    finalize_paid_order(store, _load_order_by_rzp_id(store, rzp_oid), "pay_ref_mail_1")
+    sync_send_calls.clear()
+
+    for ev, eid in (("refund.created", "evt_rm_c1"), ("refund.failed", "evt_rm_f1")):
+        pl = json.dumps({
+            "event": ev,
+            "payload": {"payment": {"entity": {"id": "pay_ref_mail_1", "order_id": rzp_oid}}, "refund": {"entity": {"id": "rfnd_mail_1", "amount": 40000}}},
+        }).encode()
+        assert c.post("/api/billing/razorpay/webhook", content=pl, headers={"X-Razorpay-Signature": _sign_webhook(pl, rzp_env["wh_secret"]), "X-Razorpay-Event-Id": eid}).status_code == 200
+
+    with store._connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM email_outbox WHERE template_type = 'refund_confirmation'").fetchone()[0] == 0
+
+    p1 = json.dumps({
+        "event": "refund.processed",
+        "payload": {"payment": {"entity": {"id": "pay_ref_mail_1", "order_id": rzp_oid, "amount_refunded": 40000}}, "refund": {"entity": {"id": "rfnd_part_mail_1", "amount": 40000}}},
+    }).encode()
+    assert c.post("/api/billing/razorpay/webhook", content=p1, headers={"X-Razorpay-Signature": _sign_webhook(p1, rzp_env["wh_secret"]), "X-Razorpay-Event-Id": "evt_rm_p1"}).status_code == 200
+    assert len(sync_send_calls) == 0
+
+    # Duplicate delivery with different event_id but same refund_id -> still 1 row
+    assert c.post("/api/billing/razorpay/webhook", content=p1, headers={"X-Razorpay-Signature": _sign_webhook(p1, rzp_env["wh_secret"]), "X-Razorpay-Event-Id": "evt_rm_p1_dup"}).status_code == 200
+
+    p2 = json.dumps({
+        "event": "refund.processed",
+        "payload": {"payment": {"entity": {"id": "pay_ref_mail_1", "order_id": rzp_oid, "amount_refunded": 99900}}, "refund": {"entity": {"id": "rfnd_full_mail_2", "amount": 59900}}},
+    }).encode()
+    assert c.post("/api/billing/razorpay/webhook", content=p2, headers={"X-Razorpay-Signature": _sign_webhook(p2, rzp_env["wh_secret"]), "X-Razorpay-Event-Id": "evt_rm_p2"}).status_code == 200
+
+    with store._connect() as db:
+        rows = db.execute("SELECT idempotency_key, subject, body_html FROM email_outbox WHERE template_type = 'refund_confirmation' ORDER BY created_at ASC").fetchall()
+        assert len(rows) == 2
+        assert rows[0][0] == "refund-confirmation:rfnd_part_mail_1"
+        assert "Partial Refund" in rows[0][1]
+        assert rows[1][0] == "refund-confirmation:rfnd_full_mail_2"
+        assert "Full Refund" in rows[1][1] and "Suspended (Full Refund Processed)" in rows[1][2]
+
