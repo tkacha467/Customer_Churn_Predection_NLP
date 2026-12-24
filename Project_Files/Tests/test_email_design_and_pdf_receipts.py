@@ -238,3 +238,60 @@ def test_canonical_emerald_logo_asset_no_legacy_purple():
     # Emerald-green circular mark must have prominent green channel pixels
     assert any(g > r and g > b and a > 200 for (r, g, b, a) in pixels)
 
+
+def test_checkout_otp_and_refund_confirmation_templates():
+    xss = '<script>alert("xss")</script>'
+    otp_subj, otp_txt, otp_html = et.render_checkout_otp_email(
+        otp="654321",
+        ttl_minutes=10,
+        recipient_email="buyer@example.com",
+        is_test=False,
+    )
+    assert otp_subj == "VAJRA Techworks — Verify your email to continue checkout"
+    assert "654321" in otp_html and "654321" in otp_txt
+    assert "10 minutes" in otp_html and "10 minutes" in otp_txt
+    assert "cid:vajra-logo" in otp_html
+    assert "#174D3A" in otp_html
+    assert "https://vajra-tech.in" in otp_html
+    assert "<script>" not in otp_html
+    assert "fonts.googleapis.com" not in otp_html
+
+    # Partial refund + XSS escaping + bank settlement disclaimer
+    p_subj, p_txt, p_html = et.render_refund_confirmation_email(
+        customer_name=xss,
+        business_name=xss,
+        payment_reference="pay_test_001",
+        refund_reference="rfnd_part_001",
+        refund_amount_inr=400.0,
+        original_amount_inr=999.0,
+        currency="INR",
+        refund_date="24 Dec 2026 (IST)",
+        is_full_refund=False,
+        refund_status_label="Processed (Partial Refund)",
+        subscription_status_label="Active",
+        is_test=False,
+    )
+    assert "Partial Refund" in p_subj and "Partial Refund" in p_html and "Partial Refund" in p_txt
+    assert "rfnd_part_001" in p_html and "pay_test_001" in p_html
+    assert "5 to 10 business days" in p_html and "5 to 10 business days" in p_txt
+    assert "<script>" not in p_html
+    assert "cid:vajra-logo" in p_html
+
+    # Full refund + suspended subscription
+    f_subj, f_txt, f_html = et.render_refund_confirmation_email(
+        customer_name="Asha Patel",
+        business_name="Sunrise Cafe",
+        payment_reference="pay_test_002",
+        refund_reference="rfnd_full_002",
+        refund_amount_inr=999.0,
+        original_amount_inr=999.0,
+        currency="INR",
+        refund_date="24 Dec 2026 (IST)",
+        is_full_refund=True,
+        refund_status_label="Processed (Full Refund)",
+        subscription_status_label="Suspended (Full Refund Processed)",
+        is_test=False,
+    )
+    assert "Full Refund" in f_subj and "Suspended (Full Refund Processed)" in f_html and "Full Refund" in f_txt
+
+

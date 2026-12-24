@@ -364,6 +364,126 @@ def render_payment_receipt_email(
     return subject, body_text, body_html
 
 
+def render_checkout_otp_email(
+    *,
+    otp: str,
+    ttl_minutes: int = 10,
+    recipient_email: str = "",
+    logo_src: str = "cid:vajra-logo",
+    is_test: Optional[bool] = None,
+) -> tuple[str, str, str]:
+    """Render branded checkout email-verification OTP message with plain-text fallback."""
+    subject = "VAJRA Techworks — Verify your email to continue checkout"
+    recipient_note = (
+        f' for <strong class="vj-ink" style="color:{_INK};">{_esc(recipient_email)}</strong>'
+        if recipient_email
+        else ""
+    )
+    body_html = _wrap_html(
+        title=subject,
+        preheader=f"Your VAJRA Techworks checkout verification code expires in {ttl_minutes} minutes.",
+        eyebrow="Checkout Verification",
+        tone="success",
+        headline="Verify your email to continue checkout",
+        logo_src=logo_src,
+        is_test=is_test,
+        body_html=(
+            f'<p class="vj-body" style="margin:0 0 18px;font-size:15px;line-height:1.65;color:{_BODY};">'
+            f'Enter the six-digit verification code below{recipient_note} to confirm your email address and continue your VAJRA AI subscription checkout:</p>'
+            f'<div role="region" aria-label="Checkout verification code" '
+            f'style="background:{_CANVAS};border:1px solid {_RULE};border-top:2px solid {_EMERALD};border-radius:8px;padding:22px 16px;text-align:center;margin:10px 0 22px;">'
+            f'<div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:{_MUTED};margin-bottom:8px;">One-Time Verification Code</div>'
+            f'<span class="vj-ink" style="font-size:34px;font-weight:700;letter-spacing:0.28em;font-family:\'SFMono-Regular\',Consolas,monospace;color:{_EMERALD};font-variant-numeric:tabular-nums;">{_esc(otp)}</span>'
+            f'</div>'
+            f'<p class="vj-body" style="margin:0 0 10px;font-size:13.5px;line-height:1.6;color:{_BODY};">'
+            f'This code expires in <strong>{int(ttl_minutes)} minutes</strong>. For your security, never share this code with anyone — VAJRA Techworks staff will never ask for your verification code.</p>'
+            f'<p class="vj-muted" style="margin:0;font-size:12px;line-height:1.55;color:{_MUTED};">'
+            f'If you did not initiate checkout on vajra-tech.in, you can safely ignore this email.</p>'
+        ),
+    )
+    body_text = (
+        f"VAJRA Techworks — Checkout Email Verification\n\n"
+        f"Your six-digit verification code is: {otp}\n\n"
+        f"This code expires in {int(ttl_minutes)} minutes.\n"
+        f"For your security, never share this code with anyone.\n"
+        f"If you did not initiate checkout, you can safely ignore this email.\n\n"
+        f"Support: {SUPPORT_EMAIL}\n"
+        f"Website: {OFFICIAL_WEBSITE}\n"
+    )
+    return subject, body_text, body_html
+
+
+def render_refund_confirmation_email(
+    *,
+    customer_name: str,
+    business_name: str,
+    payment_reference: str,
+    refund_reference: str,
+    refund_amount_inr: float,
+    original_amount_inr: float,
+    currency: str = "INR",
+    refund_date: str,
+    is_full_refund: bool,
+    refund_status_label: str,
+    subscription_status_label: str,
+    logo_src: str = "cid:vajra-logo",
+    is_test: Optional[bool] = None,
+) -> tuple[str, str, str]:
+    """Render branded refund confirmation email without claiming bank credit is already complete."""
+    refund_type = "Full Refund" if is_full_refund else "Partial Refund"
+    subject = f"VAJRA Techworks — {refund_type} Processed ({business_name})"
+    refund_amt_str = f"{_esc(currency)} {format_indian_amount(refund_amount_inr)}"
+    orig_amt_str = f"{_esc(currency)} {format_indian_amount(original_amount_inr)}"
+    rows = [
+        ("Customer", _esc(customer_name)),
+        ("Business", _esc(business_name)),
+        ("Refund Type", _esc(refund_type)),
+        ("Refund Status", _esc(refund_status_label)),
+        ("Refund Reference", _esc(refund_reference)),
+        ("Original Payment Ref", _esc(payment_reference)),
+        ("Refund Amount", f"<strong>{refund_amt_str}</strong>"),
+        ("Original Payment Amount", orig_amt_str),
+        ("Refund Processed Date", _esc(refund_date)),
+        ("Subscription Status", _esc(subscription_status_label)),
+    ]
+    body_html = _wrap_html(
+        title=subject,
+        preheader=f"{refund_type} of {currency} {format_indian_amount(refund_amount_inr)} processed for {business_name}.",
+        eyebrow=f"Billing & Refund Notice · {refund_type}",
+        tone="info" if not is_full_refund else "warning",
+        headline=f"{refund_type} processed",
+        logo_src=logo_src,
+        is_test=is_test,
+        body_html=(
+            f'<p class="vj-body" style="margin:0 0 8px;font-size:15px;line-height:1.65;color:{_BODY};">'
+            f'Hello <strong class="vj-ink" style="color:{_INK};">{_esc(customer_name)}</strong>, a {refund_type.lower()} for '
+            f'<strong class="vj-ink" style="color:{_INK};">{_esc(business_name)}</strong> has been processed via Razorpay.</p>'
+            + _ledger(rows)
+            + f'<p class="vj-body" style="margin:0 0 10px;font-size:13.5px;line-height:1.6;color:{_BODY};">'
+              f'Please note that bank and payment network settlement timelines vary; it typically takes '
+              f'<strong>5 to 10 business days</strong> for the refunded amount to reflect in your bank account or original payment method.</p>'
+              f'<p class="vj-muted" style="margin:0;font-size:12px;line-height:1.55;color:{_MUTED};">'
+              f'Your historical payment records remain preserved. For billing questions, contact {SUPPORT_EMAIL}.</p>'
+        ),
+    )
+    body_text = (
+        f"VAJRA Techworks — {refund_type} Processed\n\n"
+        f"Customer: {customer_name}\n"
+        f"Business: {business_name}\n"
+        f"Refund Type: {refund_type}\n"
+        f"Refund Status: {refund_status_label}\n"
+        f"Refund Reference: {refund_reference}\n"
+        f"Original Payment Reference: {payment_reference}\n"
+        f"Refund Amount: {currency} {format_indian_amount(refund_amount_inr)}\n"
+        f"Original Payment Amount: {currency} {format_indian_amount(original_amount_inr)}\n"
+        f"Refund Processed Date: {refund_date}\n"
+        f"Subscription Status: {subscription_status_label}\n\n"
+        f"Note: It typically takes 5 to 10 business days for the refunded amount to reflect in your bank account or original payment method.\n"
+        f"Support: {SUPPORT_EMAIL}\nWebsite: {OFFICIAL_WEBSITE}\n"
+    )
+    return subject, body_text, body_html
+
+
 def render_tenant_otp_email(
     *,
     business_name: str,

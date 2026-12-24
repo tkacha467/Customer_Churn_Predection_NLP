@@ -370,6 +370,7 @@ def _ensure_new_onboarding_conflicts_clear(
 
 def request_checkout_email_otp(store: Any, *, email: str, private_grant_token: Optional[str] = None) -> Dict[str, Any]:
     from backend.app.core.email_outbox import enqueue_email, process_pending_outbox
+    from backend.app.core.email_templates import render_checkout_otp_email
 
     clean_email = (email or "").strip().lower()
     if not clean_email or "@" not in clean_email or len(clean_email) > 254:
@@ -405,20 +406,19 @@ def request_checkout_email_otp(store: Any, *, email: str, private_grant_token: O
             """,
             (verif_id, clean_email, otp_hash, expires_at, now),
         )
+        otp_subject, otp_text, otp_html = render_checkout_otp_email(
+            otp=otp_code,
+            ttl_minutes=max(1, CHECKOUT_OTP_TTL_SECONDS // 60),
+            recipient_email=clean_email,
+        )
         enqueue_email(
             db,
             idempotency_key=f"checkout-otp:{verif_id}",
             recipient_email=clean_email,
             template_type="checkout_email_verification",
-            subject="VAJRA Techworks — Verify your email to continue checkout",
-            body_text=(
-                f"Your VAJRA Techworks checkout verification code is: {otp_code}\n\n"
-                "This code expires in 10 minutes. Never share this code with anyone."
-            ),
-            body_html=(
-                f"<p>Your VAJRA Techworks checkout verification code is: <strong>{otp_code}</strong></p>"
-                "<p>This code expires in 10 minutes. Never share this code with anyone.</p>"
-            ),
+            subject=otp_subject,
+            body_text=otp_text,
+            body_html=otp_html,
             sensitive_redacted=True,
             expires_at=expires_at,
         )
@@ -1331,12 +1331,22 @@ def process_razorpay_webhook(store: Any, raw_body: bytes, signature: str, event_
             return {"status": "processed", "event_type": event_type, "refund_status": "failed"}
 
         if event_type == "refund.processed":
+            from backend.app.core.email_outbox import enqueue_email
+            from backend.app.core.email_templates import render_refund_confirmation_email
+            from backend.app.core.subscriptions import format_ist_date
+
             cumulative_refunded = int(p_entity.get("amount_refunded") or 0)
             single_refund = int(r_entity.get("amount") or 0)
+            refund_id = str(r_entity.get("id") or "").strip()
+            now_ts = time.time()
             with store._connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 cur = db.execute(
-                    "SELECT expected_amount_paise, refunded_amount_paise, tenant_id, subscription_id FROM payment_orders WHERE id = ?",
+                    """
+                    SELECT expected_amount_paise, refunded_amount_paise, tenant_id, subscription_id,
+                           owner_email, owner_name, business_name, currency, razorpay_payment_id
+                    FROM payment_orders WHERE id = ?
+                    """,
                     (order_row["id"],),
                 ).fetchone()
                 expected_amt = int(cur[0])
@@ -1347,6 +1357,7 @@ def process_razorpay_webhook(store: Any, raw_body: bytes, signature: str, event_
                     new_refunded = min(expected_amt, prev_refunded + single_refund)
                 else:
                     new_refunded = expected_amt
+                clamped_total_refunded = min(new_refunded, expected_amt)
                 new_status = "refunded" if new_refunded >= expected_amt else "partially_refunded"
                 db.execute(
                     """
@@ -1356,16 +1367,51 @@ def process_razorpay_webhook(store: Any, raw_body: bytes, signature: str, event_
                         updated_at = ?
                     WHERE id = ?
                     """,
-                    (new_status, min(new_refunded, expected_amt), time.time(), order_row["id"]),
+                    (new_status, clamped_total_refunded, now_ts, order_row["id"]),
                 )
+                sub_status_label = "Active"
                 if new_status == "refunded" and cur[3]:
                     db.execute(
                         "UPDATE subscriptions SET payment_status = 'refunded', status = 'suspended', updated_at = ? WHERE id = ?",
-                        (time.time(), cur[3]),
+                        (now_ts, cur[3]),
+                    )
+                    sub_status_label = "Suspended (Full Refund Processed)"
+                elif cur[3]:
+                    sub_row = db.execute("SELECT status FROM subscriptions WHERE id = ?", (cur[3],)).fetchone()
+                    if sub_row and sub_row[0]:
+                        sub_status_label = str(sub_row[0]).title()
+
+                owner_email = (cur[4] or "").strip().lower()
+                if owner_email:
+                    auth_refund_ref = refund_id or f"{order_row['id']}-{clamped_total_refunded}"
+                    event_refund_paise = single_refund if single_refund > 0 else clamped_total_refunded
+                    is_full_refund = new_status == "refunded"
+                    rf_subject, rf_text, rf_html = render_refund_confirmation_email(
+                        customer_name=cur[5] or owner_email.split("@")[0].title(),
+                        business_name=cur[6] or (cur[2] or "VAJRA Customer"),
+                        payment_reference=cur[8] or order_row["razorpay_payment_id"] or order_row["razorpay_order_id"],
+                        refund_reference=auth_refund_ref,
+                        refund_amount_inr=round(event_refund_paise / 100.0, 2),
+                        original_amount_inr=round(expected_amt / 100.0, 2),
+                        currency=cur[7] or "INR",
+                        refund_date=format_ist_date(now_ts),
+                        is_full_refund=is_full_refund,
+                        refund_status_label="Processed (Full Refund)" if is_full_refund else "Processed (Partial Refund)",
+                        subscription_status_label=sub_status_label,
+                    )
+                    enqueue_email(
+                        db,
+                        idempotency_key=f"refund-confirmation:{auth_refund_ref}",
+                        recipient_email=owner_email,
+                        template_type="refund_confirmation",
+                        subject=rf_subject,
+                        body_text=rf_text,
+                        body_html=rf_html,
+                        tenant_id=cur[2],
                     )
                 db.commit()
             _mark_webhook_status("processed")
-            return {"status": "processed", "event_type": event_type, "refund_status": new_status, "refunded_amount_paise": min(new_refunded, expected_amt)}
+            return {"status": "processed", "event_type": event_type, "refund_status": new_status, "refunded_amount_paise": clamped_total_refunded}
 
         _mark_webhook_status("processed")
         return {"status": "ignored", "event_type": event_type}
