@@ -64,6 +64,7 @@ def migrate_razorpay_billing(db_path: str) -> dict[str, list[str]]:
                 checkout_token_expires_at REAL DEFAULT NULL,
                 refunded_amount_paise INTEGER DEFAULT 0,
                 slug_reserved_until REAL DEFAULT NULL,
+                private_grant_id TEXT DEFAULT NULL,
                 paid_at REAL DEFAULT NULL,
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL
@@ -76,6 +77,7 @@ def migrate_razorpay_billing(db_path: str) -> dict[str, list[str]]:
             ("checkout_token_expires_at", "ALTER TABLE payment_orders ADD COLUMN checkout_token_expires_at REAL DEFAULT NULL"),
             ("refunded_amount_paise", "ALTER TABLE payment_orders ADD COLUMN refunded_amount_paise INTEGER DEFAULT 0"),
             ("slug_reserved_until", "ALTER TABLE payment_orders ADD COLUMN slug_reserved_until REAL DEFAULT NULL"),
+            ("private_grant_id", "ALTER TABLE payment_orders ADD COLUMN private_grant_id TEXT DEFAULT NULL"),
         ):
             if col not in po_cols:
                 conn.execute(ddl)
@@ -89,6 +91,26 @@ def migrate_razorpay_billing(db_path: str) -> dict[str, list[str]]:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_payment_orders_reserved_slug ON payment_orders(requested_slug, status, slug_reserved_until)"
         )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS private_checkout_grants (
+                id TEXT PRIMARY KEY,
+                token_hash TEXT UNIQUE NOT NULL,
+                issued_by_user_id TEXT NOT NULL,
+                allowed_email TEXT NOT NULL,
+                allowed_slug TEXT NOT NULL,
+                allowed_plan_code TEXT NOT NULL,
+                allowed_billing_cycle TEXT NOT NULL DEFAULT '12_months',
+                max_orders INTEGER NOT NULL DEFAULT 1,
+                orders_created INTEGER NOT NULL DEFAULT 0,
+                expires_at REAL NOT NULL,
+                revoked_at REAL DEFAULT NULL,
+                created_at REAL NOT NULL
+            )
+            """
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_private_checkout_grants_exp ON private_checkout_grants(expires_at, revoked_at)")
 
         conn.execute(
             """

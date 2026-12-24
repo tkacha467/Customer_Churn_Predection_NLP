@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -14,6 +15,8 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
+
+logger = logging.getLogger(__name__)
 
 from backend.app.core.auth.auth import TenantContext
 from backend.app.core.tenants.subdomain import (
@@ -46,6 +49,163 @@ def is_razorpay_enabled() -> bool:
     return os.getenv("RAZORPAY_ENABLED", "false").strip().lower() in ("1", "true", "yes")
 
 
+def is_private_checkout_enabled() -> bool:
+    return os.getenv("RAZORPAY_PRIVATE_CHECKOUT_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+
+
+def _normalize_grant_slug(slug: str) -> str:
+    return re.sub(r"-{2,}", "-", re.sub(r"[^a-z0-9-]+", "-", (slug or "").strip().lower())).strip("-")
+
+
+def create_private_checkout_grant(
+    store: Any,
+    *,
+    issued_by_user_id: str,
+    allowed_email: str,
+    allowed_slug: str,
+    allowed_plan_code: str,
+    allowed_billing_cycle: str = "12_months",
+    ttl_seconds: int = 900,
+    max_orders: int = 1,
+) -> Dict[str, Any]:
+    if not is_private_checkout_enabled():
+        raise HTTPException(503, "Private checkout testing is disabled.")
+    clean_email = (allowed_email or "").strip().lower()
+    if not clean_email or "@" not in clean_email or len(clean_email) > 254:
+        raise HTTPException(422, "Valid allowed_email is required.")
+    clean_slug = _normalize_grant_slug(allowed_slug)
+    if len(clean_slug) < 3 or len(clean_slug) > 60:
+        raise HTTPException(422, "allowed_slug must be 3-60 lowercase alphanumeric/hyphen characters.")
+    norm_plan, _ = compute_authoritative_amount_paise(allowed_plan_code, allowed_billing_cycle)
+    ttl = max(60, min(int(ttl_seconds), 1800))
+    limit = max(1, min(int(max_orders), 3))
+
+    now = time.time()
+    expires_at = now + ttl
+    grant_id = f"grant_{uuid.uuid4().hex[:16]}"
+    grant_token = secrets.token_urlsafe(32)
+    token_hash = _hash_secret(grant_token)
+
+    with store._connect() as db:
+        db.execute(
+            """
+            INSERT INTO private_checkout_grants (
+                id, token_hash, issued_by_user_id, allowed_email, allowed_slug,
+                allowed_plan_code, allowed_billing_cycle, max_orders, orders_created,
+                expires_at, revoked_at, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?)
+            """,
+            (grant_id, token_hash, issued_by_user_id, clean_email, clean_slug, norm_plan, "12_months", limit, expires_at, now),
+        )
+        db.commit()
+
+    logger.info(
+        "Private checkout grant issued grant_id=%s slug=%s plan=%s max_orders=%s ttl=%ss",
+        grant_id, clean_slug, norm_plan, limit, ttl,
+    )
+    return {
+        "grant_id": grant_id,
+        "grant_token": grant_token,
+        "allowed_email": clean_email,
+        "allowed_slug": clean_slug,
+        "allowed_plan_code": norm_plan,
+        "allowed_billing_cycle": "12_months",
+        "max_orders": limit,
+        "orders_created": 0,
+        "expires_at": expires_at,
+        "expires_in": ttl,
+    }
+
+
+def revoke_private_checkout_grant(store: Any, *, grant_id: str) -> Dict[str, Any]:
+    now = time.time()
+    with store._connect() as db:
+        cur = db.execute(
+            "UPDATE private_checkout_grants SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ?",
+            (now, (grant_id or "").strip()),
+        )
+        db.commit()
+    if cur.rowcount != 1:
+        raise HTTPException(404, "Private checkout grant not found.")
+    logger.info("Private checkout grant revoked grant_id=%s", grant_id)
+    return {"revoked": True, "grant_id": grant_id}
+
+
+def list_private_checkout_grants(store: Any, *, limit: int = 50) -> List[Dict[str, Any]]:
+    with store._connect() as db:
+        rows = db.execute(
+            """
+            SELECT id, issued_by_user_id, allowed_email, allowed_slug, allowed_plan_code,
+                   allowed_billing_cycle, max_orders, orders_created, expires_at, revoked_at, created_at
+            FROM private_checkout_grants
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (max(1, min(int(limit), 100)),),
+        ).fetchall()
+    return [
+        {
+            "grant_id": r[0],
+            "issued_by_user_id": r[1],
+            "allowed_email": r[2],
+            "allowed_slug": r[3],
+            "allowed_plan_code": r[4],
+            "allowed_billing_cycle": r[5],
+            "max_orders": int(r[6]),
+            "orders_created": int(r[7]),
+            "expires_at": r[8],
+            "revoked_at": r[9],
+            "created_at": r[10],
+        }
+        for r in rows
+    ]
+
+
+def resolve_private_checkout_grant(
+    store: Any,
+    raw_grant_token: Optional[str],
+    *,
+    allow_limit_reached: bool = False,
+) -> Dict[str, Any]:
+    if not is_private_checkout_enabled():
+        raise HTTPException(503, "Online Razorpay checkout is currently disabled.")
+    token = (raw_grant_token or "").strip()
+    if not token:
+        raise HTTPException(503, "Online Razorpay checkout is currently disabled.")
+    token_hash = _hash_secret(token)
+    now = time.time()
+    with store._connect() as db:
+        row = db.execute(
+            """
+            SELECT id, allowed_email, allowed_slug, allowed_plan_code,
+                   allowed_billing_cycle, max_orders, orders_created, expires_at, revoked_at
+            FROM private_checkout_grants
+            WHERE token_hash = ?
+            LIMIT 1
+            """,
+            (token_hash,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(403, "Invalid private checkout authorization grant.")
+    grant_id, allowed_email, allowed_slug, allowed_plan, allowed_cycle, max_orders, orders_created, expires_at, revoked_at = row
+    if revoked_at is not None:
+        raise HTTPException(403, "Private checkout authorization grant has been revoked.")
+    if float(expires_at) < now:
+        raise HTTPException(403, "Private checkout authorization grant has expired.")
+    if not allow_limit_reached and int(orders_created) >= int(max_orders):
+        raise HTTPException(403, "Private checkout authorization order limit reached.")
+    return {
+        "id": grant_id,
+        "allowed_email": allowed_email,
+        "allowed_slug": allowed_slug,
+        "allowed_plan_code": allowed_plan,
+        "allowed_billing_cycle": allowed_cycle,
+        "max_orders": int(max_orders),
+        "orders_created": int(orders_created),
+        "expires_at": float(expires_at),
+    }
+
+
 def get_razorpay_mode() -> str:
     mode = os.getenv("RAZORPAY_MODE", "test").strip().lower()
     if mode not in ("test", "live"):
@@ -73,13 +233,30 @@ def get_razorpay_client():
     return razorpay.Client(auth=(key_id, key_secret))
 
 
-def get_public_checkout_config() -> Dict[str, Any]:
+def get_public_checkout_config(store: Any = None, private_grant_token: Optional[str] = None) -> Dict[str, Any]:
     enabled = is_razorpay_enabled()
+    private_grant: Optional[Dict[str, Any]] = None
+    if not enabled and store is not None and (private_grant_token or "").strip():
+        try:
+            grant = resolve_private_checkout_grant(store, private_grant_token)
+            enabled = True
+            private_grant = {
+                "grant_id": grant["id"],
+                "allowed_email": grant["allowed_email"],
+                "allowed_slug": grant["allowed_slug"],
+                "allowed_plan_code": grant["allowed_plan_code"],
+                "allowed_billing_cycle": grant["allowed_billing_cycle"],
+                "expires_at": grant["expires_at"],
+            }
+        except HTTPException:
+            enabled = False
+            private_grant = None
     mode = get_razorpay_mode()
     key_id = os.getenv("RAZORPAY_KEY_ID", "").strip() if enabled else ""
     if enabled and ((mode == "test" and key_id.startswith("rzp_live_")) or (mode == "live" and key_id.startswith("rzp_test_"))):
         key_id = ""
         enabled = False
+        private_grant = None
     plans = {
         code: {
             "code": info["code"],
@@ -92,7 +269,7 @@ def get_public_checkout_config() -> Dict[str, Any]:
         }
         for code, info in COMMERCIAL_PLANS.items()
     }
-    return {
+    resp: Dict[str, Any] = {
         "enabled": enabled,
         "mode": mode,
         "key_id": key_id if enabled else "",
@@ -100,6 +277,9 @@ def get_public_checkout_config() -> Dict[str, Any]:
         "supported_billing_cycles": ["12_months"],
         "plans": plans,
     }
+    if private_grant is not None:
+        resp["private_grant"] = private_grant
+    return resp
 
 
 def compute_authoritative_amount_paise(plan_code: str, billing_cycle: str = "12_months") -> tuple[str, int]:
@@ -188,12 +368,16 @@ def _ensure_new_onboarding_conflicts_clear(
         raise HTTPException(409, f"Business URL slug '{clean_slug}' is currently reserved by another checkout.")
 
 
-def request_checkout_email_otp(store: Any, *, email: str) -> Dict[str, Any]:
+def request_checkout_email_otp(store: Any, *, email: str, private_grant_token: Optional[str] = None) -> Dict[str, Any]:
     from backend.app.core.email_outbox import enqueue_email, process_pending_outbox
 
     clean_email = (email or "").strip().lower()
     if not clean_email or "@" not in clean_email or len(clean_email) > 254:
         raise HTTPException(422, "Valid owner_email is required.")
+    if not is_razorpay_enabled():
+        grant = resolve_private_checkout_grant(store, private_grant_token)
+        if grant["allowed_email"] != clean_email:
+            raise HTTPException(403, "Private checkout grant does not authorize this email address.")
 
     now = time.time()
     with store._connect() as db:
@@ -248,11 +432,15 @@ def request_checkout_email_otp(store: Any, *, email: str) -> Dict[str, Any]:
     }
 
 
-def verify_checkout_email_otp(store: Any, *, email: str, otp: str) -> Dict[str, Any]:
+def verify_checkout_email_otp(store: Any, *, email: str, otp: str, private_grant_token: Optional[str] = None) -> Dict[str, Any]:
     clean_email = (email or "").strip().lower()
     clean_otp = (otp or "").strip()
     if not clean_email or "@" not in clean_email or not clean_otp:
         raise HTTPException(422, "Email and verification code are required.")
+    if not is_razorpay_enabled():
+        grant = resolve_private_checkout_grant(store, private_grant_token)
+        if grant["allowed_email"] != clean_email:
+            raise HTTPException(403, "Private checkout grant does not authorize this email address.")
 
     now = time.time()
     with store._connect() as db:
@@ -369,9 +557,13 @@ def create_razorpay_order(
     tenant_id: Optional[str] = None,
     onboarding_verification_token: Optional[str] = None,
     actor_ctx: Optional[TenantContext] = None,
+    private_grant_token: Optional[str] = None,
 ) -> Dict[str, Any]:
-    if not is_razorpay_enabled():
-        raise HTTPException(503, "Online Razorpay checkout is currently disabled.")
+    public_enabled = is_razorpay_enabled()
+    private_grant_id: Optional[str] = None
+    prevalidated_grant: Optional[Dict[str, Any]] = None
+    if not public_enabled:
+        prevalidated_grant = resolve_private_checkout_grant(store, private_grant_token, allow_limit_reached=True)
     key_id, _, mode = _get_razorpay_credentials()
     norm_plan, amount_paise = compute_authoritative_amount_paise(plan_code, billing_cycle)
     norm_entitlements = resolve_authoritative_entitlements(norm_plan, entitlements)
@@ -395,6 +587,16 @@ def create_razorpay_order(
     else:
         clean_slug = _normalize_and_validate_slug(requested_slug, business_name)
 
+    if not public_enabled:
+        assert prevalidated_grant is not None
+        if (
+            prevalidated_grant["allowed_email"] != clean_email
+            or prevalidated_grant["allowed_slug"] != clean_slug
+            or prevalidated_grant["allowed_plan_code"] != norm_plan
+            or prevalidated_grant["allowed_billing_cycle"] != (billing_cycle or "").strip().lower()
+        ):
+            raise HTTPException(403, "Private checkout grant does not match requested checkout details.")
+
     now = time.time()
     verif_id_to_consume: Optional[str] = None
     with store._connect() as db:
@@ -402,7 +604,7 @@ def create_razorpay_order(
             """
             SELECT id, owner_email, plan_code, expected_amount_paise, currency,
                    razorpay_order_id, payment_mode, status, business_name, requested_slug,
-                   tenant_id
+                   tenant_id, private_grant_id
             FROM payment_orders WHERE idempotency_key = ?
             """,
             (clean_idem,),
@@ -415,6 +617,10 @@ def create_razorpay_order(
                 or (not clean_tenant_id and existing[9] != clean_slug)
             ):
                 raise HTTPException(409, "Idempotency key already used with different order parameters.")
+            if not public_enabled:
+                assert prevalidated_grant is not None
+                if existing[11] != prevalidated_grant["id"]:
+                    raise HTTPException(403, "Private checkout grant does not own this payment order.")
 
             # Secure checkout_token recovery on idempotent replay:
             # Never authorize recovery by idempotency_key alone.
@@ -501,12 +707,49 @@ def create_razorpay_order(
                 now=now,
             )
 
+        if not public_enabled:
+            grant = prevalidated_grant or resolve_private_checkout_grant(store, private_grant_token)
+            if (
+                grant["allowed_email"] != clean_email
+                or grant["allowed_slug"] != clean_slug
+                or grant["allowed_plan_code"] != norm_plan
+                or grant["allowed_billing_cycle"] != (billing_cycle or "").strip().lower()
+            ):
+                raise HTTPException(403, "Private checkout grant does not match requested checkout details.")
+            db.execute("BEGIN IMMEDIATE")
+            reserved = db.execute(
+                """
+                UPDATE private_checkout_grants
+                SET orders_created = orders_created + 1
+                WHERE id = ? AND revoked_at IS NULL AND expires_at >= ? AND orders_created < max_orders
+                """,
+                (grant["id"], now),
+            )
+            if reserved.rowcount != 1:
+                db.rollback()
+                raise HTTPException(403, "Private checkout authorization order limit reached, expired, or revoked.")
+            db.commit()
+            private_grant_id = grant["id"]
+
     order_id = f"ord_{uuid.uuid4().hex[:16]}"
     receipt_ref = f"vajra_{uuid.uuid4().hex[:16]}"[:40]
     checkout_token = secrets.token_urlsafe(32)
     checkout_token_hash = _hash_secret(checkout_token)
     checkout_token_expires_at = now + CHECKOUT_TOKEN_TTL_SECONDS
     slug_reserved_until = (now + SLUG_RESERVATION_TTL_SECONDS) if not clean_tenant_id else None
+
+    def _release_private_grant_slot() -> None:
+        if not private_grant_id:
+            return
+        try:
+            with store._connect() as rdb:
+                rdb.execute(
+                    "UPDATE private_checkout_grants SET orders_created = MAX(0, orders_created - 1) WHERE id = ?",
+                    (private_grant_id,),
+                )
+                rdb.commit()
+        except Exception:
+            pass
 
     client = get_razorpay_client()
     try:
@@ -526,71 +769,82 @@ def create_razorpay_order(
             }
         )
     except HTTPException:
+        _release_private_grant_slot()
         raise
     except Exception as exc:
+        _release_private_grant_slot()
         raise HTTPException(502, f"Unable to create Razorpay order: {str(exc)[:180]}")
 
     rzp_order_id = (rzp_order or {}).get("id", "")
     if not rzp_order_id:
+        _release_private_grant_slot()
         raise HTTPException(502, "Razorpay order creation returned no order id.")
 
-    with store._connect() as db:
-        db.execute("BEGIN IMMEDIATE")
-        if not clean_tenant_id:
-            _ensure_new_onboarding_conflicts_clear(
-                db,
-                clean_email=clean_email,
-                clean_slug=clean_slug,
-                now=time.time(),
-            )
-            if verif_id_to_consume:
-                updated = db.execute(
-                    """
-                    UPDATE checkout_email_verifications
-                    SET consumed_at = ?
-                    WHERE id = ? AND consumed_at IS NULL
-                    """,
-                    (now, verif_id_to_consume),
+    try:
+        with store._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not clean_tenant_id:
+                _ensure_new_onboarding_conflicts_clear(
+                    db,
+                    clean_email=clean_email,
+                    clean_slug=clean_slug,
+                    now=time.time(),
                 )
-                if updated.rowcount != 1:
-                    db.rollback()
-                    raise HTTPException(409, "Email verification token has already been used.")
+                if verif_id_to_consume:
+                    updated = db.execute(
+                        """
+                        UPDATE checkout_email_verifications
+                        SET consumed_at = ?
+                        WHERE id = ? AND consumed_at IS NULL
+                        """,
+                        (now, verif_id_to_consume),
+                    )
+                    if updated.rowcount != 1:
+                        db.rollback()
+                        raise HTTPException(409, "Email verification token has already been used.")
 
-        db.execute(
-            """
-            INSERT INTO payment_orders (
-                id, idempotency_key, tenant_id, owner_email, owner_name,
-                business_name, requested_slug, category, plan_code, billing_cycle,
-                entitlements_json, expected_amount_paise, currency, receipt_ref,
-                razorpay_order_id, payment_mode, status, provisioning_status,
-                checkout_token_hash, checkout_token_expires_at, slug_reserved_until,
-                created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?, 'created', 'pending', ?, ?, ?, ?, ?)
-            """,
-            (
-                order_id,
-                clean_idem,
-                clean_tenant_id,
-                clean_email,
-                (owner_name or "").strip(),
-                (business_name or "").strip(),
-                clean_slug,
-                (category or "").strip(),
-                norm_plan,
-                "12_months",
-                json.dumps(norm_entitlements),
-                amount_paise,
-                receipt_ref,
-                rzp_order_id,
-                mode,
-                checkout_token_hash,
-                checkout_token_expires_at,
-                slug_reserved_until,
-                now,
-                now,
-            ),
-        )
-        db.commit()
+            db.execute(
+                """
+                INSERT INTO payment_orders (
+                    id, idempotency_key, tenant_id, owner_email, owner_name,
+                    business_name, requested_slug, category, plan_code, billing_cycle,
+                    entitlements_json, expected_amount_paise, currency, receipt_ref,
+                    razorpay_order_id, payment_mode, status, provisioning_status,
+                    checkout_token_hash, checkout_token_expires_at, slug_reserved_until,
+                    private_grant_id, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?, 'created', 'pending', ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    order_id,
+                    clean_idem,
+                    clean_tenant_id,
+                    clean_email,
+                    (owner_name or "").strip(),
+                    (business_name or "").strip(),
+                    clean_slug,
+                    (category or "").strip(),
+                    norm_plan,
+                    "12_months",
+                    json.dumps(norm_entitlements),
+                    amount_paise,
+                    receipt_ref,
+                    rzp_order_id,
+                    mode,
+                    checkout_token_hash,
+                    checkout_token_expires_at,
+                    slug_reserved_until,
+                    private_grant_id,
+                    now,
+                    now,
+                ),
+            )
+            db.commit()
+    except Exception:
+        _release_private_grant_slot()
+        raise
+
+    if private_grant_id:
+        logger.info("Private checkout order created order_id=%s grant_id=%s slug=%s", order_id, private_grant_id, clean_slug)
 
     return {
         "order_id": order_id,
@@ -620,7 +874,8 @@ def _load_order_by_rzp_id(store: Any, rzp_order_id: str) -> Optional[Dict[str, A
                    entitlements_json, expected_amount_paise, currency, receipt_ref,
                    razorpay_order_id, razorpay_payment_id, payment_mode, status,
                    provisioning_status, provisioning_error, subscription_id, paid_at,
-                   checkout_token_hash, checkout_token_expires_at, refunded_amount_paise
+                   checkout_token_hash, checkout_token_expires_at, refunded_amount_paise,
+                   private_grant_id
             FROM payment_orders WHERE razorpay_order_id = ?
             """,
             (rzp_order_id,),
@@ -653,6 +908,7 @@ def _load_order_by_rzp_id(store: Any, rzp_order_id: str) -> Optional[Dict[str, A
         "checkout_token_hash": row[22] or "",
         "checkout_token_expires_at": row[23],
         "refunded_amount_paise": int(row[24] or 0),
+        "private_grant_id": row[25],
     }
 
 
@@ -915,11 +1171,11 @@ def verify_and_finalize_payment(
     actor_ctx: Optional[TenantContext] = None,
     checkout_token: Optional[str] = None,
 ) -> Dict[str, Any]:
-    if not is_razorpay_enabled():
-        raise HTTPException(503, "Online Razorpay checkout is currently disabled.")
     order_row = _load_order_by_rzp_id(store, (razorpay_order_id or "").strip())
     if not order_row:
         raise HTTPException(404, "Payment order not found.")
+    if not is_razorpay_enabled() and not order_row.get("private_grant_id"):
+        raise HTTPException(503, "Online Razorpay checkout is currently disabled.")
     authorize_order_access(order_row, actor_ctx=actor_ctx, checkout_token=checkout_token)
 
     server_order_id = order_row["razorpay_order_id"]
@@ -1015,7 +1271,7 @@ def process_razorpay_webhook(store: Any, raw_body: bytes, signature: str, event_
                 _mark_webhook_status("processed")
                 return {"status": "rejected", "reason": "amount_or_currency_mismatch", "event_id": event_id}
             target_payment_id = rzp_payment_id or order_row["razorpay_payment_id"]
-            if not is_razorpay_enabled():
+            if not is_razorpay_enabled() and not order_row.get("private_grant_id"):
                 _mark_webhook_status("failed")
                 raise HTTPException(503, "Online Razorpay checkout is currently disabled.")
             pending_res = _verify_captured_payment_with_razorpay(store, order_row, target_payment_id)
