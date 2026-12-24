@@ -384,3 +384,66 @@ def test_email_protection_migration_idempotency(tmp_path):
     assert set(r1["applied"]) == {"email_suppressions", "sns_webhook_events"}
     r2 = migrate_email_protection(str(db_file))
     assert r2["applied"] == []
+
+
+def test_codex_p2_and_fail_closed_topic_arn_regressions(email_env, monkeypatch):
+    """Verify 4xx SMTPRecipientsRefused is transient, failed SubscriptionConfirmation stays retryable, and missing TopicArn fails closed."""
+    key = email_env["key"]
+    c = TestClient(app)
+
+    # 1. Missing SES_FEEDBACK_TOPIC_ARN fails closed (503)
+    monkeypatch.delenv("SES_FEEDBACK_TOPIC_ARN", raising=False)
+    pl_fc = _sign_sns_payload(key, {
+        "Type": "Notification",
+        "MessageId": "sns-fail-closed-1",
+        "TopicArn": TEST_TOPIC_ARN,
+        "Timestamp": "2026-12-24T10:00:00.000Z",
+        "Message": "{}",
+    })
+    assert c.post("/api/webhooks/ses/feedback", json=pl_fc).status_code == 503
+    monkeypatch.setenv("SES_FEEDBACK_TOPIC_ARN", TEST_TOPIC_ARN)
+
+    # 2. Failed SubscriptionConfirmation must NOT mark message_id duplicate, so retry succeeds
+    attempts = {"n": 0}
+    def flaky_confirm(url, max_bytes=16384):
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise TimeoutError("SNS confirm timeout")
+        return b"ok"
+    monkeypatch.setattr(ses_webhooks, "_fetch_sns_url", flaky_confirm)
+    sub_pl = _sign_sns_payload(key, {
+        "Type": "SubscriptionConfirmation",
+        "MessageId": "sns-sub-retry-1",
+        "TopicArn": TEST_TOPIC_ARN,
+        "Token": "tok-retry",
+        "SubscribeURL": "https://sns.ap-south-1.amazonaws.com/?Action=ConfirmSubscription&Token=tok-retry",
+        "Timestamp": "2026-12-24T10:00:00.000Z",
+        "Message": "Confirm",
+    })
+    assert c.post("/api/webhooks/ses/feedback", json=sub_pl).status_code == 502
+    r_retry = c.post("/api/webhooks/ses/feedback", json=sub_pl)
+    assert r_retry.status_code == 200 and r_retry.json()["status"] == "confirmed"
+
+    # 3. 4xx SMTPRecipientsRefused -> EmailTransientFailure (retryable), 5xx -> EmailPermanentFailure
+    monkeypatch.setenv("VAJRA_EMAIL_PROVIDER", "smtp")
+    monkeypatch.setenv("SMTP_USER", "u")
+    monkeypatch.setenv("SMTP_PASS", "p")
+
+    class _Dummy4xxSMTP:
+        def __init__(self, *a, **kw):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+        def starttls(self, **kw):
+            pass
+        def login(self, u, p):
+            pass
+        def send_message(self, *a, **kw):
+            raise smtplib.SMTPRecipientsRefused({"temp@y.com": (450, b"Mailbox busy")})
+
+    monkeypatch.setattr("smtplib.SMTP", _Dummy4xxSMTP)
+    with pytest.raises(EmailTransientFailure):
+        send_email(recipient="temp@y.com", subject="S", body="B")
+

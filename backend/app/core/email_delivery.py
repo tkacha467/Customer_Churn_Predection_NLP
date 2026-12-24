@@ -41,7 +41,16 @@ def _classify_exception(exc: Exception) -> EmailDeliveryError:
     if isinstance(exc, smtplib.SMTPAuthenticationError):
         return EmailConfigurationError("Email delivery unavailable (configuration)")
     if isinstance(exc, smtplib.SMTPRecipientsRefused):
-        return EmailPermanentFailure("Email delivery unavailable (permanent)")
+        codes = [
+            int(info[0])
+            for info in (getattr(exc, "recipients", None) or {}).values()
+            if isinstance(info, (tuple, list)) and info
+        ]
+        if codes and all(400 <= c < 500 for c in codes):
+            return EmailTransientFailure("Email delivery unavailable (transient)")
+        if any(500 <= c < 600 for c in codes):
+            return EmailPermanentFailure("Email delivery unavailable (permanent)")
+        return EmailTransientFailure("Email delivery unavailable (transient)")
     if isinstance(exc, smtplib.SMTPResponseException):
         code = int(getattr(exc, "smtp_code", 0) or 0)
         if 400 <= code < 500:

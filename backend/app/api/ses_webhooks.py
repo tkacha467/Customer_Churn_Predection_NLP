@@ -33,7 +33,7 @@ logger = logging.getLogger("backend.app.ses_webhooks")
 ses_webhook_router = APIRouter(tags=["ses_feedback"])
 
 MAX_SNS_BODY_BYTES = 256 * 1024
-DEFAULT_SNS_TOPIC_ARN = "arn:aws:sns:ap-south-1:564931231177:vajra-ses-feedback"
+MAX_CERT_CACHE_SIZE = 16
 _SNS_HOST_RE = re.compile(r"^sns\.[a-z0-9-]+\.amazonaws\.com$")
 _CERT_CACHE: Dict[str, bytes] = {}
 
@@ -49,7 +49,7 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 def get_authorized_sns_topic_arn() -> str:
-    return os.getenv("SES_FEEDBACK_TOPIC_ARN", DEFAULT_SNS_TOPIC_ARN).strip() or DEFAULT_SNS_TOPIC_ARN
+    return os.getenv("SES_FEEDBACK_TOPIC_ARN", "").strip()
 
 
 def validate_sns_url(raw_url: str, *, require_pem: bool = False) -> str:
@@ -88,6 +88,8 @@ def get_sns_certificate_pem(cert_url: str) -> bytes:
     if cached:
         return cached
     pem = _fetch_sns_url(validated, max_bytes=65536)
+    if len(_CERT_CACHE) >= MAX_CERT_CACHE_SIZE:
+        _CERT_CACHE.pop(next(iter(_CERT_CACHE)))
     _CERT_CACHE[validated] = pem
     return pem
 
@@ -184,7 +186,10 @@ async def handle_ses_sns_feedback(
     if not msg_type or not msg_id or not topic_arn:
         raise HTTPException(400, "Missing required SNS fields.")
 
-    if topic_arn != get_authorized_sns_topic_arn():
+    authorized_topic = get_authorized_sns_topic_arn()
+    if not authorized_topic:
+        raise HTTPException(503, "SES feedback webhook is not configured.")
+    if topic_arn != authorized_topic:
         raise HTTPException(403, "Unauthorized SNS TopicArn.")
 
     verify_sns_signature(payload)
@@ -206,6 +211,31 @@ async def handle_ses_sns_feedback(
             event_category = _classify_notification(inner_json)
 
     now = time.time()
+    if msg_type == "SubscriptionConfirmation":
+        with store._connect() as db:
+            if db.execute("SELECT 1 FROM sns_webhook_events WHERE message_id = ?", (msg_id,)).fetchone():
+                increment_metric("duplicate_sns_events")
+                return {"status": "duplicate", "message_id": msg_id}
+        sub_url = validate_sns_url(str(payload.get("SubscribeURL") or ""), require_pem=False)
+        try:
+            _fetch_sns_url(sub_url, max_bytes=16384)
+        except Exception:
+            logger.warning("SNS subscription confirmation request failed message_id=%s", msg_id)
+            raise HTTPException(502, "Failed to confirm SNS subscription.")
+        with store._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                """
+                INSERT OR IGNORE INTO sns_webhook_events (
+                    message_id, message_type, topic_arn, event_category, status, processed_at
+                ) VALUES (?, ?, ?, ?, 'processed', ?)
+                """,
+                (msg_id, msg_type, topic_arn, event_category, now),
+            )
+            db.commit()
+        increment_metric("processed_feedback_events")
+        return {"status": "confirmed", "message_id": msg_id}
+
     with store._connect() as db:
         db.execute("BEGIN IMMEDIATE")
         cur = db.execute(
@@ -223,17 +253,6 @@ async def handle_ses_sns_feedback(
             return {"status": "duplicate", "message_id": msg_id}
 
         suppressed_count = 0
-        if msg_type == "SubscriptionConfirmation":
-            sub_url = validate_sns_url(str(payload.get("SubscribeURL") or ""), require_pem=False)
-            db.commit()
-            try:
-                _fetch_sns_url(sub_url, max_bytes=16384)
-            except Exception:
-                logger.warning("SNS subscription confirmation request failed message_id=%s", msg_id)
-                raise HTTPException(502, "Failed to confirm SNS subscription.")
-            increment_metric("processed_feedback_events")
-            return {"status": "confirmed", "message_id": msg_id}
-
         if msg_type == "Notification" and inner_json is not None:
             if event_category == "cloudwatch_alarm":
                 logger.warning(
