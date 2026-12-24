@@ -17,7 +17,12 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from starlette.concurrency import run_in_threadpool
 
-from backend.app.core.email_delivery import send_email
+from backend.app.core.email_delivery import (
+    EmailConfigurationError,
+    EmailPermanentFailure,
+    send_email,
+)
+from backend.app.core.email_suppression import increment_metric, is_email_suppressed
 
 logger = logging.getLogger("backend.app.email_outbox")
 
@@ -208,6 +213,14 @@ def dispatch_outbox_item(store: Any, outbox_id: str) -> Dict[str, Any]:
             db.commit()
             return {"id": outbox_id, "status": "failed", "attempts": attempts}
 
+        suppressed = is_email_suppressed(db, recipient)
+        if suppressed:
+            _scrub_item(db, outbox_id, "failed", "Recipient suppressed (permanent bounce/complaint)", now)
+            db.commit()
+            increment_metric("suppressed_recipients")
+            logger.warning("Blocked outbox delivery id=%s due to active suppression reason=%s", outbox_id, suppressed.get("reason"))
+            return {"id": outbox_id, "status": "failed", "attempts": attempts, "suppressed": True}
+
         db.commit()
 
     try:
@@ -309,11 +322,32 @@ def dispatch_outbox_item(store: Any, outbox_id: str) -> Dict[str, Any]:
             )
             db.commit()
         return {"id": outbox_id, "status": "sent", "attempts": attempts + 1}
+    except EmailConfigurationError:
+        fail_ts = time.time()
+        new_attempts = attempts + 1
+        with store._connect() as db:
+            _scrub_item(db, outbox_id, "failed", "Email provider configuration/authorization error", fail_ts)
+            db.execute("UPDATE email_outbox SET attempts = ? WHERE id = ?", (new_attempts, outbox_id))
+            db.commit()
+        increment_metric("configuration_failures")
+        logger.error("Email outbox configuration/authorization failure id=%s attempts=%s", outbox_id, new_attempts)
+        return {"id": outbox_id, "status": "failed", "attempts": new_attempts, "category": "configuration"}
+    except EmailPermanentFailure:
+        fail_ts = time.time()
+        new_attempts = attempts + 1
+        with store._connect() as db:
+            _scrub_item(db, outbox_id, "failed", "Permanent email delivery rejection", fail_ts)
+            db.execute("UPDATE email_outbox SET attempts = ? WHERE id = ?", (new_attempts, outbox_id))
+            db.commit()
+        increment_metric("permanent_failures")
+        logger.warning("Email outbox permanent failure (no retry) id=%s attempts=%s", outbox_id, new_attempts)
+        return {"id": outbox_id, "status": "failed", "attempts": new_attempts, "category": "permanent"}
     except Exception:
         fail_ts = time.time()
         new_attempts = attempts + 1
         final_status = "failed" if new_attempts >= MAX_ATTEMPTS else "pending"
         next_retry = fail_ts + (BASE_BACKOFF_SECONDS * (2 ** attempts))
+        increment_metric("transient_failures")
         with store._connect() as db:
             if final_status == "failed":
                 db.execute(
@@ -338,8 +372,8 @@ def dispatch_outbox_item(store: Any, outbox_id: str) -> Dict[str, Any]:
                     (new_attempts, next_retry, fail_ts, outbox_id),
                 )
             db.commit()
-        logger.warning("Email outbox delivery failed for id=%s attempts=%s", outbox_id, new_attempts)
-        return {"id": outbox_id, "status": final_status, "attempts": new_attempts}
+        logger.warning("Email outbox transient delivery failed for id=%s attempts=%s", outbox_id, new_attempts)
+        return {"id": outbox_id, "status": final_status, "attempts": new_attempts, "category": "transient"}
 
 
 def cancel_pending_by_type(

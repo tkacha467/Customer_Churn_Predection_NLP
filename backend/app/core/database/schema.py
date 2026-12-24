@@ -536,6 +536,38 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
 
     db.execute(
         """
+        CREATE TABLE IF NOT EXISTS email_suppressions (
+            email TEXT PRIMARY KEY,
+            reason TEXT NOT NULL,
+            provider TEXT NOT NULL DEFAULT 'ses',
+            event_reference TEXT DEFAULT '',
+            suppressed_at REAL NOT NULL,
+            removed_at REAL DEFAULT NULL,
+            removed_by TEXT DEFAULT NULL,
+            removal_reason TEXT DEFAULT '',
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        )
+        """
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_email_suppressions_active ON email_suppressions(removed_at, email)")
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS sns_webhook_events (
+            message_id TEXT PRIMARY KEY,
+            message_type TEXT NOT NULL,
+            topic_arn TEXT NOT NULL,
+            event_category TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'processed',
+            processed_at REAL NOT NULL
+        )
+        """
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_sns_webhook_events_processed ON sns_webhook_events(processed_at DESC)")
+
+    db.execute(
+        """
         CREATE TABLE IF NOT EXISTS subscription_notifications (
             id TEXT PRIMARY KEY,
             subscription_id TEXT NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
