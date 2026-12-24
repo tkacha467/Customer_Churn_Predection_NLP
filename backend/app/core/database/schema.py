@@ -401,6 +401,7 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
             checkout_token_expires_at REAL DEFAULT NULL,
             refunded_amount_paise INTEGER DEFAULT 0,
             slug_reserved_until REAL DEFAULT NULL,
+            private_grant_id TEXT DEFAULT NULL,
             paid_at REAL DEFAULT NULL,
             created_at REAL NOT NULL,
             updated_at REAL NOT NULL
@@ -412,6 +413,7 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
         "ALTER TABLE payment_orders ADD COLUMN checkout_token_expires_at REAL DEFAULT NULL",
         "ALTER TABLE payment_orders ADD COLUMN refunded_amount_paise INTEGER DEFAULT 0",
         "ALTER TABLE payment_orders ADD COLUMN slug_reserved_until REAL DEFAULT NULL",
+        "ALTER TABLE payment_orders ADD COLUMN private_grant_id TEXT DEFAULT NULL",
     ):
         try:
             db.execute(stmt)
@@ -442,6 +444,26 @@ def init_dev_test_db(db: sqlite3.Connection, seed_fn: Any = None) -> None:
         """
     )
     db.execute("CREATE INDEX IF NOT EXISTS idx_checkout_email_verif_email ON checkout_email_verifications(email, expires_at)")
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS private_checkout_grants (
+            id TEXT PRIMARY KEY,
+            token_hash TEXT UNIQUE NOT NULL,
+            issued_by_user_id TEXT NOT NULL,
+            allowed_email TEXT NOT NULL,
+            allowed_slug TEXT NOT NULL,
+            allowed_plan_code TEXT NOT NULL,
+            allowed_billing_cycle TEXT NOT NULL DEFAULT '12_months',
+            max_orders INTEGER NOT NULL DEFAULT 1,
+            orders_created INTEGER NOT NULL DEFAULT 0,
+            expires_at REAL NOT NULL,
+            revoked_at REAL DEFAULT NULL,
+            created_at REAL NOT NULL
+        )
+        """
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_private_checkout_grants_exp ON private_checkout_grants(expires_at, revoked_at)")
 
     db.execute(
         """

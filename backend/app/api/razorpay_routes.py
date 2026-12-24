@@ -16,17 +16,30 @@ from backend.app.core.auth.auth import (
 from backend.app.core.database.storage import ReviewStore
 from backend.app.core.razorpay_billing import (
     authorize_order_access,
+    create_private_checkout_grant,
     create_razorpay_order,
     finalize_paid_order,
     get_public_checkout_config,
+    list_private_checkout_grants,
     load_order_by_any_id,
     process_razorpay_webhook,
     request_checkout_email_otp,
+    revoke_private_checkout_grant,
     verify_and_finalize_payment,
     verify_checkout_email_otp,
 )
 
 razorpay_router = APIRouter(tags=["razorpay_billing"])
+
+
+class PrivateCheckoutGrantCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    allowed_email: str = Field(min_length=3, max_length=254)
+    allowed_slug: str = Field(min_length=3, max_length=60)
+    allowed_plan_code: str = Field(min_length=2, max_length=40)
+    allowed_billing_cycle: str = Field(default="12_months", min_length=4, max_length=24)
+    ttl_seconds: int = Field(default=900, ge=60, le=1800)
+    max_orders: int = Field(default=1, ge=1, le=3)
 
 
 class CheckoutEmailOtpRequest(BaseModel):
@@ -63,8 +76,12 @@ class RazorpayVerifyPaymentRequest(BaseModel):
 
 
 @razorpay_router.get("/billing/razorpay/config")
-async def get_razorpay_checkout_config():
-    return get_public_checkout_config()
+async def get_razorpay_checkout_config(
+    request: Request,
+    store: ReviewStore = Depends(get_store),
+):
+    private_grant_token = request.headers.get("X-Private-Checkout-Grant")
+    return get_public_checkout_config(store=store, private_grant_token=private_grant_token)
 
 
 @razorpay_router.post("/billing/razorpay/email/request-otp")
@@ -76,7 +93,8 @@ async def request_checkout_email_otp_route(
     from backend.app.api.routes import _enforce_customer_rate_limit
 
     _enforce_customer_rate_limit("razorpay_email_otp", request, business_id="checkout")
-    return request_checkout_email_otp(store, email=req.email)
+    private_grant_token = request.headers.get("X-Private-Checkout-Grant")
+    return request_checkout_email_otp(store, email=req.email, private_grant_token=private_grant_token)
 
 
 @razorpay_router.post("/billing/razorpay/email/verify-otp")
@@ -88,7 +106,8 @@ async def verify_checkout_email_otp_route(
     from backend.app.api.routes import _enforce_customer_rate_limit
 
     _enforce_customer_rate_limit("razorpay_email_verify", request, business_id="checkout")
-    return verify_checkout_email_otp(store, email=req.email, otp=req.otp)
+    private_grant_token = request.headers.get("X-Private-Checkout-Grant")
+    return verify_checkout_email_otp(store, email=req.email, otp=req.otp, private_grant_token=private_grant_token)
 
 
 @razorpay_router.post("/billing/razorpay/create-order")
@@ -101,6 +120,7 @@ async def create_razorpay_order_route(
     from backend.app.api.routes import _enforce_customer_rate_limit
 
     _enforce_customer_rate_limit("razorpay_create_order", request, business_id=req.tenant_id or "checkout")
+    private_grant_token = request.headers.get("X-Private-Checkout-Grant")
     return create_razorpay_order(
         store,
         plan_code=req.plan_code,
@@ -115,6 +135,7 @@ async def create_razorpay_order_route(
         tenant_id=req.tenant_id,
         onboarding_verification_token=req.onboarding_verification_token,
         actor_ctx=ctx,
+        private_grant_token=private_grant_token,
     )
 
 
@@ -242,3 +263,38 @@ async def list_platform_razorpay_orders(
         }
         for r in rows
     ]
+
+
+@razorpay_router.post("/platform/billing/razorpay/private-grants")
+async def create_platform_private_checkout_grant(
+    req: PrivateCheckoutGrantCreateRequest,
+    admin_ctx: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    return create_private_checkout_grant(
+        store,
+        issued_by_user_id=admin_ctx.user_id,
+        allowed_email=req.allowed_email,
+        allowed_slug=req.allowed_slug,
+        allowed_plan_code=req.allowed_plan_code,
+        allowed_billing_cycle=req.allowed_billing_cycle,
+        ttl_seconds=req.ttl_seconds,
+        max_orders=req.max_orders,
+    )
+
+
+@razorpay_router.post("/platform/billing/razorpay/private-grants/{grant_id}/revoke")
+async def revoke_platform_private_checkout_grant(
+    grant_id: str,
+    _: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    return revoke_private_checkout_grant(store, grant_id=grant_id)
+
+
+@razorpay_router.get("/platform/billing/razorpay/private-grants")
+async def list_platform_private_checkout_grants(
+    _: TenantContext = Depends(require_platform_admin),
+    store: ReviewStore = Depends(get_store),
+):
+    return list_private_checkout_grants(store)
