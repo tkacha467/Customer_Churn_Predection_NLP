@@ -3,6 +3,7 @@ import { apiFetch } from '../../lib/api';
 import { usePortalSession } from './PortalSessionContext';
 import { TenantRecoveryFlow } from './TenantRecoveryFlow';
 import RouteStatusPage from '../RouteStatusPage';
+import { TurnstileChallenge } from '../auth/TurnstileChallenge';
 
 export function PortalAuthGate({ children, initialBusinessId = '', isTenantScoped = false }) {
   const {
@@ -12,11 +13,13 @@ export function PortalAuthGate({ children, initialBusinessId = '', isTenantScope
     activeTenant,
     authError,
     setAuthError,
+    challengeState,
     login,
   } = usePortalSession();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [tenantId, setTenantId] = useState(
     initialBusinessId && initialBusinessId !== 'default_business' ? initialBusinessId : ''
@@ -77,14 +80,22 @@ export function PortalAuthGate({ children, initialBusinessId = '', isTenantScope
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSigningIn) return;
     if (!password) {
       setAuthError('Please enter your password.');
       return;
     }
+    if (challengeState?.required && !turnstileToken) {
+      setAuthError('Please complete the security verification challenge below.');
+      return;
+    }
+    const tokenToSend = turnstileToken;
+    setTurnstileToken('');
     await login({
       email: email.trim(),
       password,
       tenantId: tenantId.trim() || initialBusinessId,
+      turnstileToken: tokenToSend,
     });
   };
 
@@ -254,10 +265,19 @@ export function PortalAuthGate({ children, initialBusinessId = '', isTenantScope
                   </div>
                 )}
 
+                {challengeState?.required && (
+                  <TurnstileChallenge
+                    siteKey={challengeState.siteKey}
+                    resetNonce={challengeState.resetNonce}
+                    onToken={setTurnstileToken}
+                    onError={(msg) => setAuthError(msg)}
+                  />
+                )}
+
                 <button
                   type="submit"
                   className="vajra-portal-submit-btn"
-                  disabled={isSigningIn}
+                  disabled={isSigningIn || (challengeState?.required && !turnstileToken)}
                 >
                   {isSigningIn ? (
                     <>
