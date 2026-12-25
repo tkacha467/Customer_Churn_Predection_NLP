@@ -375,6 +375,7 @@ async def enforce_protected_cache_headers(request: Request, call_next):
     is_protected_path = (
         path.startswith("/api/auth/")
         or path.startswith("/api/platform/")
+        or path.startswith("/api/billing/")
         or path.startswith("/api/security/")
         or path.startswith("/api/reviews/private-tickets")
         or (path.startswith("/api/businesses/") and not path.startswith("/api/public/"))
