@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { apiFetch } from '../../lib/api';
+import { formatAuthErrorResponse, parseChallengeResponse } from '../../lib/turnstileChallenge';
 import { useSessionGuard } from '../../lib/useSessionGuard';
 import { SessionExpirationModal } from '../common/SessionExpirationModal';
 
@@ -24,7 +25,13 @@ export function PortalSessionProvider({ children, initialBusinessId = '' }) {
   const [authError, setAuthError] = useState('');
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [sessionPolicy, setSessionPolicy] = useState(null);
+  const [challengeState, setChallengeState] = useState({ required: false, siteKey: '', resetNonce: 0 });
   const latestProfileReqRef = useRef(0);
+  const loginInFlightRef = useRef(false);
+
+  const clearChallenge = useCallback(() => {
+    setChallengeState({ required: false, siteKey: '', resetNonce: 0 });
+  }, []);
 
   /**
    * Intercepts 401 Unauthorized API responses across the portal.
@@ -37,6 +44,7 @@ export function PortalSessionProvider({ children, initialBusinessId = '' }) {
     setSharedProfile(null);
     setEntitlements([]);
     setSessionPolicy(null);
+    setChallengeState({ required: false, siteKey: '', resetNonce: 0 });
     setAuthError(message);
   }, []);
 
@@ -135,7 +143,18 @@ export function PortalSessionProvider({ children, initialBusinessId = '' }) {
   /**
    * Handles user login via POST /api/auth/login.
    */
-  const login = async ({ email = '', password = '', tenantId = '' }) => {
+  const login = async ({ email = '', password = '', tenantId = '', turnstileToken = '' }) => {
+    if (loginInFlightRef.current) {
+      return { success: false, error: 'Sign-in already in progress.' };
+    }
+    const trimmedToken = typeof turnstileToken === 'string' ? turnstileToken.trim() : '';
+    if (challengeState.required && !trimmedToken) {
+      const msg = 'Please complete the security verification check before signing in.';
+      setAuthError(msg);
+      return { success: false, error: msg, challengeRequired: true };
+    }
+
+    loginInFlightRef.current = true;
     setIsSigningIn(true);
     setAuthError('');
     try {
@@ -144,6 +163,9 @@ export function PortalSessionProvider({ children, initialBusinessId = '' }) {
       const targetTenant = tenantId || initialBusinessId;
       if (targetTenant && targetTenant !== 'default_business') {
         payload.tenant_id = targetTenant.trim();
+      }
+      if (trimmedToken) {
+        payload.turnstile_token = trimmedToken;
       }
 
       const res = await apiFetch('/api/auth/login', {
@@ -154,12 +176,32 @@ export function PortalSessionProvider({ children, initialBusinessId = '' }) {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        const msg = errData.detail || 'Sign-in failed. Please verify credentials.';
+        const challenge = parseChallengeResponse(res, errData, import.meta.env?.VITE_TURNSTILE_SITE_KEY);
+        if (challenge.isChallenge) {
+          if (!challenge.siteKey) {
+            setChallengeState({ required: false, siteKey: '', resetNonce: 0 });
+            setAuthError(challenge.message);
+            return { success: false, error: challenge.message, challengeRequired: false };
+          }
+          setChallengeState((prev) => ({
+            required: true,
+            siteKey: challenge.siteKey,
+            resetNonce: prev.resetNonce + 1,
+          }));
+          setAuthError(challenge.message);
+          return { success: false, error: challenge.message, challengeRequired: true };
+        }
+
+        if (challengeState.required) {
+          setChallengeState((prev) => ({ ...prev, resetNonce: prev.resetNonce + 1 }));
+        }
+        const msg = formatAuthErrorResponse(res, errData);
         setAuthError(msg);
-        return { success: false, error: msg };
+        return { success: false, error: msg, status: res.status };
       }
 
       const data = await res.json();
+      setChallengeState({ required: false, siteKey: '', resetNonce: 0 });
       setIsAuthenticated(true);
       setUser(data.user);
       setActiveTenant(data.active_tenant || null);
@@ -172,10 +214,14 @@ export function PortalSessionProvider({ children, initialBusinessId = '' }) {
       }
       return { success: true };
     } catch {
+      if (challengeState.required) {
+        setChallengeState((prev) => ({ ...prev, resetNonce: prev.resetNonce + 1 }));
+      }
       const msg = 'Network connection failed during sign-in.';
       setAuthError(msg);
       return { success: false, error: msg };
     } finally {
+      loginInFlightRef.current = false;
       setIsSigningIn(false);
     }
   };
@@ -196,6 +242,7 @@ export function PortalSessionProvider({ children, initialBusinessId = '' }) {
       setSharedProfile(null);
       setEntitlements([]);
       setSessionPolicy(null);
+      setChallengeState({ required: false, siteKey: '', resetNonce: 0 });
       setAuthError('');
       guardNotifyLogout();
     }
@@ -291,6 +338,8 @@ export function PortalSessionProvider({ children, initialBusinessId = '' }) {
     entitlements,
     authError,
     setAuthError,
+    challengeState,
+    clearChallenge,
     login,
     logout,
     switchTenant,

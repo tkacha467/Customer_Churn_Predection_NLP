@@ -3,6 +3,7 @@ import { apiFetch } from '../../lib/api';
 import { usePortalSession } from './PortalSessionContext';
 import { TenantRecoveryFlow } from './TenantRecoveryFlow';
 import RouteStatusPage from '../RouteStatusPage';
+import { TurnstileChallenge } from '../common/TurnstileChallenge';
 
 export function PortalAuthGate({ children, initialBusinessId = '', isTenantScoped = false }) {
   const {
@@ -12,12 +13,15 @@ export function PortalAuthGate({ children, initialBusinessId = '', isTenantScope
     activeTenant,
     authError,
     setAuthError,
+    challengeState,
+    clearChallenge,
     login,
   } = usePortalSession();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [tenantId, setTenantId] = useState(
     initialBusinessId && initialBusinessId !== 'default_business' ? initialBusinessId : ''
   );
@@ -75,16 +79,28 @@ export function PortalAuthGate({ children, initialBusinessId = '', isTenantScope
     }
   }, [isAuthenticated, activeTenant, initialBusinessId]);
 
+  useEffect(() => {
+    if (!challengeState.required) {
+      setTurnstileToken('');
+    }
+  }, [challengeState.required, challengeState.resetNonce]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSigningIn) return;
     if (!password) {
       setAuthError('Please enter your password.');
+      return;
+    }
+    if (challengeState.required && !turnstileToken) {
+      setAuthError('Please complete the security verification check before signing in.');
       return;
     }
     await login({
       email: email.trim(),
       password,
       tenantId: tenantId.trim() || initialBusinessId,
+      turnstileToken,
     });
   };
 
@@ -199,6 +215,8 @@ export function PortalAuthGate({ children, initialBusinessId = '', isTenantScope
                       onClick={() => {
                         setResetNotice('');
                         setAuthError('');
+                        setTurnstileToken('');
+                        clearChallenge();
                         setForgotMode(true);
                       }}
                     >
@@ -253,6 +271,20 @@ export function PortalAuthGate({ children, initialBusinessId = '', isTenantScope
                     />
                   </div>
                 )}
+
+                <TurnstileChallenge
+                  required={challengeState.required}
+                  siteKey={challengeState.siteKey}
+                  action="owner_login"
+                  resetNonce={challengeState.resetNonce}
+                  disabled={isSigningIn}
+                  onTokenChange={(token) => {
+                    setTurnstileToken(token);
+                    if (token) setAuthError('');
+                  }}
+                  onError={(msg) => setAuthError(msg)}
+                  id="portal-turnstile-widget"
+                />
 
                 <button
                   type="submit"
