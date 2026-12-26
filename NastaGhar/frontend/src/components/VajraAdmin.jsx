@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { apiFetch } from '../lib/api';
+import { formatAuthErrorResponse, parseChallengeResponse } from '../lib/turnstileChallenge';
 import { useSessionGuard } from '../lib/useSessionGuard';
 import { SessionExpirationModal } from './common/SessionExpirationModal';
+import { TurnstileChallenge } from './common/TurnstileChallenge';
 import { applyPlatformAdminBranding, PLATFORM_FAVICON_URL } from '../lib/browserBranding';
 import AdminRecovery from './admin/AdminRecovery';
 import AdminTemplateStudio from './admin/AdminTemplateStudio';
@@ -192,6 +194,9 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [challengeState, setChallengeState] = useState({ required: false, siteKey: '', resetNonce: 0 });
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const adminLoginInFlightRef = useRef(false);
 
   // Tenant list state
   const [tenants, setTenants] = useState([]);
@@ -326,25 +331,62 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
   // Handle Admin Login
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (adminLoginInFlightRef.current) return;
+    const trimmedToken = typeof turnstileToken === 'string' ? turnstileToken.trim() : '';
+    if (challengeState.required && !trimmedToken) {
+      setLoginError('Please complete the security verification check before signing in.');
+      return;
+    }
+
+    adminLoginInFlightRef.current = true;
     setLoginError('');
     setIsLoggingIn(true);
     try {
+      const payload = { email: loginEmail, password: loginPassword, session_scope: 'admin' };
+      if (trimmedToken) {
+        payload.turnstile_token = trimmedToken;
+      }
       const res = await apiFetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: loginEmail, password: loginPassword, session_scope: 'admin' }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setAuthSession(data);
         setLoginEmail('');
         setLoginPassword('');
+        setTurnstileToken('');
+        setChallengeState({ required: false, siteKey: '', resetNonce: 0 });
       } else {
-        setLoginError(data.detail || 'Login failed. Please check your credentials.');
+        setTurnstileToken('');
+        const challenge = parseChallengeResponse(res, data, import.meta.env?.VITE_TURNSTILE_SITE_KEY);
+        if (challenge.isChallenge) {
+          if (!challenge.siteKey) {
+            setChallengeState({ required: false, siteKey: '', resetNonce: 0 });
+          } else {
+            setChallengeState((prev) => ({
+              required: true,
+              siteKey: challenge.siteKey,
+              resetNonce: prev.resetNonce + 1,
+            }));
+          }
+          setLoginError(challenge.message);
+        } else {
+          if (challengeState.required) {
+            setChallengeState((prev) => ({ ...prev, resetNonce: prev.resetNonce + 1 }));
+          }
+          setLoginError(formatAuthErrorResponse(res, data, 'Login failed. Please check your credentials.'));
+        }
       }
     } catch {
+      setTurnstileToken('');
+      if (challengeState.required) {
+        setChallengeState((prev) => ({ ...prev, resetNonce: prev.resetNonce + 1 }));
+      }
       setLoginError('Unable to connect to authentication service.');
     } finally {
+      adminLoginInFlightRef.current = false;
       setIsLoggingIn(false);
     }
   };
@@ -360,6 +402,8 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
     setAuthSession(null);
     setTenants([]);
     setRemovedTenants([]);
+    setTurnstileToken('');
+    setChallengeState({ required: false, siteKey: '', resetNonce: 0 });
     adminNotifyLogout();
   };
 
@@ -367,6 +411,8 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
     setAuthSession(null);
     setTenants([]);
     setRemovedTenants([]);
+    setTurnstileToken('');
+    setChallengeState({ required: false, siteKey: '', resetNonce: 0 });
     setLoginError(msg || 'Your session has expired. Please sign in again.');
   }, []);
 
@@ -792,6 +838,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                     placeholder="Admin email"
                     className="admin-input"
                     autoComplete="email"
+                    disabled={isLoggingIn}
                   />
                 </label>
 
@@ -805,8 +852,23 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                     placeholder="••••••••••••"
                     className="admin-input"
                     autoComplete="current-password"
+                    disabled={isLoggingIn}
                   />
                 </label>
+
+                <TurnstileChallenge
+                  required={challengeState.required}
+                  siteKey={challengeState.siteKey}
+                  action="owner_login"
+                  resetNonce={challengeState.resetNonce}
+                  disabled={isLoggingIn}
+                  onTokenChange={(token) => {
+                    setTurnstileToken(token);
+                    if (token) setLoginError('');
+                  }}
+                  onError={(msg) => setLoginError(msg)}
+                  id="admin-turnstile-widget"
+                />
 
                 <button
                   type="submit"
@@ -816,7 +878,7 @@ export default function VajraAdmin({ onNavigateToOwner, onNavigateToCard, onNavi
                   {isLoggingIn ? 'Authenticating…' : 'Sign In to VAJRA Admin Panel'}
                 </button>
                 <button type="button" className="vajra-btn vajra-btn-secondary" disabled={isLoggingIn}
-                  onClick={() => { setLoginPassword(''); setLoginError(''); setRecovering(true); }}>
+                  onClick={() => { setLoginPassword(''); setLoginError(''); setTurnstileToken(''); setChallengeState({ required: false, siteKey: '', resetNonce: 0 }); setRecovering(true); }}>
                   Forgot password?
                 </button>
               </form>
